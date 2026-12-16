@@ -1,3 +1,6 @@
+import { residents } from "../shared/intro.js";
+import { gear } from "../shared/gear.js";
+import { spawn, type Player } from "../shared/layout.js";
 import { lifeAt } from "../shared/life.js";
 import { Pool } from "pg";
 import { room, decide, type State, type Command } from "../shared/world.js";
@@ -8,6 +11,9 @@ const migrations = [
  revision integer NOT NULL DEFAULT 0 CHECK (revision >= 0)
  )`,
   "ALTER TABLE rooms ADD COLUMN player jsonb",
+  `CREATE TABLE accounts (login text PRIMARY KEY, owner text UNIQUE NOT NULL, salt text NOT NULL, secret text NOT NULL);
+    CREATE TABLE logins (token text PRIMARY KEY,owner text NOT NULL REFERENCES accounts(owner),expires timestamptz NOT NULL);
+    CREATE INDEX login_expiry ON logins(expires)`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -68,6 +74,63 @@ export function storage(connectionString: string) {
             until: 0,
             plan: 0,
             life: lifeAt(undefined, Date.now()),
+          },
+        ],
+      ),
+    async user(login: string) {
+      return (
+        await pool.query(
+          "SELECT owner,salt,secret FROM accounts WHERE login=$1",
+          [login],
+        )
+      ).rows[0];
+    },
+    async register(login: string, owner: string, salt: string, secret: string) {
+      return (
+        await pool.query(
+          "INSERT INTO accounts VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+          [login, owner, salt, secret],
+        )
+      ).rowCount;
+    },
+    async signIn(token: string, owner: string) {
+      await pool.query("DELETE FROM logins WHERE expires<=now()");
+      await pool.query(
+        "INSERT INTO logins VALUES($1,$2,now()+interval '30 days')",
+        [token, owner],
+      );
+    },
+    signOut: (token: string) =>
+      pool.query("DELETE FROM logins WHERE token=$1", [token]),
+    async member(token: string) {
+      return (
+        await pool.query(
+          "SELECT owner,login FROM logins JOIN accounts USING(owner) WHERE token=$1 AND expires>now()",
+          [token],
+        )
+      ).rows[0];
+    },
+    async profiles(keys: string[]) {
+      return (
+        await pool.query<{ owner_hash: string; player: Player }>(
+          "SELECT owner_hash,player FROM rooms WHERE owner_hash=ANY($1)",
+          [keys],
+        )
+      ).rows;
+    },
+    ensure: (owner: string, slot: number) =>
+      pool.query(
+        "INSERT INTO rooms(owner_hash,light,player) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+        [
+          owner,
+          room.initialLight,
+          {
+            ...spawn,
+            x: 0,
+            z: 0,
+            plan: 0,
+            life: lifeAt(undefined, Date.now()),
+            gear: { ...gear(spawn), look: residents[slot].look },
           },
         ],
       ),

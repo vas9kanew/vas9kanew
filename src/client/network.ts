@@ -1,5 +1,9 @@
 import { room, type State, type Reply, type Command } from "../shared/world.js";
-export function connect(update: (state: State | null, busy: boolean) => void) {
+export function connect(
+  slot: number,
+  scope: string,
+  update: (state: State | null, busy: boolean) => void,
+) {
   let socket: WebSocket,
     state: State | null = null,
     busy = true,
@@ -15,13 +19,22 @@ export function connect(update: (state: State | null, busy: boolean) => void) {
   }
   async function open() {
     try {
-      const r = await fetch("/session", {
+      const check = await fetch("/lobby", {
         method: "POST",
-        signal: AbortSignal.timeout(25000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "check", scope }),
+        signal: AbortSignal.timeout(12000),
       });
-      if (!r.ok) throw Error();
+      if (check.status === 401 || check.status === 403) {
+        location.reload();
+        return;
+      }
+      if (!check.ok) throw Error();
       socket = new WebSocket(
-        new URL("/play", location.href).href.replace(/^http/, "ws"),
+        new URL(
+          "/play?slot=" + slot + "&scope=" + scope,
+          location.href,
+        ).href.replace(/^http/, "ws"),
       );
       socket.onclose = retry;
       timer = window.setTimeout(() => socket.close(), 25000);

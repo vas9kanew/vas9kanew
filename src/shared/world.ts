@@ -1,4 +1,5 @@
-import { gear, gearCommand, equip } from "./gear.js";
+import { progress } from "./intro.js";
+import { parts, gear, gearCommand, equip } from "./gear.js";
 import { isFood, meal } from "./food.js";
 import { reserve, lifeAt, sleepDuration } from "./life.js";
 import { flat, fits, rect } from "./flat.js";
@@ -239,6 +240,20 @@ export function decide(
         },
       };
     }
+    const done = progress(p);
+    if (
+      c.type === "walk" ||
+      c.type === "eat" ||
+      c.type === "provision" ||
+      c.type === "snack"
+    )
+      done.add(c.type);
+    if (
+      c.type === "dress" &&
+      parts.some((k) => gear(p).look[k] !== gear(player).look[k])
+    )
+      done.add("dress");
+    if (done.size) player.completed = [...done];
     return player
       ? { type: "playerChanged", revision: state.revision + 1, player }
       : null;

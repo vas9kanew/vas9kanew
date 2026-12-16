@@ -1,3 +1,5 @@
+import { Lobby, Guide } from "./lobby.js";
+import { residents, type Job } from "../shared/intro.js";
 import { Inventory, TakeButton } from "./inventory.js";
 import { gear, bonus } from "../shared/gear.js";
 import { Fridge } from "./fridge.js";
@@ -9,7 +11,7 @@ import {
   type Food,
 } from "../shared/food.js";
 import { capacity, gameTime, lifeAt } from "../shared/life.js";
-import { actions, things } from "../shared/actions.js";
+import { actions, things, approach } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
 import { type Player } from "../shared/layout.js";
 import { type Furnish } from "../shared/flat.js";
@@ -36,7 +38,7 @@ function Icon({ name }: { name: keyof typeof paths }) {
     </svg>
   );
 }
-function App() {
+function App({ slot, scope }: { slot: number; scope: string }) {
   const [lang, choose] = useState(
     language(localStorage.lang, navigator.language),
   );
@@ -75,15 +77,44 @@ function App() {
   const life = lifeAt(resident.life, now);
   const sleeping = life.sleepUntil > now;
   const ru = lang === "ru";
-  const tutorial = !life.ate
-    ? ru
-      ? "Подойди к холодильнику и поешь."
-      : "Walk to the fridge and eat."
-    : !life.slept
-      ? ru
-        ? "Подойди к кровати и отдохни."
-        : "Walk to the bed and rest."
-      : "";
+  const [notice, notify] = useState("");
+  function guide(job: Job) {
+    if (job === "walk") return;
+    if (job === "snack") {
+      setPanel("cooler");
+      return;
+    }
+    if (!ready || effectiveBusy) {
+      notify(
+        ru ? "Дождись остановки героя." : "Wait for your character to stop.",
+      );
+      return;
+    }
+    const kind = job === "dress" ? "chest" : job === "sleep" ? "bed" : "fridge";
+    const target = things(resident)
+      .filter((o) => o.kind === kind)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (target?.near) {
+      if (kind === "fridge") interact.current({ type: "use", key: target.key });
+      if (kind === "chest") setPanel("mirror");
+      if (kind === "bed") notify(ru ? "Нажми «Лечь спать»." : "Choose Sleep.");
+      return;
+    }
+    const dest = target && approach(resident, target.key);
+    if (dest) interact.current({ type: "walk", x: dest.x, z: dest.z });
+    else
+      notify(
+        ru
+          ? "Проверь проход и мебель в «Обстановке»."
+          : "Check paths and furniture in Decor.",
+      );
+  }
+  useEffect(() => {
+    if (notice) {
+      const id = setTimeout(() => notify(""), 4000);
+      return () => clearTimeout(id);
+    }
+  }, [notice]);
   const [fridge, openFridge] = useState<string | null>(null);
   const [moodHelp, showMoodHelp] = useState(false);
   const equipment = gear(resident);
@@ -146,7 +177,7 @@ function App() {
       return;
     }
     scene.current.time(phase);
-    act.current = connect((state, b) => {
+    act.current = connect(slot, scope, (state, b) => {
       lock(b);
       if (state?.serverNow && !b) {
         clock.current = { server: state.serverNow, local: performance.now() };
@@ -200,7 +231,7 @@ function App() {
           <small>
             {t.place} №{plan + 1} · 0.0.5
           </small>
-          <h1>{t.title}</h1>
+          <h1>{residents[slot].name[ru ? 0 : 1]}</h1>
         </div>
       </header>
       {!status && (
@@ -273,9 +304,12 @@ function App() {
               </li>
             </ul>
           )}
-          {(sleeping || tutorial) && (
-            <p>{sleeping ? (ru ? "Герой спит…" : "Sleeping…") : tutorial}</p>
+          {sleeping ? (
+            <p>{ru ? "Герой спит…" : "Sleeping…"}</p>
+          ) : (
+            <Guide ru={ru} player={{ ...resident, life }} go={guide} />
           )}
+          {notice && <p role="status">{notice}</p>}
         </aside>
       )}
       <button
@@ -533,8 +567,16 @@ function App() {
           </select>
         </label>
         <p>{t.help}</p>
+        <button className="action" onClick={() => location.reload()}>
+          {ru ? "Сменить героя" : "Switch character"}
+        </button>
       </dialog>
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+root.render(
+  <Lobby
+    enter={(slot, scope) => root.render(<App slot={slot} scope={scope} />)}
+  />,
+);

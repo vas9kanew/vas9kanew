@@ -27,6 +27,7 @@ export function template(
 export const layout = template(base.id, {});
 export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
+  completed?: import("./intro.js").Job[];
   gear?: import("./gear.js").Gear;
   life?: import("./life.js").Life;
   plan?: number;

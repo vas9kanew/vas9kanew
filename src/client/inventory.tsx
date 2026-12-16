@@ -25,7 +25,7 @@ import type { Player } from "../shared/layout.js";
 
 import "./inventory.css";
 
-function Portrait({ player }: { player: Player }) {
+export function Portrait({ player }: { player: Player }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const paint = useRef<(p: Player) => void>(() => {});
   useEffect(() => {

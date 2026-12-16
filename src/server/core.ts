@@ -1,3 +1,4 @@
+import { accounts, character, slotOf } from "./accounts.js";
 import express from "express";
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
@@ -42,8 +43,13 @@ export async function launch(
     res.set("X-Content-Type-Options", "nosniff");
     next();
   });
+  const activeSessions = new Map<WebSocket, string>();
+  const auth = accounts(app, db, origin, (session) => {
+    for (const [ws, id] of activeSessions) if (id === session) ws.terminate();
+  });
   let creates = 0;
   const limiter = setInterval(() => {
+    auth.reset();
     creates = 0;
   }, 60000);
   app.post("/session", async (req, res) => {
@@ -87,50 +93,64 @@ export async function launch(
   }, 25000);
   server.on("upgrade", (req, socket, head) => {
     socket.on("error", () => socket.destroy());
-    const owner = ownerOf(req.headers.cookie);
-    if (req.url !== "/play" || req.headers.origin !== origin || !owner)
-      return socket.destroy();
-    sockets.handleUpgrade(req, socket, head, (ws) => {
-      ws.on("error", () => ws.terminate());
-      ws.on("close", () => {
-        rooms.get(owner)?.delete(ws);
-        if (!rooms.get(owner)?.size) rooms.delete(owner);
-        peers.delete(ws);
-        pending.delete(ws);
-      });
-      ws.on("pong", () => pending.delete(ws));
-      let count = 0,
-        start = Date.now();
-      db.read(owner)
-        .then((state) => {
-          if (!state || ws.readyState !== WebSocket.OPEN) return ws.close(1008);
-          peers.set(ws, owner);
-          if (!rooms.has(owner)) rooms.set(owner, new Set());
-          rooms.get(owner)!.add(ws);
-          send(ws, { type: "snapshot", state });
-          ws.on("message", async (data, binary) => {
-            if (Date.now() - start >= 1000) {
-              count = 0;
-              start = Date.now();
-            }
-            if (++count > 10) return ws.close(1008);
-            const command = !binary && parseCommand(data.toString());
-            if (!command) return send(ws, { type: "invalid" });
-            try {
-              const { state, event } = await db.apply(owner, command);
-              if (event) {
-                for (const peer of rooms.get(owner) ?? [])
-                  send(peer, { type: "snapshot", state });
-                changed?.(owner, event);
-              } else send(ws, { type: "snapshot", state });
-            } catch (err) {
-              console.error(err);
-              ws.close(1011);
-            }
+    const slot = slotOf(req.url ?? "");
+    if (slot < 0 || req.headers.origin !== origin) return socket.destroy();
+    auth
+      .identity(req as express.Request)
+      .then((identity) => {
+        if (!identity || socket.destroyed) return socket.destroy();
+        if (
+          req.url !== "/play" &&
+          !req.url?.endsWith("scope=" + hash("scope/" + identity.owner))
+        )
+          return socket.destroy();
+        const owner = character(identity.owner, slot);
+        sockets.handleUpgrade(req, socket, head, (ws) => {
+          if (identity.session) activeSessions.set(ws, identity.session);
+          ws.on("error", () => ws.terminate());
+          ws.on("close", () => {
+            rooms.get(owner)?.delete(ws);
+            if (!rooms.get(owner)?.size) rooms.delete(owner);
+            activeSessions.delete(ws);
+            peers.delete(ws);
+            pending.delete(ws);
           });
-        })
-        .catch(() => ws.close(1011));
-    });
+          ws.on("pong", () => pending.delete(ws));
+          let count = 0,
+            start = Date.now();
+          db.read(owner)
+            .then((state) => {
+              if (!state || ws.readyState !== WebSocket.OPEN)
+                return ws.close(1008);
+              peers.set(ws, owner);
+              if (!rooms.has(owner)) rooms.set(owner, new Set());
+              rooms.get(owner)!.add(ws);
+              send(ws, { type: "snapshot", state });
+              ws.on("message", async (data, binary) => {
+                if (Date.now() - start >= 1000) {
+                  count = 0;
+                  start = Date.now();
+                }
+                if (++count > 10) return ws.close(1008);
+                const command = !binary && parseCommand(data.toString());
+                if (!command) return send(ws, { type: "invalid" });
+                try {
+                  const { state, event } = await db.apply(owner, command);
+                  if (event) {
+                    for (const peer of rooms.get(owner) ?? [])
+                      send(peer, { type: "snapshot", state });
+                    changed?.(owner, event);
+                  } else send(ws, { type: "snapshot", state });
+                } catch (err) {
+                  console.error(err);
+                  ws.close(1011);
+                }
+              });
+            })
+            .catch(() => ws.close(1011));
+        });
+      })
+      .catch(() => socket.destroy());
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);

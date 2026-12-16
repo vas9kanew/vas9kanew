@@ -27,6 +27,7 @@ try {
     });
     p.setDefaultTimeout(60000);
     await p.goto(process.env.ORIGIN || "http://localhost:3000");
+    await p.locator(".begin:enabled").first().tap();
     const action = p.locator(".furnish:enabled");
     await action.waitFor();
     await p.waitForTimeout(1200);
@@ -37,11 +38,13 @@ try {
     await p.locator(".row .action").tap();
     await p.getByText(/№2881/).waitFor();
     await p.reload();
+    await p.locator(".begin:enabled").first().tap();
     await p.locator(".settings").tap();
     await p.locator("select").first().selectOption("en");
     await p.locator("select").nth(1).selectOption("low");
     await p.getByLabel("Close").tap();
     await p.reload();
+    await p.locator(".begin:enabled").first().tap();
     await p.mouse.move(width * 0.4, height * 0.6);
     await p.mouse.down();
     await p.mouse.move(width * 0.51, height * 0.65, { steps: 3 });

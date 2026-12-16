@@ -18,7 +18,8 @@ try {
   page.on("pageerror", console.error);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(process.env.ORIGIN || "http://localhost:3000");
-  await page.getByText("Подойди к холодильнику и поешь.").waitFor();
+  await page.locator(".begin:enabled").first().tap();
+  await page.locator(".guide").waitFor();
   async function send(intent) {
     return page.evaluate(
       (intent) =>

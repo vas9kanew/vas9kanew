@@ -589,3 +589,77 @@ test("mirror and cooler require proximity, snack is portable and single use", ()
     decide({ revision: 2, light: true, player: eaten.player }, cmd, now),
   ).toBeNull();
 });
+
+test.skipIf(!database)(
+  "accounts share a hero across sessions, isolate slots and revoke logout",
+  async () => {
+    const origin = "http://localhost:3000";
+    const server = await launch(database!, origin, 0);
+    try {
+      const base =
+        "http://127.0.0.1:" +
+        (server.server.address() as import("node:net").AddressInfo).port;
+      const login = "tester" + Date.now(),
+        password = crypto.randomUUID();
+      const post = (action: string, cookie = "", data: object = {}) =>
+        fetch(base + "/lobby", {
+          method: "POST",
+          headers: { origin, cookie, "Content-Type": "application/json" },
+          body: JSON.stringify({ action, ...data }),
+        });
+      const session = async (action: string) => {
+        const res = await post(action, "", { login, password });
+        expect(res.status).toEqual(204);
+        return res.headers.get("set-cookie")!.split(";")[0];
+      };
+      const one = await session("register");
+      expect(
+        (await post("login", "", { login, password: "wrong1234" })).status,
+      ).toBe(401);
+      const two = await session("login");
+      expect(one).not.toEqual(two);
+      const { scope } = await (await post("list", one)).json();
+      expect((await post("choose", one, { slot: 4, scope })).status).toBe(400);
+      expect(
+        (await post("choose", one, { slot: 1, scope: "invalid" })).status,
+      ).toBe(403);
+      for (const slot of [0, 1])
+        expect((await post("choose", one, { scope, slot })).status).toBe(204);
+      const join = async (cookie: string, slot: number) => {
+        const ws = new WebSocket(
+          base.replace("http", "ws") + "/play?slot=" + slot + "&scope=" + scope,
+          { origin, headers: { cookie } },
+        );
+        const [raw] = await once(ws, "message");
+        expect(JSON.parse(raw.toString()).state.revision).toBe(0);
+        return ws;
+      };
+      const a = await join(one, 1),
+        b = await join(two, 1),
+        c = await join(two, 0);
+      const updates = Promise.all([once(a, "message"), once(b, "message")]);
+      a.send(JSON.stringify({ type: "walk", x: 0.5, z: 0, revision: 0 }));
+      for (const [raw] of await updates)
+        expect(JSON.parse(raw.toString()).state.player.completed).toEqual([
+          "walk",
+        ]);
+      const list = await (await post("list", two)).json();
+      expect(
+        list.profiles.find((p: { slot: number }) => p.slot === 1).count,
+      ).toBe(1);
+      expect(
+        list.profiles.find((p: { slot: number }) => p.slot === 0).count,
+      ).toBe(0);
+      const closed = once(a, "close");
+      await post("logout", one);
+      await closed;
+      expect((await post("list", one)).status).toBe(401);
+      expect((await post("list", two)).status).toBe(200);
+      b.close();
+      c.close();
+    } finally {
+      await server.stop();
+    }
+  },
+  20000,
+);
