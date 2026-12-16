@@ -4,7 +4,12 @@ import { spawn } from "../shared/layout.js";
 import { gear } from "../shared/gear.js";
 import type { Neighbor } from "../shared/building.js";
 
-export function visitors(scene: T.Object3D, draw: () => void) {
+type Visitor = Neighbor & { stride?: number; heading?: number };
+export function visitors(
+  scene: T.Object3D,
+  draw: () => void,
+  clock = Date.now,
+) {
   function make() {
     const group = new T.Group();
     scene.add(group);
@@ -20,6 +25,12 @@ export function visitors(scene: T.Object3D, draw: () => void) {
     group.add(tag);
     tag.scale.set(1.92, 0.4, 1);
     tag.renderOrder = 8;
+    let pose!: (
+      depth: number,
+      stride: number,
+      heading: number,
+      at?: { x: number; z: number },
+    ) => void;
     const move = hero(
       group,
       (x, z) => {
@@ -27,37 +38,45 @@ export function visitors(scene: T.Object3D, draw: () => void) {
         draw();
       },
       () => {},
+      (fn) => (pose = fn),
     );
-    let last = "",
+    let label = "",
+      last = "",
       fresh = true;
     return {
-      update(n: Neighbor) {
+      update(n: Visitor) {
         const signature = JSON.stringify(n);
         if (signature === last) return;
         last = signature;
-        ctx.fillStyle = "#244742";
-        ctx.fillRect(0, 0, 384, 80);
-        ctx.fillStyle = "#fff2cd";
-        ctx.font = "bold 47px system-ui";
-        ctx.textAlign = "center";
-        ctx.fillText(n.name, 192, 56, 350);
-        map.needsUpdate = true;
+        if (label !== n.name) {
+          label = n.name;
+          ctx.fillStyle = n.id < 0 ? "#764a30" : "#244742";
+          ctx.fillRect(0, 0, 384, 80);
+          ctx.fillStyle = "#fff2cd";
+          ctx.font = "bold 47px system-ui";
+          ctx.textAlign = "center";
+          ctx.fillText(n.name, 192, 56, 350);
+          map.needsUpdate = true;
+        }
         move(
           {
             ...spawn,
             x: n.x,
             z: n.z,
-            until: n.wave,
+            wave: n.wave,
             path: [{ x: n.x, z: n.z }],
             gear: { ...gear(spawn), left: "", right: "", look: n.look },
           },
-          fresh,
+          fresh || n.id < 0,
+          clock(),
         );
+        if (n.id < 0) pose(0, n.stride ?? 0, n.heading ?? 0, n);
         fresh = false;
       },
       dispose() {
         move(spawn, true);
         group.removeFromParent();
+        draw();
         map.dispose();
         tag.material.dispose();
         group.traverse((m) => {
@@ -70,7 +89,7 @@ export function visitors(scene: T.Object3D, draw: () => void) {
     };
   }
   const active = new Map<number, ReturnType<typeof make>>();
-  return (list: Neighbor[]) => {
+  return (list: Visitor[]) => {
     for (const [id, v] of active)
       if (!list.some((n) => n.id === id)) {
         v.dispose();
@@ -80,6 +99,5 @@ export function visitors(scene: T.Object3D, draw: () => void) {
       if (!active.has(n.id)) active.set(n.id, make());
       active.get(n.id)!.update(n);
     }
-    draw();
   };
 }

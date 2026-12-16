@@ -33,6 +33,8 @@ try {
     }
   };
   await tap("В подъезд →");
+  await tap("Поздороваться");
+  await shot("hall-wave");
   await tap("К лифту");
   const floors = page.locator(".levels");
   const home = await floors.locator("[aria-pressed=true]").innerText();
@@ -44,9 +46,21 @@ try {
   await tap("На улицу →");
   await page.locator(".street").waitFor();
   await shot("home");
+  await page.locator(".locals summary").tap();
+  await shot("list");
+  await page.locator(".locals summary").tap();
+  await tap("Помахать");
+  await shot("wave");
+  await page
+    .getByRole("button", { name: "Помахать", exact: true, disabled: false })
+    .waitFor();
+  await tap("Помахать");
+  await shot("again");
   await tap("Мастерская");
   await page.locator(".street .home:enabled").waitFor();
   await shot("work");
+  await tap("Помахать");
+  await shot("wave-work");
   await tap("Взять посылку для лавки");
   await tap("Отнести в лавку →");
   await tap("Передать посылку");

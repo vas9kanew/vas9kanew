@@ -48,7 +48,10 @@ export function Portrait({ player }: { player: Player }) {
       () => {},
     );
     paint.current = (p) =>
-      render({ ...p, x: 0, z: 0, life: undefined, path: undefined }, true);
+      render(
+        { ...p, x: 0, z: 0, wave: undefined, life: undefined, path: undefined },
+        true,
+      );
     return () => {
       scene.traverse((m) => {
         if (m instanceof T.Mesh) {

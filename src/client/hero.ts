@@ -8,17 +8,37 @@ export function hero(
   draw: (x: number, z: number) => void,
   arrived: (ready: boolean) => void,
   register?: (
-    pose: (depth: number, stride: number, heading: number) => void,
+    pose: (
+      depth: number,
+      stride: number,
+      heading: number,
+      at?: { x: number; z: number },
+    ) => void,
   ) => void,
+  faceCamera?: () => number,
 ) {
   const root = new T.Group();
   scene.add(root);
   const figure = new T.Group();
   root.add(figure);
   const legs: T.Mesh[] = [],
-    arms: T.Mesh[] = [];
-  register?.((depth, stride, heading) => {
-    root.position.set(0, 0, -1 - depth * 0.94);
+    arms: T.Group[] = [],
+    elbows: T.Group[] = [];
+  const motion = new T.Group();
+  for (const sign of [-1, 1]) {
+    const arc = new T.Mesh(
+      new T.TorusGeometry(0.23, 0.022, 5, 12, 0.94),
+      new T.MeshBasicMaterial({ color: 0xffda72, depthTest: false }),
+    );
+    arc.rotation.z = sign > 0 ? -0.47 : Math.PI - 0.47;
+    arc.position.x = 0.06 * sign;
+    arc.renderOrder = 7;
+    motion.add(arc);
+  }
+  root.add(motion);
+  motion.visible = false;
+  register?.((depth, stride, heading, at) => {
+    root.position.set(at?.x ?? 0, 0, at?.z ?? -1 - depth * 0.94);
     root.rotation.y = heading;
     legs.forEach((m, i) => {
       m.position.z = (i ? -1 : 1) * stride * 0.14;
@@ -39,7 +59,7 @@ export function hero(
       }
     });
     figure.clear();
-    legs.length = arms.length = 0;
+    legs.length = arms.length = elbows.length = 0;
     function part(
       x: number,
       y: number,
@@ -168,8 +188,17 @@ export function hero(
         ),
       );
       leg.attach(part(sign * 0.116, 0.074, 0.052, 0.126, 0.047, 0.17, cream));
-      const arm = part(sign * 0.278, 0.835, 0, 0.098, 0.221, 0.102, top);
-      arms.push(arm);
+      const shoulder = new T.Group();
+      shoulder.position.set(sign * 0.255, 0.986, 0);
+      shoulder.name = sign < 0 ? "rightShoulder" : "leftShoulder";
+      figure.add(shoulder);
+      arms.push(shoulder);
+      shoulder.attach(part(sign * 0.278, 0.904, 0, 0.098, 0.147, 0.102, top));
+      const arm = new T.Group();
+      arm.position.set(sign * 0.025, -0.18, 0);
+      shoulder.add(arm);
+      elbows.push(arm);
+      arm.attach(part(sign * 0.28, 0.757, 0, 0.09, 0.119, 0.098, top));
       arm.attach(
         part(
           sign * 0.28,
@@ -182,6 +211,7 @@ export function hero(
         ),
       );
       arm.attach(part(sign * 0.28, 0.589, 0, 0.084, 0.095, 0.084, skin));
+      const fingers = arm.children.length;
       const held = sign === 1 ? g.left : g.right;
       if (held === "book") {
         arm.attach(
@@ -199,16 +229,12 @@ export function hero(
           block(sign * 0.32, 0.757, 0.082, 0.038, 0.024, 0.038, 0xe49d4c),
         );
       }
+      for (const item of arm.children.slice(fingers)) item.userData.held = true;
     }
     // Bake the static face and outfit into one draw call. Limbs still animate.
     const parts: T.BufferGeometry[] = [];
     for (const child of [...figure.children]) {
-      if (
-        !(child instanceof T.Mesh) ||
-        legs.includes(child) ||
-        arms.includes(child)
-      )
-        continue;
+      if (!(child instanceof T.Mesh) || legs.includes(child)) continue;
       child.updateMatrix();
       const geometry = child.geometry as T.BufferGeometry;
       geometry.applyMatrix4(child.matrix);
@@ -247,9 +273,59 @@ export function hero(
   marker.rotation.x = -Math.PI / 2;
   scene.add(marker);
   marker.visible = false;
-  let last = "";
+  let last = "",
+    lastWave = 0,
+    gesture = 0;
+  const hand = new T.Vector3();
+  function greet(wave: number, now: number, g: Gear) {
+    if (wave === lastWave) return;
+    lastWave = wave;
+    cancelAnimationFrame(gesture);
+    motion.visible = false;
+    for (const joint of [...arms, ...elbows]) joint.rotation.set(0, 0, 0);
+    figure.rotation.y = 0;
+    for (const arm of elbows)
+      for (const item of arm.children)
+        if (item.userData.held) item.visible = true;
+    if (!wave || now - wave >= 2400) return;
+    const index = g.right && !g.left ? 1 : 0,
+      sign = index ? 1 : -1;
+    const start = performance.now() - Math.max(0, now - wave);
+    const reduced =
+      typeof matchMedia === "function" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function animate(time: number) {
+      const t = time - start,
+        amount =
+          T.MathUtils.smoothstep(t, 0, 310) *
+          (1 - T.MathUtils.smoothstep(t, 2010, 2400));
+      const swing = reduced ? 0 : Math.sin((t - 310) * 0.012);
+      const shoulder = arms[index],
+        elbow = elbows[index];
+      if (faceCamera) {
+        const angle = faceCamera() - root.rotation.y;
+        figure.rotation.y =
+          amount * Math.atan2(Math.sin(angle), Math.cos(angle));
+      }
+      for (const item of elbow.children)
+        if (item.userData.held) item.visible = amount < 0.14;
+      shoulder.rotation.z = sign * amount * (1.91 + swing * 0.14);
+      shoulder.rotation.x = amount * 0.32;
+      elbow.rotation.z = sign * amount * (0.57 + swing * 0.57);
+      motion.visible = amount > 0.78;
+      if (motion.visible) {
+        elbow.localToWorld(hand.set(0, -0.24, 0));
+        motion.position.copy(root.worldToLocal(hand));
+      }
+      draw(root.position.x, root.position.z);
+      if (t < 2400) gesture = requestAnimationFrame(animate);
+    }
+    gesture = requestAnimationFrame(animate);
+  }
   return (p: Player = spawn, teleport = false, serverNow = Date.now()) => {
-    dress(gear(p));
+    const equipment = gear(p);
+    dress(equipment);
+    greet(p.wave ?? 0, serverNow, equipment);
     const key = [p.plan, p.x, p.z, p.until, p.life?.sleepUntil].join();
     if (key === last && !teleport) {
       draw(root.position.x, root.position.z);

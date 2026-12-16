@@ -40,6 +40,7 @@ export type Player = typeof spawn & {
   upstairs?: boolean;
   hall?: { selected?: number; floor: number; x: number; z: number };
   wave?: number;
+  reply?: number;
   name?: string;
   completed?: import("./intro.js").Job[];
   gear?: import("./gear.js").Gear;

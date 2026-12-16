@@ -163,3 +163,53 @@ button.exit-flat.stairs {
   padding: 5px;
   font-size: 13px;
 }
+.locals {
+  pointer-events: auto;
+  color: #ffdc98;
+}
+.locals summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 4px 0;
+}
+.locals > div {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 5px;
+  width: min(236px, 73vw);
+  max-height: min(39dvh, 350px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.locals small {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.locals button {
+  padding: 6px 10px;
+  gap: 0;
+  height: auto;
+  justify-content: stretch;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-align: left;
+  display: grid;
+  background: #fff2d7;
+  color: #442d24;
+  border: 0;
+  border-radius: 12px;
+  line-height: 1.35;
+  min-height: 0;
+  font-size: 13px;
+}
+.locals button em {
+  float: right;
+  color: #296552;
+  font-style: normal;
+}
+.locals button small {
+  color: #725343;
+}
+.locals button:disabled {
+  opacity: 0.76;
+}

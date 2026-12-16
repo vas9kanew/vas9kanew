@@ -712,7 +712,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.7</h2>
+        <h2>{t.settings} · 0.0.8</h2>
         <label>
           {t.language}
           <select

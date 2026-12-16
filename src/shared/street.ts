@@ -49,6 +49,8 @@ export function streetAction(
     return {
       ...rest,
       street: [],
+      wave: undefined,
+      reply: undefined,
       hall: { ...p.hall, selected: undefined, floor: 0 },
       x: gate(p),
       z: -4,
@@ -68,6 +70,7 @@ export function streetAction(
       x: c.site ? plotX(c.site) : gate(home),
       z: -4,
       wave: undefined,
+      reply: undefined,
     };
   }
   if (c.type === "inside") {
@@ -80,6 +83,7 @@ export function streetAction(
       x: 0,
       z: -1,
       wave: undefined,
+      reply: undefined,
     };
   }
   if (c.type === "survey") return rest;

@@ -98,6 +98,7 @@ export function presence(
         z: p.z,
         look: gear(p).look,
         wave: p.wave ?? 0,
+        reply: p.reply,
       },
     };
     if (!floors.has(zone)) floors.set(zone, new Map());

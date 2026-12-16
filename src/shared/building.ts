@@ -3,7 +3,8 @@ import { flat } from "./flat.js";
 import type { Player } from "./layout.js";
 import type { Look } from "./gear.js";
 
-import { onStreet, pavement } from "./street.js";
+import { responder } from "./residents.js";
+import { onStreet, pavement, roadNumber } from "./street.js";
 export const levels = [1, 2, 3, 4];
 
 export const available = (p: Player) =>
@@ -35,6 +36,7 @@ export type Neighbor = {
   z: number;
   look: Look;
   wave: number;
+  reply?: number;
 };
 export const near = (p: Player, x: number, z = -1.25) =>
   Math.hypot(p.x - x, p.z - z) <= 1;
@@ -62,7 +64,11 @@ export function transit(
     return;
   if (c.type === "wave") {
     if ((p.wave ?? 0) + 3000 > now) return;
-    return { ...stationary, wave: now };
+    return {
+      ...stationary,
+      wave: now,
+      reply: onStreet(p) ? responder(roadNumber(p), now, p) : undefined,
+    };
   }
   if (c.type === "lift" || c.type === "selectFloor") {
     if (

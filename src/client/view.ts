@@ -1,5 +1,6 @@
+import { residents } from "../shared/residents.js";
 import { street } from "./street.js";
-import { onStreet } from "../shared/street.js";
+import { onStreet, roadNumber } from "../shared/street.js";
 import { isStudio } from "../shared/houses.js";
 import { building } from "./beyond.js";
 import { rideMs } from "../shared/building.js";
@@ -294,7 +295,45 @@ export function view(
   const actor = new T.Group(),
     crowd = new T.Group();
   scene.add(actor, crowd);
-  const visitorsHere = visitors(crowd, draw);
+  let epoch = Date.now() - performance.now(),
+    localTimer = 0;
+  const clock = () => epoch + performance.now();
+  const visitorsHere = visitors(crowd, draw, clock),
+    locals = visitors(crowd, draw, clock);
+  let others: import("../shared/building.js").Neighbor[] = [];
+  function updateLocals() {
+    if (!outside) return;
+    if (document.hidden) {
+      localTimer = window.setTimeout(updateLocals, 500);
+      return;
+    }
+    const now = clock(),
+      lang = document.documentElement.lang === "ru" ? 0 : 1;
+    let moving = false;
+    const list = residents(roadNumber(current), now)
+      .filter((n) => n.activity !== "sleep" && Math.abs(n.x - x) < 32)
+      .map((n) => {
+        moving ||= n.activity === "walk";
+        let wave = 0;
+        for (const person of [current, ...others]) {
+          const reply = (person.wave ?? 0) + 440;
+          if (person.reply === n.id && now >= reply && now - reply < 2400)
+            wave = Math.max(wave, reply);
+        }
+        return {
+          id: n.id,
+          name: n.name[lang],
+          look: n.look,
+          x: n.x,
+          z: n.z,
+          stride: n.stride,
+          heading: wave ? 0 : n.heading,
+          wave,
+        };
+      });
+    locals(list);
+    localTimer = window.setTimeout(updateLocals, moving ? 42 : 200);
+  }
   function hallwayTarget(a: number) {
     if (radius(current.plan) > 6) return a;
     return overview
@@ -325,6 +364,7 @@ export function view(
     },
     settle,
     (fn) => (pose = fn),
+    () => Math.atan2(camera.position.x - x, camera.position.z - z),
   );
   function reset() {
     reveal = 0;
@@ -537,7 +577,10 @@ export function view(
         travel(doorstep(current.plan ?? 0), { type: "exit" });
     },
     visitorsHere(list: import("../shared/building.js").Neighbor[]) {
-      if (current.hall) visitorsHere(list);
+      if (current.hall) {
+        others = list;
+        visitorsHere(list);
+      }
     },
     beyond(list: import("../shared/building.js").Neighbor[]) {
       if (!current.hall) visitorsHere(list);
@@ -580,6 +623,7 @@ export function view(
       draw();
     },
     player(p?: Player, serverNow?: number) {
+      if (serverNow) epoch = serverNow - performance.now();
       if (journey) {
         if (
           p?.hall?.floor === current.hall?.floor &&
@@ -630,14 +674,21 @@ export function view(
           };
           controls.enabled = false;
         }
-        if ((changed && !pass) || p?.visiting !== current.visiting)
+        if ((changed && !pass) || p?.visiting !== current.visiting) {
+          others = [];
           visitorsHere([]);
+        }
         layers = block.mount(p ?? { ...spawn, plan: 0 });
+        if (outside) {
+          clearTimeout(localTimer);
+          locals([]);
+        }
         outside?.dispose();
         outside = undefined;
         if (p && onStreet(p)) {
           outside = street(p);
           scene.add(outside.root);
+          localTimer = window.setTimeout(updateLocals, 0);
         }
         model = p?.hall && !outside ? layers.landing! : layers.room;
         crowd.position.copy(layers.landing?.root.position ?? new T.Vector3());

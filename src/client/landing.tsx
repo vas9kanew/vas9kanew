@@ -7,6 +7,7 @@ import {
   today,
   roadNumber,
 } from "../shared/street.js";
+import { residents, activities } from "../shared/residents.js";
 import { gear, coolerLimit } from "../shared/gear.js";
 import { detached, project } from "../shared/houses.js";
 import React from "react";
@@ -95,12 +96,20 @@ export function Landing({
       atGate = !p.visiting && by(p, gate(p));
     const walk = (x: number) => send({ type: "walk", x, z: -4 });
     const wave = neighbors.find((n) => now - n.wave < 3000);
+    const locals = residents(roadNumber(p), now);
+    const reply = locals.find(
+      (n) =>
+        n.id === p.reply &&
+        now - (p.wave ?? 0) >= 440 &&
+        now - (p.wave ?? 0) < 3000,
+    );
     const full = gear(p).cooler.length >= coolerLimit;
     return (
       <section className="landing street">
         <div className="landing-info">
           <b>
-            {t("Липовая", "Linden")} · {roadNumber(p)}　{t("Рядом ", "Nearby ")}
+            {t("Липовая", "Linden")} · {roadNumber(p)}　
+            {t("Игроки ", "Players ")}
             {neighbors.length}
           </b>
           <span>
@@ -108,6 +117,58 @@ export function Landing({
               ? t("Посылка → Лавка", "Parcel → Market")
               : t("Доставлено · ", "Delivered · ") + (p.deliveries ?? 0)}
           </span>
+          <details className="locals">
+            <summary>
+              {t("Соседи", "Residents")} ·{" "}
+              {locals.filter((n) => n.activity !== "sleep").length}{" "}
+              {t("на улице", "outside")}
+            </summary>
+            <div>
+              <small>
+                {t(
+                  "Выберите соседа, чтобы подойти",
+                  "Choose a resident to walk over",
+                )}
+              </small>
+              {locals.map((n) => {
+                const distance = Math.round(Math.hypot(n.x - p.x, n.z - p.z));
+                const off = n.activity === "sleep";
+                return (
+                  <button
+                    key={n.id}
+                    disabled={disabled || off || distance < 2}
+                    onClick={(e) => {
+                      e.currentTarget
+                        .closest("details")
+                        ?.removeAttribute("open");
+                      send({
+                        type: "walk",
+                        x: n.x + (n.x > p.x ? -1 : 1),
+                        z: n.z,
+                      });
+                    }}
+                  >
+                    <b>
+                      {n.name[ru ? 0 : 1]}{" "}
+                      <em>{off ? "" : distance + t(" м", " m")}</em>
+                    </b>
+                    <span>{activities[n.activity][ru ? 0 : 1]}</span>
+                    <small>
+                      {t("Сытость ", "Food ")}
+                      {n.food}% · {t("Энергия ", "Energy ")}
+                      {n.energy}%
+                    </small>
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+          {reply && (
+            <strong>
+              {reply.name[ru ? 0 : 1]}
+              {t(" машет в ответ!", " waves back!")}
+            </strong>
+          )}
           {wave && (
             <strong>
               {wave.name}
