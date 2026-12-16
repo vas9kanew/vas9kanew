@@ -10,6 +10,7 @@ import { validProject } from "./houses.js";
 import { entry, route, problem, validFinish } from "./flat.js";
 import { layout, walk, spawn, type Intent, type Player } from "./layout.js";
 import { outdoor, streetAction, type Outdoor } from "./street.js";
+import { validBasket, pantry } from "./market.js";
 export const room = {
   id: layout.id,
   lamp: "lamp.bedside",
@@ -50,6 +51,17 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (fields === 2 && c.type === "browse") return c;
+    if (
+      fields === 5 &&
+      c.type === "buy" &&
+      validBasket(c.items) &&
+      Number.isSafeInteger(c.day) &&
+      c.day >= 0 &&
+      Number.isSafeInteger(c.road) &&
+      c.road > 0
+    )
+      return c;
     if (
       fields === 3 &&
       c.type === "visit" &&
@@ -153,7 +165,13 @@ export function decide(
   | LightChanged
   | { type: "playerChanged"; revision: number; player: Player }
   | null {
-  if (c.type === "estate" || c.revision !== state.revision) return null;
+  if (
+    c.type === "buy" ||
+    c.type === "browse" ||
+    c.type === "estate" ||
+    c.revision !== state.revision
+  )
+    return null;
   if (c.type !== "setLamp") {
     const current: Player =
       state.player?.plan === undefined
@@ -213,7 +231,10 @@ export function decide(
       } else if (c.type === "eat") {
         if (target.kind !== "fridge") return null;
         if (!isFood(c.food)) return null;
-        player = { ...p, life: consume(life, c.food) };
+        const stock = pantry(p);
+        if (stock[c.food] <= 0) return null;
+        stock[c.food]--;
+        player = { ...p, pantry: stock, life: consume(life, c.food) };
       } else {
         const active =
           p.used?.[c.key] ?? (target.kind === "lamp" && state.light);
@@ -267,6 +288,9 @@ export function decide(
         ...spawn,
         ...entry(c.plan, c.index),
         unit: p.unit,
+        coins: p.coins,
+        pantry: p.pantry,
+        receipt: p.receipt,
         parcel: p.parcel,
         deliveries: p.deliveries,
         tasted: p.tasted,

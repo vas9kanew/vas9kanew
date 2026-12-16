@@ -66,6 +66,14 @@ try {
   await tap("Передать посылку");
   await tap("Ягоды дня · взять пробу");
   await shot("shop");
+  await tap("Купить продукты");
+  await tap("Добавить Омлет");
+  await tap("Добавить Омлет");
+  await shot("basket");
+  await tap("Купить · 18 🪙");
+  await page.locator(".ticket").waitFor();
+  await shot("receipt");
+  await tap("Закрыть лавку");
   await tap("К дому");
   await tap("В подъезд");
   if (!home.startsWith("1")) {

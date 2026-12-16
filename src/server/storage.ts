@@ -9,6 +9,7 @@ import { room, decide, type State, type Command } from "../shared/world.js";
 
 import { manage } from "./estate.js";
 import { roadNumber, gate } from "../shared/street.js";
+import { trade } from "./market.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -22,6 +23,8 @@ const migrations = [
   `CREATE TABLE sites(id serial PRIMARY KEY,builder integer NOT NULL,plan integer NOT NULL,floors integer NOT NULL,sections integer NOT NULL DEFAULT 1,ready bigint NOT NULL);
  CREATE TABLE leases(tenant integer PRIMARY KEY,site integer NOT NULL REFERENCES sites(id),slot integer NOT NULL, UNIQUE(site,slot))`,
   "CREATE TABLE storeys(site integer PRIMARY KEY REFERENCES sites(id), contents jsonb NOT NULL)",
+  `CREATE TABLE markets(road integer PRIMARY KEY,day integer NOT NULL,stock jsonb NOT NULL,till bigint NOT NULL DEFAULT 0 CHECK(till>=0));
+ CREATE TABLE sales(id serial PRIMARY KEY,buyer integer NOT NULL,revision integer NOT NULL,road integer NOT NULL REFERENCES markets(road),items jsonb NOT NULL,total integer NOT NULL CHECK(total>0),balance integer NOT NULL CHECK(balance>=0),paid_at bigint NOT NULL,UNIQUE(buyer,revision))`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -236,16 +239,18 @@ export function storage(connectionString: string) {
         // Reserve an address on approach so the doorway can stream the public landing.
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "plan"
-            ? null
-            : c.type === "estate"
-              ? await manage(db, state, c)
-              : decide(
-                  first && state.player
-                    ? { ...state, player: { ...state.player, unit: 1 } }
-                    : state,
-                  c,
-                );
+          c.type === "buy" || c.type === "browse"
+            ? await trade(db, state, c)
+            : c.type === "plan"
+              ? null
+              : c.type === "estate"
+                ? await manage(db, state, c)
+                : decide(
+                    first && state.player
+                      ? { ...state, player: { ...state.player, unit: 1 } }
+                      : state,
+                    c,
+                  );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))
@@ -265,6 +270,11 @@ export function storage(connectionString: string) {
           }
         }
         if (!event) return { state, event };
+        if (
+          event.type === "playerChanged" &&
+          ["walk", "visit", "inside"].includes(c.type)
+        )
+          delete event.player.quote;
         if (
           event.type === "playerChanged" &&
           (c.type === "outside" || c.type === "survey" || c.type === "visit")

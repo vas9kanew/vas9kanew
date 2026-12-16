@@ -10,6 +10,7 @@ import { things } from "./actions.js";
 import { isFood, type Food } from "./food.js";
 import type { Player } from "./layout.js";
 
+import { pantry } from "./market.js";
 export const coolerLimit = 8,
   weightLimit = 100;
 export type Look = {
@@ -161,6 +162,7 @@ export type EquipmentAction =
       turn: number;
     }
   | { type: "arrange"; index: number; at: number; turned: boolean }
+  | { type: "unpack"; key: string }
   | { type: "provision"; key: string; food: Food }
   | { type: "snack"; index: number };
 export function gearCommand(c: any) {
@@ -190,6 +192,8 @@ export function gearCommand(c: any) {
         c.turn >= 0 &&
         c.turn < 4
       );
+    case "unpack":
+      return key && count === 3;
     case "snack":
       return count === 3 && index;
     case "arrange":
@@ -221,6 +225,16 @@ export function equip(
       return;
     return update({ ...g, look: c.look });
   }
+  if (c.type === "unpack") {
+    if (
+      !g.cooler.length ||
+      !things(p).some((o) => o.key === c.key && o.kind === "fridge" && o.near)
+    )
+      return;
+    const stock = pantry(p);
+    for (const id of g.cooler) stock[id]++;
+    return { ...p, pantry: stock, gear: { ...g, cooler: [] } };
+  }
   if (c.type === "provision") {
     if (
       !isFood(c.food) ||
@@ -228,7 +242,14 @@ export function equip(
       !things(p).some((o) => o.key === c.key && o.kind === "fridge" && o.near)
     )
       return;
-    return update({ ...g, cooler: [...g.cooler, c.food] });
+    const stock = pantry(p);
+    if (stock[c.food] <= 0) return;
+    stock[c.food]--;
+    return {
+      ...p,
+      pantry: stock,
+      gear: { ...g, cooler: [...g.cooler, c.food] },
+    };
   }
   if (c.type === "store")
     return update(pack({ ...g, [c.hand]: "" }, g[c.hand]));

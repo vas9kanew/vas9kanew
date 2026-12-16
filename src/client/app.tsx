@@ -7,6 +7,7 @@ import { Lobby, Guide } from "./lobby.js";
 import { jobs, progress, type Job } from "../shared/intro.js";
 import { Inventory, TakeButton } from "./inventory.js";
 import { gear, bonus } from "../shared/gear.js";
+import { pantry } from "../shared/market.js";
 import { Fridge } from "./fridge.js";
 import {
   comfort,
@@ -599,6 +600,8 @@ function App({
       {fridge && fridgeNearby && !sleeping && !status && (
         <Fridge
           provisions={equipment.cooler}
+          stock={pantry(resident)}
+          unpack={() => interact.current({ type: "unpack", key: fridge })}
           provision={(food) =>
             interact.current({ type: "provision", food, key: fridge })
           }
@@ -712,7 +715,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.8</h2>
+        <h2>{t.settings} · 0.0.9</h2>
         <label>
           {t.language}
           <select

@@ -1,3 +1,4 @@
+import { wallet } from "../shared/market.js";
 import React, { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { hero } from "./hero.js";
@@ -283,6 +284,7 @@ export function Inventory({
         <h2>
           {style ? (ru ? "У зеркала" : "Mirror") : ru ? "Рюкзак" : "Backpack"}
         </h2>
+        <b>{wallet(player)} 🪙</b>
         <button
           onClick={() => ref.current?.close()}
           aria-label={ru ? "Закрыть" : "Close"}
@@ -290,6 +292,12 @@ export function Inventory({
           ×
         </button>
       </div>
+      {player.receipt && !style && (
+        <small>
+          {ru ? "Чек" : "Receipt"} №{player.receipt.number} · −
+          {player.receipt.total} 🪙
+        </small>
+      )}
       <div className="kit-top">
         <Portrait
           player={{ ...player, gear: { ...g, look: style ? draft : g.look } }}

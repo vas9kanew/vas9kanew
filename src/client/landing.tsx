@@ -23,6 +23,8 @@ import {
 } from "../shared/building.js";
 import type { Player, Intent } from "../shared/layout.js";
 import "./landing.css";
+import { Shop } from "./shop.js";
+import { wallet } from "../shared/market.js";
 export function Landing({
   p,
   ru,
@@ -110,7 +112,7 @@ export function Landing({
           <b>
             {t("Липовая", "Linden")} · {roadNumber(p)}　
             {t("Игроки ", "Players ")}
-            {neighbors.length}
+            {neighbors.length} · {wallet(p)} 🪙
           </b>
           <span>
             {p.parcel
@@ -213,9 +215,13 @@ export function Landing({
             </button>
           )}
           <div className="hall-row">
-            <button disabled={disabled || atShop} onClick={() => walk(market)}>
-              {t("Лавка", "Market")}
-            </button>
+            {atShop ? (
+              <Shop {...{ p, send, disabled, ru, now }} />
+            ) : (
+              <button disabled={disabled} onClick={() => walk(market)}>
+                {t("Лавка", "Market")}
+              </button>
+            )}
             <button
               disabled={disabled || atWork}
               onClick={() => walk(workshop)}

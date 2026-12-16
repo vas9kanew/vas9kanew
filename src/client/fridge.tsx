@@ -21,6 +21,8 @@ export function Fridge({
   limit,
   busy,
   eat,
+  stock,
+  unpack,
   provision,
   provisions,
   close,
@@ -31,6 +33,8 @@ export function Fridge({
   limit: number;
   busy: boolean;
   eat: (food: Food, index: number) => void;
+  stock?: import("../shared/market.js").Stock;
+  unpack?: () => void;
   provision?: (food: Food) => void;
   provisions: Food[];
   close: () => void;
@@ -158,6 +162,18 @@ export function Fridge({
         </span>
       </div>
       <div className="fridge-products">
+        {unpack && provisions.length > 0 && (
+          <button className="unpack" disabled={busy} onClick={unpack}>
+            {ru ? "Переложить домой" : "Unpack cooler"} · {provisions.length}
+          </button>
+        )}
+        {stock && (
+          <small>
+            {ru
+              ? "Пополнить запасы можно в лавке на улице"
+              : "Restock at the street market"}
+          </small>
+        )}
         {portable && !provisions.length && (
           <p className="cooler-empty">
             {ru
@@ -172,7 +188,11 @@ export function Fridge({
             <button
               key={id + index}
               type="button"
-              disabled={busy || (away && provisions.length >= coolerLimit)}
+              disabled={
+                busy ||
+                stock?.[id] === 0 ||
+                (away && provisions.length >= coolerLimit)
+              }
               onClick={() =>
                 away && provision ? provision(id) : eat(id, index)
               }
@@ -182,6 +202,7 @@ export function Fridge({
                 <strong>
                   {portable && (ru ? "Съесть · " : "Eat · ")}
                   {ru ? product.ru : product.en}
+                  {stock && " × " + stock[id]}
                 </strong>
                 <div className="tags">
                   {product.vitamins.map((v) => (
