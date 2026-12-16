@@ -16,6 +16,7 @@ export const jobs = ["pack", "till", "vegetables", "fish"] as const;
 export type Job = (typeof jobs)[number];
 export type TeamCommand = { type: "team" } & (
   | { action: "invite"; name: string; look: number }
+  | { action: "automatic"; enabled: boolean }
   | { action: "train" | "collect" }
   | { action: "assign"; job: Job; food: Food; delay: number; rent: boolean }
 );
@@ -29,6 +30,8 @@ export function validTeam(c: TeamCommand, fields: number) {
         c.look >= 0 &&
         c.look < candidates.length
       );
+    case "automatic":
+      return fields === 4 && typeof c.enabled === "boolean";
     case "train":
     case "collect":
       return fields === 3;
@@ -54,6 +57,12 @@ export type Duty = {
 export type Member = {
   name: string;
   look: number;
+  auto?: {
+    next: number;
+    reason?: "sleep" | "room" | "work" | "food" | "fund" | "training" | "rest";
+  };
+  daily?: { day: number; count: number };
+  spent?: number;
   trainedAt?: number;
   experience: number;
   earned: number;

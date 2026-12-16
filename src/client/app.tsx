@@ -1,3 +1,4 @@
+import { CityLife } from "./citylife.js";
 import { Exchange, type Selection } from "./exchange.js";
 import { districtName } from "../shared/travel.js";
 import { roadNumber } from "../shared/street.js";
@@ -106,6 +107,7 @@ function App({
     );
   const [savedJob, saveJob] = useState<Selection>();
   const [exchange, showExchange] = useState(false);
+  const [city, showCity] = useState(false);
   const [team, showTeam] = useState(false);
   const [mail, mailbox] = useState(false);
   const requestedSite = useRef(0);
@@ -637,6 +639,18 @@ function App({
               {ru ? "Моя команда" : "My team"}
             </button>
             <button
+              disabled={
+                effectiveBusy ||
+                !ready ||
+                !!resident.shift ||
+                resident.until > now
+              }
+              onClick={() => showCity(true)}
+            >
+              <Icon name="room" />
+              {ru ? "Жизнь квартала" : "District life"}
+            </button>
+            <button
               className="pack-open"
               disabled={effectiveBusy || !ready}
               onClick={() => setPanel("bag")}
@@ -772,6 +786,16 @@ function App({
             showExchange(false);
           }}
           send={(cmd) => act.current(cmd)}
+        />
+      )}
+      {city && (
+        <CityLife
+          p={resident}
+          ru={ru}
+          now={now}
+          busy={effectiveBusy || !!status}
+          close={() => showCity(false)}
+          refresh={() => act.current({ type: "census" })}
         />
       )}
       {team && (
@@ -955,7 +979,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.16</small>
+        <small>First Light · 0.0.17</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

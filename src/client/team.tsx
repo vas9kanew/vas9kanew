@@ -59,6 +59,19 @@ export function Team({
   const seconds = (end: number) =>
     Math.max(0, Math.ceil((end - now) / 1000)) + t(" с", " s");
   const step = d ? phase(d, now) : 0;
+  const auto = m?.auto;
+  const reason = {
+    sleep: t("Отдых до следующего дня", "Resting until tomorrow"),
+    room: t("Нужна кровать дома", "Bed required"),
+    work: t("Поиск оплачиваемой смены", "Seeking paid work"),
+    food: t("Ожидание продуктов", "Waiting for food"),
+    fund: t(
+      "Нужны монеты на жильё или еду",
+      "Funds needed for food or lodging",
+    ),
+    training: t("Обучение", "Training"),
+    rest: t("Перерыв", "Break"),
+  };
   const labels = ru
     ? [
         "Ожидание",
@@ -161,6 +174,36 @@ export function Team({
           </span>
         </div>
         <div className="team-body">
+          {m && (
+            <section className="autonomy" data-on={!!auto}>
+              <b>
+                {auto
+                  ? t("Самостоятельный режим", "Self-managed")
+                  : t("Доверить распорядок", "Delegate schedule")}
+              </b>
+              <p>
+                {auto
+                  ? t("Авторасходы", "Auto expenses") +
+                    " · " +
+                    (m.spent ?? 0) +
+                    " 🪙"
+                  : t(
+                      "До 3 смен за игровые сутки, в том числе офлайн. Обед из холодильника или покупка до 6 монет. Общежитие до 3 монет за смену. Доход поступает автоматически.",
+                      "Up to 3 shifts per game day, even offline. One meal from home or up to 6 coins at the shop. Lodging up to 3 per shift. Automatic payout.",
+                    )}
+              </p>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  send({ type: "team", action: "automatic", enabled: !auto })
+                }
+              >
+                {auto
+                  ? t("Перейти на ручной режим", "Switch to manual")
+                  : t("Включить авторежим", "Enable auto")}
+              </button>
+            </section>
+          )}
           {p.teamError && <p role="alert">{errors[p.teamError]}</p>}
           {!m ? (
             <>
@@ -186,6 +229,23 @@ export function Team({
               >
                 {t("Пригласить", "Invite")}
               </button>
+            </>
+          ) : auto && !d ? (
+            <>
+              <h3>
+                {auto.reason
+                  ? reason[auto.reason]
+                  : t("Подбирает работу", "Finding work")}
+              </h3>
+              <p>
+                {t("Следующее решение", "Next decision")} · {seconds(auto.next)}
+              </p>
+              {m.last && (
+                <p className="team-report">
+                  {title(m.last.job)} · +{m.last.shift.wage} 🪙 ·{" "}
+                  {foods[m.last.food][lang]}
+                </p>
+              )}
             </>
           ) : !m.trainedAt || now < m.trainedAt ? (
             <>
@@ -250,12 +310,21 @@ export function Team({
                   "Schedule continues offline. Work and lodging reserved.",
                 )}
               </p>
-              <button
-                disabled={busy || step !== 6}
-                onClick={() => send({ type: "team", action: "collect" })}
-              >
-                {t("Собрать доход", "Collect earnings")} · {d.shift.wage} 🪙
-              </button>
+              {auto ? (
+                <p className="team-report">
+                  {t(
+                    "Зарплата поступит после отдыха.",
+                    "Pay arrives after rest.",
+                  )}
+                </p>
+              ) : (
+                <button
+                  disabled={busy || step !== 6}
+                  onClick={() => send({ type: "team", action: "collect" })}
+                >
+                  {t("Собрать доход", "Collect earnings")} · {d.shift.wage} 🪙
+                </button>
+              )}
             </>
           ) : (
             <>

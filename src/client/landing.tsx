@@ -12,7 +12,11 @@ import {
   today,
   roadNumber,
 } from "../shared/street.js";
-import { residents, activities } from "../shared/residents.js";
+import {
+  outsideResident,
+  crowd as residents,
+  activities,
+} from "../shared/residents.js";
 import { gear, coolerLimit } from "../shared/gear.js";
 import { detached, project } from "../shared/houses.js";
 import React from "react";
@@ -135,7 +139,7 @@ export function Landing({
               <details className="locals">
                 <summary>
                   {t("Соседи", "Residents")} ·{" "}
-                  {locals.filter((n) => n.activity !== "sleep").length}{" "}
+                  {locals.filter((n) => outsideResident(n)).length}{" "}
                   {t("на улице", "outside")}
                 </summary>
                 <div>
@@ -149,7 +153,7 @@ export function Landing({
                     const distance = Math.round(
                       Math.hypot(n.x - p.x, n.z - p.z),
                     );
-                    const off = n.activity === "sleep";
+                    const off = !outsideResident(n);
                     return (
                       <button
                         key={n.id}
@@ -170,6 +174,10 @@ export function Landing({
                           <em>{off ? "" : distance + t(" м", " m")}</em>
                         </b>
                         <span>{activities[n.activity][ru ? 0 : 1]}</span>
+                        <small>
+                          {districtName(n.home, ru)} · {n.home} / №
+                          {100 + n.room}
+                        </small>
                         <small>
                           {t("Сытость ", "Food ")}
                           {n.food}% · {t("Энергия ", "Energy ")}

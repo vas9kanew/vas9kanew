@@ -218,3 +218,21 @@
     padding-block: 6px;
   }
 }
+.autonomy {
+  padding: 12px 14px;
+  border: 1px solid #ecd2a7;
+  background: #fffdf5;
+  border-radius: 15px;
+  margin-bottom: 13px;
+}
+.autonomy p {
+  font-size: 12px;
+}
+.autonomy[data-on="true"] {
+  background: #dbead9;
+  border-color: #bcd3ba;
+  color: #164a3c;
+}
+.team .autonomy button {
+  font-size: 13px;
+}

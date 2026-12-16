@@ -1,4 +1,4 @@
-# Как устроена игра · 0.0.16
+# Как устроена игра · 0.0.17
 
 Начните с симптома в таблице. Пути указаны от `src/`. Историю релизов хранит [STATUS.md](STATUS.md). При изменении механики обновите её раздел здесь, укажите версию, данные, команды, ограничения и проверку. Сохраните старые записи в журнале.
 
@@ -13,12 +13,25 @@
 | [Проект, участок, расширение](#дома) | shared/houses.ts, shared/estate.ts, server/estate.ts, client/editor.tsx, client/exterior.tsx | estate.test.ts, facade.mjs |
 | [Свободные квартиры и платежи](#аренда) | shared/housing.ts, server/housing.ts, server/estate.ts, client/address.tsx | housing.test.ts, travel.test.ts, address.mjs |
 | Подъезд, лифт и видимость соседей | shared/building.ts, client/hall.ts, client/beyond.ts, server/neighbors.ts | building.mjs |
+| [Жизнь квартала и авторежим](#жизнь-квартала) | shared/residents.ts, server/citizens.ts, server/autonomy.ts, client/citylife.tsx | city.test.ts, city.mjs |
 | Улица, прохожие и поручения | shared/street.ts, shared/residents.ts, client/landing.tsx | street.test.ts, residents.test.ts |
 | Лавка, работа и развитие | shared/market.ts, server/market.ts, shared/work.ts, server/work.ts, shared/growth.ts | market.test.ts, work.test.ts, growth.test.ts |
 | [Биржа труда и проезд](#биржа-труда) | client/exchange.tsx, shared/exchange.ts, server/exchange.ts, server/work.ts, server/kitchen.ts | exchange.test.ts, exchange.mjs |
 | [Клоны и график смен](#команда) | shared/team.ts, server/team.ts, client/team.tsx, client/view.ts | team.test.ts, team.mjs |
 | [Первое дело, наём и выпуск блюд](#кухни) | shared/kitchen.ts, server/kitchen.ts, server/work.ts, client/kitchen.tsx | kitchen.test.ts, kitchen.mjs |
 | [Карта, тарифы и парковка](#транспорт) | shared/travel.ts, client/transit.tsx, client/street.ts, client/traffic.ts | travel.test.ts, travel.mjs |
+
+## Жизнь квартала
+
+**0.0.17.** В shared/residents.ts таблица people задаёт восемь мест. Порядок важен для сохранений. Ключ жителя — домашний квартал home и место room от 1 до 8, номер в интерфейсе равен 100 + room. Три соседних квартала образуют автобусный маршрут. При первом выходе или запросе census функция settleBlock в server/citizens.ts единожды заселяет весь маршрут. Миграция 12 создаёт communities, city_clones и индексы city_due и crew_due. Комнаты общежития не занимают квартиры на рынке аренды.
+
+**Улица.** Из серверного времени вычисляются отрезок пути, сытость и энергия. Одни игровые сутки длятся 24 реальные минуты. residents возвращает жильцов по прописке, crowd добавляет приезжих и убирает уехавших. В client/view.ts прохожие вне радиуса 32 и пассажиры в пути скрыты. Посадка на четвёртой секунде 18-секундного цикла client/traffic.ts, выход через 15 секунд. Экономика не зависит от отрисовки. График в client/citylife.tsx показывает число прохожих в середине каждого часа. Показатели потребностей пока следуют распорядку, даже если покупка сорвалась.
+
+**Расчёты.** В city_clones.member хранятся баланс, опыт, покупки, выручка от труда, расходы и поставки. При создании у каждого 18 монет. По action и due функция cityStep обрабатывает окончание смены и покупку в квартале work. Из фонда markets.payroll + till вычитается 12 за смену с возвратом 3 за жильё. При нехватке фонда не выдаются деньги и две единицы товара. Лавка поставляет кашу, мастерская овощи, двор ягоды. При покупке житель выбирает доступный омлет, кашу или ягоды. Остаток уменьшается, касса растёт. У горожан свои ставки, места игроков они не занимают. Отчёт p.citizens обновляется при открытии и по ↻. События до создания не начисляются.
+
+**Личный клон.** Команда team с action automatic и enabled включает или выключает цикл. В rooms.player.member.auto лежат next и причина ожидания, в daily — сутки и число автоматических назначений, в spent — сумма автоматических расходов. server/core.ts каждые две секунды запускает storage.advance. За проход берётся до 32 событий каждого вида с блокировкой FOR UPDATE SKIP LOCKED. server/autonomy.ts вызывает назначение и расчёт из server/team.ts. После двух смен клон пробует кассу и при отказе упаковку. При отсутствии вакансии, еды, жилья или денег повтор через 30 секунд. Еда и плата за жильё списываются в транзакции успешной записи. Покупка из лавки помечена в sales отрицательным номером владельца. После выплаты пауза 10 секунд. Лимит в три назначения сбрасывается в игровые 00 часов. При выключении текущая смена сохраняется для ручного сбора. Кухни доступны вручную.
+
+**Проверка.** В отдельной тестовой базе запустите npm test с TEST_DATABASE_URL. Не подключайте к ней работающий игровой сервер, поскольку тесты используют управляемые часы. В tests/city.test.ts проверяются путь за сутки, одновременные обработчики, бюджет и покупки. В tests/city.mjs на свежем госте включите авторежим, откройте отчёт, перезагрузите страницу и проверьте первую выплату. При пропавшем пассажире сравните home, work, firstMinute и активность bus. Если нет денег, проверьте due, unpaid, фонд и время выплаты shifts.paid_at.
 
 ## Биржа труда
 

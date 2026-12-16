@@ -59,6 +59,7 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (fields === 2 && c.type === "census") return c;
     if (fields === 2 && c.type === "exchange") return c;
     if (fields === 5 && c.type === "commute" && validCommute(c)) return c;
     if (c.type === "team" && validTeam(c, fields)) return c;
@@ -213,6 +214,7 @@ export function decide(
     c.type === "startShift" ||
     c.type === "finishShift" ||
     state.player?.shift ||
+    c.type === "census" ||
     c.type === "exchange" ||
     c.type === "commute" ||
     c.type === "team" ||

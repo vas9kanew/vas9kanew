@@ -189,6 +189,23 @@ export async function launch(
       })
       .catch(() => socket.destroy());
   });
+  let running = false;
+  const scheduler = setInterval(async () => {
+    if (running) return;
+    running = true;
+    try {
+      for (const { owner, state } of await db.advance()) {
+        if (!rooms.has(owner)) continue;
+        for (const peer of rooms.get(owner) ?? [])
+          send(peer, { type: "snapshot", state });
+        neighbors.update(owner, state.player);
+      }
+    } catch (e) {
+      console.error("City update", e);
+    } finally {
+      running = false;
+    }
+  }, 2000);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, resolve);
@@ -196,6 +213,7 @@ export async function launch(
   return {
     server,
     async stop() {
+      clearInterval(scheduler);
       clearInterval(limiter);
       clearInterval(heartbeat);
       for (const ws of sockets.clients) ws.terminate();

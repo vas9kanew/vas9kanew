@@ -38,6 +38,7 @@ export type Player = typeof spawn & {
   trip?: import("./travel.js").Trip;
   coins?: number;
   exchange?: import("./exchange.js").Exchange;
+  citizens?: import("./residents.js").Register[];
   member?: import("./team.js").Member;
   teamError?: import("./team.js").TeamError;
   counter?: import("./kitchen.js").Counter;
@@ -74,6 +75,7 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
+  | { type: "census" }
   | import("./exchange.js").ExchangeCommand
   | import("./team.js").TeamCommand
   | import("./kitchen.js").Kitchen

@@ -4,7 +4,7 @@ import {
   candidates,
   commute,
 } from "../shared/team.js";
-import { residents } from "../shared/residents.js";
+import { outsideResident, crowd as residents } from "../shared/residents.js";
 import { street } from "./street.js";
 import { onStreet, roadNumber } from "../shared/street.js";
 import { isStudio } from "../shared/houses.js";
@@ -315,7 +315,7 @@ export function view(
       lang = document.documentElement.lang === "ru" ? 0 : 1;
     let moving = false;
     const list = residents(roadNumber(current), now)
-      .filter((n) => n.activity !== "sleep" && Math.abs(n.x - x) < 32)
+      .filter((n) => outsideResident(n) && Math.abs(n.x - x) < 32)
       .map((n) => {
         moving ||= n.activity === "walk";
         let wave = 0;

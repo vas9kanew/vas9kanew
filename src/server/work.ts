@@ -22,7 +22,7 @@ export async function work(
       ? !onStreet(p) || !by(p, market)
       : c.type !== "startShift") ||
     p.until > now ||
-    lifeAt(p.life, now).sleepUntil > now
+    (crewStart === undefined && lifeAt(p.life, now).sleepUntil > now)
   )
     return null;
   const road = roadNumber(p),

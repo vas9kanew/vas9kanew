@@ -24,14 +24,15 @@ export async function team(
   state: State,
   c: TeamCommand & { revision: number },
   now = Date.now(),
+  internal = false,
 ) {
   const p = state.player;
   if (
     !p?.unit ||
-    p.shift ||
+    (!internal && p.shift) ||
     state.revision !== c.revision ||
-    p.until > now ||
-    lifeAt(p.life, now).sleepUntil > now ||
+    (!internal && p.until > now) ||
+    (!internal && lifeAt(p.life, now).sleepUntil > now) ||
     !validTeam(c, Object.keys(c).length)
   )
     return null;
@@ -54,6 +55,22 @@ export async function team(
     return event;
   }
   if (!member) return null;
+  if (c.action === "automatic") {
+    if (c.enabled === !!member.auto) return null;
+    const trainedAt = member.trainedAt ?? now + tuitionTime;
+    player.member = {
+      ...member,
+      trainedAt,
+      auto: c.enabled
+        ? {
+            next: member.duty ? doneAt(member.duty) : Math.max(now, trainedAt),
+            reason: trainedAt > now ? "training" : undefined,
+          }
+        : undefined,
+    };
+    return event;
+  }
+  if (member.auto && !internal) return null;
   if (c.action === "train") {
     if (member.trainedAt) return null;
     player.member = { ...member, trainedAt: now + tuitionTime };
@@ -88,7 +105,10 @@ export async function team(
   if (food[c.food] < 1) return fail("food");
   const started = now + c.delay * 1000 + lunch + commute;
   // Always dispatch from home even if the owner is visiting a different street.
-  const home = { ...state, player: { ...p, visiting: undefined } };
+  const home = {
+    ...state,
+    player: { ...p, visiting: undefined, shift: undefined, until: 0 },
+  };
   const result =
     c.job === "pack" || c.job === "till"
       ? await work(
@@ -119,7 +139,9 @@ export async function team(
     ...member,
     duty: { shift, job: c.job, food: c.food, fee, gate: gate(p) },
   };
-  delete player.counter;
-  delete player.board;
+  if (!internal) {
+    delete player.counter;
+    delete player.board;
+  }
   return event;
 }

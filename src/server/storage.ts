@@ -16,6 +16,8 @@ import { blockPlan } from "../shared/houses.js";
 import { exchange } from "./exchange.js";
 import { team } from "./team.js";
 import { kitchen } from "./kitchen.js";
+import { automatic } from "./autonomy.js";
+import { cityStep, settleBlock, report } from "./citizens.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -48,6 +50,10 @@ const migrations = [
  CREATE INDEX kitchen_jobs ON kitchens(road,ticket) WHERE offer IS NOT NULL;
  CREATE TABLE batches(shift integer PRIMARY KEY REFERENCES shifts,road integer NOT NULL,owner integer NOT NULL,day integer NOT NULL,meal text NOT NULL,materials integer NOT NULL,revenue integer NOT NULL,delivered bigint,FOREIGN KEY(road,owner) REFERENCES kitchens);
  CREATE INDEX daily_batches ON batches(road,day,meal);`,
+  `CREATE TABLE communities(base integer PRIMARY KEY);
+ CREATE TABLE city_clones(home integer NOT NULL,room integer NOT NULL,work integer NOT NULL,member jsonb NOT NULL,action text NOT NULL,due bigint NOT NULL,PRIMARY KEY(home,room));
+ CREATE INDEX city_due ON city_clones(due,home,room);
+ CREATE INDEX crew_due ON rooms (((player#>>'{member,auto,next}')::bigint)) WHERE player#>>'{member,auto,next}' IS NOT NULL;`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -244,6 +250,36 @@ export function storage(connectionString: string) {
         )
       ).rows[0];
     },
+    async advance(now = Date.now()) {
+      const changed: { owner: string; state: State }[] = [];
+      for (let i = 0; i < 32; i++) {
+        const update = await transaction(async (db) => {
+          const row = (
+            await db.query<State & { owner: string }>(
+              `SELECT owner_hash AS owner,revision,light,player FROM rooms WHERE (player#>>'{member,auto,next}')::bigint <= $1 ORDER BY (player#>>'{member,auto,next}')::bigint LIMIT 1 FOR UPDATE SKIP LOCKED`,
+              [now],
+            )
+          ).rows[0];
+          if (!row) return;
+          const player = await automatic(db, row, now);
+          if (!player) return;
+          const revision = row.revision + 1;
+          await db.query(
+            "UPDATE rooms SET revision=$2,player=$3 WHERE owner_hash=$1",
+            [row.owner, revision, player],
+          );
+          return {
+            owner: row.owner,
+            state: { light: row.light, revision, player },
+          };
+        });
+        if (!update) break;
+        changed.push(update);
+      }
+      for (let i = 0; i < 32; i++)
+        if (!(await transaction((db) => cityStep(db, now)))) break;
+      return changed;
+    },
     apply: (owner: string, c: Command) =>
       transaction(async (db) => {
         const state = (
@@ -265,33 +301,51 @@ export function storage(connectionString: string) {
         // Reserve an address on approach so the doorway can stream the public landing.
         if (state.player?.shift && c.type !== "finishShift")
           return { state, event: null };
+        if (
+          c.type === "census" &&
+          (!state.player?.unit ||
+            state.revision !== c.revision ||
+            state.player.until > Date.now())
+        )
+          return { state, event: null };
+        if (c.type === "census")
+          await settleBlock(db, roadNumber(state.player!), Date.now());
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "exchange" || c.type === "commute"
-            ? await exchange(db, state, c)
-            : c.type === "team"
-              ? await team(db, state, c)
-              : c.type === "kitchen"
-                ? await kitchen(db, state, c)
-                : c.type === "vacancies" ||
-                    c.type === "startShift" ||
-                    c.type === "finishShift"
-                  ? await work(db, state, c)
-                  : c.type === "buy" || c.type === "browse"
-                    ? await trade(db, state, c)
-                    : c.type === "plan"
-                      ? null
-                      : c.type === "estate"
-                        ? await manage(db, state, c)
-                        : decide(
-                            first && state.player
-                              ? {
-                                  ...state,
-                                  player: { ...state.player, unit: 1 },
-                                }
-                              : state,
-                            c,
-                          );
+          c.type === "census"
+            ? {
+                type: "playerChanged" as const,
+                revision: state.revision + 1,
+                player: {
+                  ...state.player!,
+                  citizens: await report(db, roadNumber(state.player!)),
+                },
+              }
+            : c.type === "exchange" || c.type === "commute"
+              ? await exchange(db, state, c)
+              : c.type === "team"
+                ? await team(db, state, c)
+                : c.type === "kitchen"
+                  ? await kitchen(db, state, c)
+                  : c.type === "vacancies" ||
+                      c.type === "startShift" ||
+                      c.type === "finishShift"
+                    ? await work(db, state, c)
+                    : c.type === "buy" || c.type === "browse"
+                      ? await trade(db, state, c)
+                      : c.type === "plan"
+                        ? null
+                        : c.type === "estate"
+                          ? await manage(db, state, c)
+                          : decide(
+                              first && state.player
+                                ? {
+                                    ...state,
+                                    player: { ...state.player, unit: 1 },
+                                  }
+                                : state,
+                              c,
+                            );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))
@@ -335,6 +389,8 @@ export function storage(connectionString: string) {
         ) {
           const p = event.player,
             end = roadNumber(p) * 2;
+          await settleBlock(db, roadNumber(p), Date.now());
+          delete p.citizens;
           p.street = (
             await db.query(
               "SELECT id,plan,floors,sections,ready<>0 AS building FROM sites WHERE id BETWEEN $1 AND $2 ORDER BY id",
