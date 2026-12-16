@@ -35,6 +35,7 @@ export function view(
   sun.shadow.normalBias = 0.026;
   scene.add(sun, sun.target, new T.HemisphereLight(0xfff6eb, 0xffd1ca, 1.85));
   renderer.shadowMap.autoUpdate = false;
+  let signature = "";
   let id = -1,
     model: ReturnType<typeof apartment>,
     frame = 0,
@@ -146,9 +147,11 @@ export function view(
     player(p?: Player) {
       const next = p?.plan ?? 0,
         changed = next !== id;
-      if (changed) {
+      const version = JSON.stringify(p?.decor ?? {});
+      if (changed || signature !== version) {
+        signature = version;
         model?.dispose();
-        model = apartment(next);
+        model = apartment(next, p?.decor);
         scene.add(model.root);
         id = next;
         model.light(on);

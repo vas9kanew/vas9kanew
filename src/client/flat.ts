@@ -1,9 +1,15 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { flat, objects } from "../shared/flat.js";
+import {
+  flat,
+  catalogue,
+  original,
+  paints,
+  type Decor,
+} from "../shared/flat.js";
 import { landscape } from "./art.js";
-export function apartment(plan: number) {
+export function apartment(plan: number, decor?: Decor) {
   const root = new T.Group(),
     cells = flat(plan);
   const wood = 0xae653a,
@@ -112,7 +118,11 @@ export function apartment(plan: number) {
         -1,
       ).rotation.z = Math.sin(a) * 0.69;
     }
-    for (const [kind, u, v, w, d] of objects[id]) {
+    const finish = decor?.[id] ?? original(id);
+    const paint = Number.parseInt(paints[finish.paint].slice(1), 16);
+    for (const [kind, u, v, turn] of finish.items) {
+      const [w, d] = catalogue.get(kind)!;
+      const first = group.children.length;
       X = x + u;
       Z = z + v;
       const box = shape;
@@ -235,6 +245,17 @@ export function apartment(plan: number) {
               box(a, 1, b, 0.14, 0.016, 0.14, 0x999999, -1);
         }
       }
+      if (turn) {
+        const spin = new T.Quaternion().setFromAxisAngle(
+          new T.Vector3(0, 1, 0),
+          (-turn * Math.PI) / 2,
+        );
+        const center = new T.Vector3(X, 0, Z);
+        for (const m of group.children.slice(first)) {
+          m.position.sub(center).applyQuaternion(spin).add(center);
+          m.quaternion.premultiply(spin);
+        }
+      }
     }
     for (const [nx, nz] of [
       [1, 0],
@@ -253,16 +274,26 @@ export function apartment(plan: number) {
       root.add(group);
       const wall = shared ? 1.08 : 2.84;
       for (const s of [-1, 1]) {
-        shape(s * 1.91, wall / 2, 0, 2.18, wall, 0.14, 0xffdfae);
-        shape(s * 1.91, 0.4, 0, 2.18, 0.8, 0.17, accent);
+        shape(s * 1.91, wall / 2, 0, 2.18, wall, 0.14, paint);
+        shape(s * 1.91, 0.4, 0, 2.18, 0.8, 0.17, finish.paint ? paint : accent);
+        if (shared) {
+          const other = cells.find(
+            (c) => c.x === x + 6 * nx && c.z === z + 6 * nz,
+          )!;
+          const tone = decor?.[other.id]?.paint ?? 0;
+          const back = tone
+            ? parseInt(paints[tone].slice(1), 16)
+            : [green, red, blue, gold, 0x65acb8, 0x966445][other.id];
+          shape(s * 1.91, wall / 2, -0.089, 2.18, wall, 0.009, back);
+        }
         for (const y of [0.07, 0.81, wall])
           shape(s * 1.91, y, 0, 2.19, 0.083, 0.22, wood);
         shape(s * 0.82, wall / 2, 0, 0.13, wall + 0.11, 0.23, honey);
       }
       if (!shared) {
         outside.push({ g: group, x: nx, z: nz });
-        shape(0, 0.49, 0, 1.62, 0.98, 0.14, accent);
-        shape(0, 2.65, 0, 1.62, 0.38, 0.16, 0xffdfae);
+        shape(0, 0.49, 0, 1.62, 0.98, 0.14, finish.paint ? paint : accent);
+        shape(0, 2.65, 0, 1.62, 0.38, 0.16, paint);
         const pane = new T.Mesh(
           new T.PlaneGeometry(1.64, 1.52),
           new T.MeshBasicMaterial({ map: windowMap }),

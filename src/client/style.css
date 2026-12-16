@@ -286,3 +286,19 @@ main {
   padding: 0 15px;
   font-size: 14px;
 }
+.edit.furnish {
+  top: calc(max(env(safe-area-inset-top), var(--gap)) + 160px);
+  background: #ffda92;
+  color: #382619;
+}
+main {
+  touch-action: auto;
+}
+@media (max-width: 440px) {
+  h1 {
+    font-size: clamp(17px, 5.35vw, 23px);
+  }
+  header small {
+    letter-spacing: 1px;
+  }
+}

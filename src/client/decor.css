@@ -1,0 +1,249 @@
+.studio {
+  background: #fff7e6;
+  border-radius: 24px;
+  width: min(850px, 96vw);
+  max-height: 95dvh;
+  overflow: auto;
+  padding: 20px;
+  color: #433326;
+  box-shadow: 0 20px 65px #19130877;
+  touch-action: pan-y;
+}
+.studio button {
+  min-width: 0;
+  height: auto;
+  border: 0;
+  border-radius: 11px;
+  background: #f0e4ca;
+  color: #493123;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 11px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.studio button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.studio button:active {
+  transform: none;
+}
+.studio button:hover {
+  filter: brightness(0.95);
+}
+.studioTop,
+.studioBottom,
+.tools,
+.paints {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.studioTop strong {
+  font:
+    27px Georgia,
+    serif;
+  margin-right: auto;
+}
+.studioTop select {
+  min-width: 0;
+  padding: 10px;
+  font-size: 15px;
+}
+.studioTop button {
+  font-size: 24px;
+  padding: 5px 13px;
+}
+.studioBody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+  margin: 18px 0;
+}
+.studioBody section {
+  min-width: 0;
+}
+.studio h3 {
+  font-size: 14px;
+  margin: 0 0 9px;
+}
+.paints {
+  margin-bottom: 18px;
+  gap: 5px;
+}
+.paints button {
+  flex: 1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px #503f2422;
+}
+.paints button[aria-pressed="true"] {
+  outline: 2px solid #52381a;
+  outline-offset: 1px;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.shelf button {
+  flex-direction: column;
+  font-size: 11px;
+  gap: 4px;
+  min-height: 72px;
+  padding: 4px;
+  background: #f5ead3;
+}
+.shelf svg,
+.floor svg {
+  stroke: none;
+  fill: inherit;
+  width: 34px;
+  height: 34px;
+}
+.floor {
+  position: relative;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  max-width: 390px;
+  border: 9px solid;
+  outline: 1px solid #86633e44;
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, #fff3 1px, transparent 1px) 0 0/8.333% 100%,
+    repeating-linear-gradient(#d7a46e 0 1px, #edc18a 1px 8.3333%);
+  touch-action: none;
+}
+.floor > * {
+  position: absolute;
+}
+.floor i {
+  inset: 0;
+  pointer-events: none;
+}
+.floor i:after {
+  content: "";
+  position: absolute;
+  left: 38%;
+  width: 24%;
+  top: -9px;
+  height: 11px;
+  background: #a7714c;
+}
+.floor .tree,
+.floor b {
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.floor .tree {
+  left: 89%;
+  top: 33%;
+  width: 11%;
+  height: 11%;
+  color: #abc66a;
+  background: #487556;
+  font-size: 26px;
+}
+.floor b {
+  width: 7%;
+  height: 7%;
+  color: #ffc083;
+  background: #603729;
+  border: 3px solid #fff6cd;
+}
+.floor button,
+.floor button:active {
+  transform: translate(-50%, -50%);
+  background: transparent;
+  padding: 0;
+  cursor: grab;
+  border-radius: 5px;
+}
+.floor button span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+.floor button svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(1px 3px 2px #68381866);
+}
+.floor [aria-pressed="true"] {
+  outline: 3px solid #227469;
+  outline-offset: 1px;
+  z-index: 1;
+}
+.floor [aria-pressed="true"].clash {
+  outline-color: #ae3217;
+}
+.tools {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tools span,
+.studioBottom div {
+  margin-right: auto;
+}
+.studioBottom {
+  border-top: 1px solid #e5dac5;
+  padding-top: 12px;
+  font-size: 13px;
+}
+.studioBottom .save {
+  background: #28695d;
+  color: white;
+}
+.warn {
+  color: #a3381b;
+  font-weight: bold;
+}
+@media (max-width: 700px) {
+  .studio {
+    padding: 13px;
+  }
+  .studioBody {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin: 10px 0;
+  }
+  .floor {
+    max-width: min(35dvh, 88vw);
+  }
+  .studioTop strong {
+    font-size: 19px;
+  }
+  .shelf {
+    display: flex;
+    overflow: auto;
+    touch-action: pan-x;
+  }
+  .shelf button {
+    flex: 0 0 83px;
+  }
+  .studioBottom {
+    flex-wrap: wrap;
+    position: sticky;
+    bottom: -13px;
+    background: #fff7e6;
+    padding: 9px 0 13px;
+    z-index: 2;
+    justify-content: flex-end;
+  }
+  .studioBottom div {
+    width: 100%;
+  }
+  .paints {
+    margin-bottom: 9px;
+  }
+  .paints button {
+    max-width: 34px;
+  }
+}

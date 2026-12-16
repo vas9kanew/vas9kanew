@@ -79,7 +79,7 @@ export const objects: [string, number, number, number, number][][] = [
   [
     ["books", -1.69, -2.42, 2, 0.58],
     ["bench", 1.63, 2.36, 1.91, 0.76],
-    ["chest", -2.14, 1.84, 1.17, 0.67],
+    ["smallChest", -2.14, 1.84, 1.17, 0.67],
   ],
 ];
 export function flat(plan: number) {
@@ -97,21 +97,23 @@ export function entry(plan: number, index: number) {
   const { x, z } = flat(plan)[index];
   return { x, z };
 }
-const cache = new Map<number, Set<number>>();
+const cache = new Map<string, Set<number>>();
 const key = (x: number, z: number) => x * 200 + z;
-function grid(plan: number) {
-  const cached = cache.get(plan);
+function grid(plan: number, decor?: Decor) {
+  const signature = plan + JSON.stringify(decor ?? {});
+  const cached = cache.get(signature);
   if (cached) return cached;
   const cells = flat(plan),
     open = new Set<number>();
   for (const { x, z, id } of cells) {
+    const boxes = decor?.[id]?.items.map(footprint) ?? objects[id];
     for (let i = -5; i <= 5; i++)
       for (let j = -5; j <= 5; j++) {
         const a = i / 2,
           b = j / 2;
         if (Math.abs(a - 2.35) < 0.7 && Math.abs(b + 1.02) < 0.7) continue;
         if (
-          objects[id].some(
+          boxes.some(
             ([, u, v, w, h]) =>
               Math.abs(a - u) < w / 2 + 0.32 && Math.abs(b - v) < h / 2 + 0.32,
           )
@@ -125,12 +127,12 @@ function grid(plan: number) {
     }
   }
   if (cache.size >= 64) cache.delete(cache.keys().next().value!);
-  cache.set(plan, open);
+  cache.set(signature, open);
   return open;
 }
-export function route(plan: number, start: Point, end: Point) {
+export function route(plan: number, start: Point, end: Point, decor?: Decor) {
   if (Math.abs(end.x) > 24 || Math.abs(end.z) > 24) return [];
-  const open = grid(plan),
+  const open = grid(plan, decor),
     from = key(start.x * 2, start.z * 2),
     to = key(Math.round(end.x * 2), Math.round(end.z * 2));
   if (!open.has(to) || !open.has(from) || to === from) return [];
@@ -154,4 +156,101 @@ export function route(plan: number, start: Point, end: Point) {
     dir = d;
   }
   return points;
+}
+
+// Catalogue dimensions come from the same prefabs used by the starter rooms.
+export const catalogue = new Map(
+  objects.flat().map(([key, , , w, d]) => [key, [w, d] as const]),
+);
+export const paints = [
+  "#ffdfae",
+  "#edb698",
+  "#ecc46a",
+  "#95b693",
+  "#71aaa7",
+  "#8faccd",
+  "#b7a2ca",
+  "#dc9396",
+  "#f6f1df",
+  "#536673",
+];
+export type Piece = [string, number, number, number];
+export type Finish = { paint: number; items: Piece[] };
+export type Decor = Partial<Record<number, Finish>>;
+export type Furnish = { type: "furnish"; room: number; finish: Finish };
+export function original(id: number): Finish {
+  return { paint: 0, items: objects[id].map(([k, x, z]) => [k, x, z, 0]) };
+}
+export function validFinish(f: Finish) {
+  return (
+    !!f &&
+    Object.keys(f).length === 2 &&
+    Number.isInteger(f.paint) &&
+    f.paint >= 0 &&
+    f.paint < paints.length &&
+    Array.isArray(f.items) &&
+    f.items.length <= 12 &&
+    f.items.every(
+      (i) =>
+        Array.isArray(i) &&
+        i.length === 4 &&
+        catalogue.has(i[0]) &&
+        Number.isFinite(i[1]) &&
+        Number.isFinite(i[2]) &&
+        [0, 1, 2, 3].includes(i[3]),
+    )
+  );
+}
+export function footprint([k, x, z, r]: Piece): [
+  string,
+  number,
+  number,
+  number,
+  number,
+] {
+  const [w, d] = catalogue.get(k)!;
+  return r % 2 ? [k, x, z, d, w] : [k, x, z, w, d];
+}
+export function problem(
+  plan: number,
+  room: number,
+  finish: Finish,
+  player: Point,
+  decor?: Decor,
+) {
+  if (!validFinish(finish)) return "limit";
+  if (
+    finish.items.filter((i) => i[0] === "lamp").length !== (room === 1 ? 1 : 0)
+  )
+    return "lamp";
+  const boxes = finish.items.map(footprint);
+  for (const [i, [, x, z, w, d]] of boxes.entries()) {
+    if (Math.abs(x) + w / 2 > 2.92 || Math.abs(z) + d / 2 > 2.92) return "edge";
+    if (
+      [
+        ...boxes.slice(i + 1),
+        ["plant", 2.35, -1.02, 0.68, 0.68] as (typeof boxes)[number],
+      ].some(
+        ([, a, b, s, t]) =>
+          Math.abs(x - a) < (w + s) / 2 + 0.015 &&
+          Math.abs(z - b) < (d + t) / 2 + 0.015,
+      )
+    )
+      return "overlap";
+  }
+  const custom = { ...decor, [room]: finish };
+  const center = flat(plan).find((c) => c.id === room)!;
+  const open = grid(plan, custom);
+  // Reserve access on all sides even if this room changes position later.
+  const origin = key(center.x * 2, center.z * 2);
+  const seen = new Set([origin]);
+  for (const k of seen)
+    for (const n of [k - 1, k + 1, k - 200, k + 200])
+      if (open.has(n)) seen.add(n);
+  if (
+    !open.has(origin) ||
+    ![5, -5, 1000, -1000].every((n) => seen.has(origin + n))
+  )
+    return "door";
+  if (!seen.has(key(player.x * 2, player.z * 2))) return "hero";
 }

@@ -1,3 +1,6 @@
+import { Decorator } from "./decor.js";
+import { type Player } from "../shared/layout.js";
+import { type Furnish } from "../shared/flat.js";
 import { Editor } from "./editor.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -39,6 +42,16 @@ function App() {
     );
   const [editing, edit] = useState(false),
     [plan, choosePlan] = useState(0);
+  const [decorating, decorate] = useState(false);
+  const [resident, updateResident] = useState<Player>({
+    x: 0,
+    z: 0,
+    shirt: 0,
+    until: 0,
+    plan: 0,
+  });
+  const saving = useRef<Furnish | null>(null);
+  const [failed, fail] = useState(false);
   const [shirt, wear] = useState(0);
   const [top, mode] = useState(true);
   const t = locales[lang];
@@ -56,6 +69,22 @@ function App() {
       change(null);
       scene.current?.light(state.light);
       set(state.light);
+      updateResident(
+        state.player?.plan === undefined
+          ? { x: 0, z: 0, shirt: state.player?.shirt ?? 0, until: 0, plan: 0 }
+          : state.player,
+      );
+      if (!b && saving.current) {
+        const { room, finish } = saving.current;
+        const stored = state.player?.decor?.[room];
+        if (
+          stored?.paint === finish.paint &&
+          JSON.stringify(stored.items) === JSON.stringify(finish.items)
+        )
+          decorate(false);
+        else fail(true);
+        saving.current = null;
+      }
       choosePlan(state.player?.plan ?? 0);
       wear(state.player?.shirt ?? 0);
       scene.current?.player(state.player ?? undefined);
@@ -79,7 +108,7 @@ function App() {
         </div>
         <div>
           <small>
-            {t.place} №{plan + 1} · 0.0.3
+            {t.place} №{plan + 1} · 0.0.4
           </small>
           <h1>{t.title}</h1>
         </div>
@@ -103,6 +132,34 @@ function App() {
       <button className="edit" disabled={busy} onClick={() => edit(true)}>
         {lang === "ru" ? "Планировки" : "Layouts"}
       </button>
+      <button
+        className="edit furnish"
+        disabled={busy}
+        onClick={() => {
+          fail(false);
+          decorate(true);
+        }}
+      >
+        {lang === "ru" ? "Обстановка" : "Decor"}
+      </button>
+      {decorating && (
+        <Decorator
+          key={plan}
+          player={resident}
+          lang={lang}
+          busy={busy}
+          failed={failed}
+          close={() => {
+            saving.current = null;
+            decorate(false);
+          }}
+          save={(cmd) => {
+            saving.current = cmd;
+            fail(false);
+            act.current(cmd);
+          }}
+        />
+      )}
       {editing && (
         <Editor
           lang={lang}

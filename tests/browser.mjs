@@ -31,7 +31,7 @@ try {
     await action.waitFor();
     await p.waitForTimeout(1200);
     await p.screenshot({ path: "/tmp/room" + width + ".png" });
-    await p.locator(".edit").tap();
+    await p.locator(".edit:not(.furnish)").tap();
     await p.locator(".plans button").nth(4).tap();
     await p.locator(".blueprint button").nth(2).tap();
     await p.locator(".row .action").tap();

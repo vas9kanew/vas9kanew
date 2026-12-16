@@ -1,5 +1,5 @@
 export const ru = {
-  title: "Мой дом",
+  title: "Сделай по-своему",
   place: "Квартира",
   off: "Выключить свет",
   on: "Включить свет",
@@ -20,7 +20,7 @@ export const ru = {
   close: "Закрыть",
 };
 export const en: typeof ru = {
-  title: "My home",
+  title: "Make it yours",
   place: "Apartment",
   off: "Turn light off",
   on: "Turn light on",

@@ -97,6 +97,22 @@ test.skipIf(!database)(
         type: "snapshot",
         state: { player: null, light: false, revision: 1 },
       });
+      const finish = { paint: 4, items: [["seat", 1, 1, 1]] };
+      resumed.send(
+        JSON.stringify({ type: "furnish", room: 0, finish, revision: 1 }),
+      );
+      expect(await next(resumed)).toMatchObject({
+        state: { revision: 2, player: { decor: { 0: finish } } },
+      });
+      await game.stop();
+      game = await start();
+      const restored = new WebSocket(base().replace("http", "ws") + "/play", {
+        headers: { origin, cookie: a },
+      });
+      expect(await next(restored)).toMatchObject({
+        state: { revision: 2, player: { decor: { 0: finish } } },
+      });
+      await join(b);
     } finally {
       await game.stop();
     }
@@ -171,4 +187,52 @@ test("move in, route to another room and reject premature moves", () => {
       21,
     ),
   ).toBeNull();
+});
+import { original, problem, validFinish } from "../src/shared/flat.js";
+test("validate room contents and reachability", () => {
+  const hero = { x: 0, z: 0 };
+  for (let room = 0; room < 6; room++)
+    expect(problem(0, room, original(room), hero)).toBeUndefined();
+  expect(problem(0, 0, { paint: 1, items: [["sofa", 2.75, 1, 0]] }, hero)).toBe(
+    "edge",
+  );
+  expect(
+    problem(
+      0,
+      0,
+      {
+        paint: 1,
+        items: [
+          ["seat", 1, 1, 0],
+          ["seat", 1, 1, 1],
+        ],
+      },
+      hero,
+    ),
+  ).toBe("overlap");
+  expect(problem(0, 0, { paint: 1, items: [["seat", 0, 2.5, 2]] }, hero)).toBe(
+    "door",
+  );
+  expect(
+    problem(0, 0, { paint: 1, items: [["seat", 1, 1, 0]] }, { x: 1, z: 1 }),
+  ).toBe("hero");
+  expect(validFinish({ paint: 1, items: [["forged", 1, 1, 0]] })).toBe(false);
+  expect(
+    parseCommand(
+      '{"type":"furnish","revision":1,"room":0,"finish":{"paint":10,"items":[]}}',
+    ),
+  ).toBeNull();
+});
+test("rotated dimensions affect navigation only for the edited apartment", () => {
+  const hero = { x: 0, z: 0 },
+    end = { x: 2, z: 2 };
+  const custom = {
+    0: {
+      paint: 4,
+      items: [["bench", 1, 2, 0] as import("../src/shared/flat.js").Piece],
+    },
+  };
+  expect(route(0, hero, end, custom)).toEqual([]);
+  custom[0].items[0][3] = 1;
+  expect(route(0, hero, end, custom).length).toBeGreaterThan(0);
 });
