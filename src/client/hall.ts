@@ -123,31 +123,59 @@ export function hall(unit: number, floor: number) {
       floorBox(0, 0.029, 0.17 + s * k, 11.45, 0.008, 0.035, gold);
   for (let i = -5; i <= 5; i++)
     floorBox(i, 0.03, 0.17, 0.27, 0.008, 0.27, cream).rotation.y = Math.PI / 4;
-  wall(0, 1.75, -2.44, 12.1, 3.5, 0.26, cream);
-  wall(0, 0.59, -2.28, 12, 1.18, 0.1, trim);
-  for (const y of [0.12, 1.17, 3.26, 3.48])
-    wall(0, y, -2.23, 12.15, 0.12, 0.2, y === 1.17 ? gold : oak);
-  for (let i = -15; i <= 15; i++)
-    wall(i * 0.39, 0.61, -2.21, 0.036, 0.94, 0.05, dark);
+  const sill = new T.Group();
+  root.add(sill);
+  const gap = home.floor === floor ? doors[home.door] : undefined;
+  const spans =
+    gap === undefined
+      ? [[-6, 6]]
+      : [
+          [-6, gap - 0.86],
+          [gap + 0.86, 6],
+        ];
+  for (const [from, to] of spans) {
+    const mid = (from + to) / 2,
+      w = to - from;
+    box(sill, mid, 0.32, -2.44, w, 0.64, 0.22, trim);
+    box(sill, mid, 0.67, -2.44, w, 0.09, 0.25, oak);
+    box(sill, mid, 0.13, -2.31, w, 0.06, 0.04, gold);
+    wall(mid, 1.75, -2.44, w, 3.5, 0.26, cream);
+    wall(mid, 0.59, -2.28, w, 1.18, 0.1, trim);
+    for (const y of [0.12, 1.17, 3.26, 3.48])
+      wall(mid, y, -2.23, w, 0.12, 0.2, y === 1.17 ? gold : oak);
+    for (let a = from + 0.19; a < to; a += 0.39)
+      wall(a, 0.61, -2.21, 0.036, 0.94, 0.05, dark);
+  }
   for (const [i, x] of doors.entries()) {
     const own = home.floor === floor && home.door === i;
-    const color = own ? 0x147665 : 0x985236;
+    if (own) {
+      for (const s of [-1, 1]) {
+        wall(x + s * 0.83, 1.31, -2.3, 0.13, 2.62, 0.56, oak);
+        box(sill, x + s * 0.83, 0.42, -2.4, 0.16, 0.84, 0.3, oak);
+        box(sill, x + s * 0.83, 0.85, -2.4, 0.19, 0.08, 0.35, gold);
+      }
+      floorBox(x, 0.025, -2.18, 1.55, 0.04, 0.92, 0xf4bb53);
+      floorBox(x, 0.025, -1.42, 1.42, 0.04, 0.65, 0x147665);
+      plaque(
+        x + 0.99,
+        1.73,
+        -2.04,
+        0.47,
+        0.28,
+        String(numberOf(floor, i)),
+        "#155d4d",
+        "#fff0b2",
+      );
+      continue;
+    }
+    const color = 0x985236;
     wall(x, 1.33, -2.16, 1.69, 2.66, 0.24, dark, 0.04);
     wall(x, 1.29, -2, 1.43, 2.58, 0.13, color, 0.03);
     for (const side of [-1, 1])
       wall(x + 0.78 * side, 1.3, -1.99, 0.1, 2.6, 0.18, oak, 0.02);
     wall(x, 2.6, -2, 1.76, 0.12, 0.2, gold, 0.025);
     for (const y of [0.55, 1.68]) {
-      wall(
-        x,
-        y,
-        -1.923,
-        1.16,
-        y < 1 ? 0.74 : 1.22,
-        0.056,
-        own ? 0x439f87 : 0xc07d4c,
-        0.025,
-      );
+      wall(x, y, -1.923, 1.16, y < 1 ? 0.74 : 1.22, 0.056, 0xc07d4c, 0.025);
       wall(x, y, -1.885, 1.02, y < 1 ? 0.59 : 1.07, 0.05, color, 0.02);
     }
     wall(x + 0.5, 1.08, -1.814, 0.1, 0.105, 0.1, gold, -1);
@@ -159,22 +187,10 @@ export function hall(unit: number, floor: number) {
       0.9,
       0.38,
       String(numberOf(floor, i)),
-      own ? "#fff0b2" : "#422f2a",
-      own ? "#155d4d" : "#ffd793",
+      "#422f2a",
+      "#ffd793",
     );
-    floorBox(
-      x,
-      0.024,
-      -1.42,
-      1.42,
-      0.04,
-      0.65,
-      own ? 0xf4bb53 : 0x855139,
-      0.018,
-    );
-    if (own)
-      floorBox(x, 0.055, -1.4, 0.32, 0.018, 0.32, trim).rotation.y =
-        Math.PI / 4;
+    floorBox(x, 0.024, -1.42, 1.42, 0.04, 0.65, 0x855139, 0.018);
   }
   wall(0, 1.47, -2.12, 2.02, 2.94, 0.33, dark, 0.04);
   const panels = [new T.Group(), new T.Group()];
@@ -311,6 +327,9 @@ export function hall(unit: number, floor: number) {
   }
   return {
     root,
+    floor,
+    pool,
+    fill,
     cells: [{ id: 0, x: 0, z: 0, left: 0, right: 0 }],
     open(t: number) {
       for (const [i, panel] of panels.entries()) {
@@ -324,11 +343,15 @@ export function hall(unit: number, floor: number) {
     fadeLamps() {
       return false;
     },
-    cut(camera: T.Camera) {
-      rear.visible = camera.position.z > -2.25;
+    cut(camera: T.Camera, _targets?: T.Vector3[], inside = false) {
+      rear.visible = !inside && camera.position.z - root.position.z > -2.25;
+      sill.visible = !rear.visible;
+      pool.visible = !inside;
+      fill.visible = !inside;
       for (const o of root.children)
         if (o.userData.side)
-          o.visible = camera.position.x * o.userData.side < 6;
+          o.visible =
+            (camera.position.x - root.position.x) * o.userData.side < 6;
     },
     dispose() {
       root.traverse((m) => {

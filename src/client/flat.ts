@@ -15,11 +15,7 @@ import {
   type Decor,
 } from "../shared/flat.js";
 import { city } from "./city.js";
-export function apartment(
-  plan: number,
-  decor?: Decor,
-  doorView?: HTMLCanvasElement | null,
-) {
+export function apartment(plan: number, decor?: Decor) {
   const root = new T.Group(),
     cells = flat(plan),
     entrance = doorstep(plan);
@@ -32,7 +28,7 @@ export function apartment(
     gold = 0xffbb37,
     blue = 0x40768a;
   const mats = new Map<number, T.MeshStandardMaterial>();
-  let leaf: T.Group | undefined, portal: T.CanvasTexture | undefined;
+  let leaf: T.Group | undefined;
   const doors: { g: T.Group; x: number; z: number }[] = [];
   const bathroom = new T.Group(),
     panel = new T.Group();
@@ -659,20 +655,8 @@ export function apartment(
       if (!shared) {
         outside.push({ g: group, x: delta / 6 || nx, z: nz });
         if (nz === 1 && x === entrance.x && z + 2.5 === entrance.z) {
-          shape(0, 1.42, 0, 1.64, 2.84, 0.16, paint);
+          shape(0, 2.57, 0, 1.64, 0.54, 0.16, paint);
           batch(group);
-          if (doorView) {
-            portal = new T.CanvasTexture(doorView);
-            portal.colorSpace = T.SRGBColorSpace;
-            portal.repeat.x = 0.27;
-            portal.offset.x = 0.365;
-            const window = new T.Mesh(
-              new T.PlaneGeometry(1.35, 2.28),
-              new T.MeshBasicMaterial({ map: portal }),
-            );
-            window.position.set(0, 1.15, 0.09);
-            group.add(window);
-          }
           leaf = new T.Group();
           group.add(leaf);
           group = leaf;
@@ -807,15 +791,12 @@ export function apartment(
 
     cells,
     skyline,
-    refreshDoor() {
-      if (portal) portal.needsUpdate = true;
-    },
     slide(x: number, z: number) {
       if (leaf)
         leaf.position.x =
           -1.44 *
           T.MathUtils.smoothstep(
-            1.1 - Math.hypot(x - entrance.x, z - entrance.z),
+            2.4 - Math.hypot(x - entrance.x, z - entrance.z - 0.5),
             0.1,
             0.85,
           );
@@ -916,7 +897,6 @@ export function apartment(
       return moving;
     },
     dispose() {
-      portal?.dispose();
       backdrop?.material.map?.dispose();
       root.traverse((m) => {
         if (m instanceof T.Mesh) {

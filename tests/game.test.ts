@@ -170,7 +170,7 @@ test("all presets have six distinct connected cells and reversible assignment", 
 test("all variants route through doors", () => {
   for (let plan = 0; plan < count; plan++) {
     const origin = entry(plan, 0);
-    for (const dest of flat(plan).slice(1))
+    for (const dest of [...flat(plan).slice(1), doorstep(plan)])
       if (!route(plan, origin, dest).length) throw Error("unreachable " + plan);
   }
 }, 60000);
@@ -740,7 +740,13 @@ test("private doors, lift proximity and floor-scoped neighbors", () => {
   expect(near.update("a", other)).toEqual([]);
   expect(near.update("b", { ...hall, unit: 2 })).toEqual([]);
 });
-import { ahead, rideMs } from "../src/shared/building.js";
+import {
+  ahead,
+  rideMs,
+  doorstep,
+  joinPoint,
+  doors,
+} from "../src/shared/building.js";
 test("a doorway watches one public floor without revealing its occupant", () => {
   const events: { owner: string; floor: number; names: string[] }[] = [];
   const pool = presence((owner, floor, list) =>
@@ -759,6 +765,8 @@ test("a doorway watches one public floor without revealing its occupant", () => 
   pool.leave("b");
   expect(events.at(-1)).toEqual({ owner: "private", floor: 1, names: [] });
   pool.update("private", { ...p, z: 0 });
+  expect(pool.preview("private")?.floor).toBe(1);
+  pool.leave("private");
   expect(pool.preview("private")).toBeUndefined();
   expect(transit(hall, { type: "selectFloor", floor: 3 }, 100)).toBeUndefined();
   const lift = { ...hall, x: 0 };
@@ -772,4 +780,16 @@ test("a doorway watches one public floor without revealing its occupant", () => 
   expect(
     parseCommand('{"type":"selectFloor","floor":5,"revision":1}'),
   ).toBeNull();
+});
+test("all four thresholds meet the landing without overlapping rooms", () => {
+  for (const plan of [studio, ...shapes.map((_, i) => i * 720)]) {
+    const door = doorstep(plan);
+    for (const [index, x] of doors.entries()) {
+      const offset = joinPoint(plan, index + 1);
+      expect(offset.x + x).toBe(door.x);
+      expect(offset.z - 2.625).toBe(
+        Math.max(...flat(plan).map((cell) => cell.z)) + 3,
+      );
+    }
+  }
 });

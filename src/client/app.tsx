@@ -1,4 +1,4 @@
-import { ahead, address, numberOf } from "../shared/building.js";
+import { address, numberOf } from "../shared/building.js";
 import { Landing } from "./landing.js";
 import type { Neighbor } from "../shared/building.js";
 import { Lobby, Guide } from "./lobby.js";
@@ -198,7 +198,7 @@ function App({
       : ["Morning", "Day", "Evening", "Night"]
   )[phase];
   const t = locales[lang];
-  const [watchers, showWatchers] = useState<Neighbor[]>([]);
+
   const [neighbors, showNeighbors] = useState<Neighbor[]>([]);
   const [ready, arrived] = useState(false);
   const available = ready
@@ -245,7 +245,6 @@ function App({
         scene.current?.visitorsHere(list);
       },
       (list) => {
-        showWatchers(list);
         scene.current?.beyond(list);
       },
       (state, b) => {
@@ -297,32 +296,6 @@ function App({
       className={resident.hall ? "in-hall" : sleeping ? "sleeping" : undefined}
     >
       <canvas ref={canvas} aria-label={t.place} />
-      <aside
-        className="beyond"
-        hidden={
-          !ahead(resident) ||
-          !!status ||
-          sleeping ||
-          editing ||
-          decorating ||
-          !!panel ||
-          !!fridge ||
-          tools ||
-          !!(resident.hall && !resident.path && resident.until > now)
-        }
-      >
-        <canvas width={768} height={324} />
-        <b>
-          {resident.hall
-            ? ru
-              ? "Этаж"
-              : "Floor"
-            : ru
-              ? "За дверью · этаж"
-              : "Outside · floor"}{" "}
-          {ahead(resident)} <span>● {watchers.length}</span>
-        </b>
-      </aside>
       <header>
         <div className="mark" aria-label={label}>
           <span aria-hidden="true">{["◒", "☀", "◓", "☾"][phase]}</span>
@@ -651,7 +624,9 @@ function App({
           }
           now={now}
           neighbors={neighbors}
-          send={(c) => interact.current(c)}
+          send={(c) =>
+            c.type === "exit" ? scene.current?.leave() : interact.current(c)
+          }
         />
       )}
       <footer>
@@ -735,7 +710,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.6a</h2>
+        <h2>{t.settings} · 0.0.6b</h2>
         <label>
           {t.language}
           <select

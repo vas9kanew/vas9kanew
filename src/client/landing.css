@@ -109,65 +109,15 @@ main.in-hall :is(.edit, .life, .near) {
     bottom: 12px;
   }
 }
-.beyond {
-  position: absolute;
-  z-index: 2;
-  right: var(--gap);
-  top: calc(max(env(safe-area-inset-top), var(--gap)) + 108px);
-  width: min(58vw, 310px);
-  pointer-events: none;
-  border: 2px solid #eed09d;
-  border-radius: 18px;
-  background: #273e3c;
-  overflow: hidden;
-  box-shadow: 0 6px 16px #24181045;
-}
-.beyond canvas {
-  position: static;
-  width: 100%;
-  height: auto;
-  display: block;
-}
-.beyond b {
-  display: flex;
-  justify-content: space-between;
-  padding: 5px 12px;
-  font-size: 12px;
-  color: #fff1d2;
-}
-.beyond span {
-  color: #90edc8;
-}
-.in-hall .beyond {
-  top: calc(max(env(safe-area-inset-top), var(--gap)) + 62px);
-}
 .hall-panel [data-destination="true"] {
   background: #82d2b0;
   outline: 2px solid #ffcf6d;
 }
 @media (max-width: 680px) {
-  .in-hall .beyond {
-    width: 36vw;
-  }
   .in-hall .landing-info {
     font-size: 11px;
     padding: 9px;
   }
-  .in-hall .beyond b {
-    font-size: 10px;
-    padding: 3px 7px;
-  }
-}
-@media (max-height: 520px) {
-  .beyond,
-  .in-hall .beyond {
-    width: 170px;
-    top: auto;
-    bottom: 58px;
-  }
-}
-main:has(.beyond:not([hidden])) .first-hint {
-  display: none;
 }
 .hall-panel.riding {
   width: 205px;

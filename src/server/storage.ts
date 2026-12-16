@@ -122,9 +122,15 @@ export function storage(connectionString: string) {
         if (!row) return false;
         const player = row.player ?? spawn;
         const equipment = gear(player);
-        if (player.name === name && equipment.look.face === face) return true;
+        if (player.unit && player.name === name && equipment.look.face === face)
+          return true;
+        const unit =
+          player.unit ??
+          (await db.query("SELECT nextval('apartment_unit')::int AS unit"))
+            .rows[0].unit;
         const next = {
           ...player,
+          unit,
           name,
           gear: { ...equipment, look: { ...equipment.look, face } },
         };

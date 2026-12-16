@@ -6,7 +6,6 @@ import {
   doors,
   numberOf,
   near,
-  doorstep,
   levels,
   type Neighbor,
 } from "../shared/building.js";
@@ -30,17 +29,13 @@ export function Landing({
   const t = (a: string, b: string) => (ru ? a : b);
   const home = p.unit && address(p.unit);
   if (!p.hall || !home) {
-    const dest = doorstep(p.plan ?? 0),
-      close = near(p, dest.x, dest.z);
     return (
       <button
         className="exit-flat"
         disabled={disabled}
-        onClick={() =>
-          send(close ? { type: "exit" } : { type: "walk", ...dest })
-        }
+        onClick={() => send({ type: "exit" })}
       >
-        {close ? t("В подъезд →", "Exit →") : t("К выходу →", "To door →")}
+        {t("В подъезд →", "Exit →")}
       </button>
     );
   }

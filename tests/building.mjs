@@ -25,19 +25,12 @@ try {
   await page.locator(".selection .begin").tap();
   const exit = page.locator(".exit-flat:enabled");
   await exit.waitFor();
-  if ((await exit.innerText()).includes("К выходу")) await exit.tap();
-  const windowView = page.locator(".beyond:visible");
-  await windowView.waitFor();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector(".beyond canvas")
-        .getContext("2d")
-        .getImageData(380, 155, 1, 1).data[3] > 0,
-  );
+  await page.waitForTimeout(2300);
+  if (await page.locator(".beyond").count())
+    throw Error("Detached preview found");
   if (process.env.SHOT)
     await page.screenshot({ path: process.env.SHOT + "-door.png" });
-  await tap("В подъезд →");
+  await page.touchscreen.tap(185, 605);
   await page.locator(".hall-panel").waitFor();
   console.log(await page.locator(".landing-info").innerText());
   await page.waitForTimeout(900);
@@ -46,8 +39,11 @@ try {
   await tap("К лифту");
   const levels = page.locator(".levels");
   const floor = await levels.locator("[aria-pressed=true]").innerText();
-  await levels.locator("button:enabled").first().tap();
-  await windowView.waitFor();
+  await levels
+    .locator("button")
+    .nth(floor.startsWith("1") ? 2 : 0)
+    .tap();
+
   const board = page.locator(".hall-panel .home:enabled");
   if (process.env.SHOT)
     await page.screenshot({ path: process.env.SHOT + "-lift.png" });
@@ -60,10 +56,22 @@ try {
   await page
     .locator(".hall-doors button[data-home=true]")
     .waitFor({ state: "hidden" });
+  if (!floor.startsWith("1") && !floor.startsWith("3")) {
+    await levels.locator("button").nth(2).tap();
+    await board.tap();
+    await page.getByText("В пути…").waitFor();
+  }
   await tap(floor);
   await board.tap();
   await page.locator(".hall-doors button[data-home=true]:enabled").tap();
-  await tap("Войти домой");
+  await page
+    .getByRole("button", { name: "Войти домой", exact: true, disabled: false })
+    .waitFor();
+  const n =
+    Number(
+      await page.locator(".hall-doors button[data-home=true]").innerText(),
+    ) % 100;
+  await page.touchscreen.tap([0, 133, 195, 195, 257][n], 308);
   await exit.waitFor();
   console.log("home");
 } finally {

@@ -1,9 +1,9 @@
-import { beyond } from "./beyond.js";
+import { building } from "./beyond.js";
 import { rideMs } from "../shared/building.js";
 import { hall } from "./hall.js";
 import { visitors } from "./neighbors.js";
-import { doors } from "../shared/building.js";
-import { studio } from "../shared/flat.js";
+import { address, doors, doorstep } from "../shared/building.js";
+import { studio, flat } from "../shared/flat.js";
 import { things, approach } from "../shared/actions.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -100,9 +100,46 @@ export function view(
     on = true,
     x = 0,
     z = 0;
-  const stream = beyond(renderer, draw);
+  const block = building(scene);
+  let layers: ReturnType<typeof block.mount>;
+  const localEye = new T.Camera();
+  let glide:
+    | {
+        start: number;
+        from: T.Vector3;
+        to: T.Vector3;
+        before: T.Vector3;
+        after: T.Vector3;
+      }
+    | undefined;
+  let crossing = false,
+    positioning = false,
+    moving = false;
+  const steps: Intent[] = [];
+  function settle(ok: boolean) {
+    if (positioning) return;
+    moving = !ok;
+    if (ok && crossing) crossing = false;
+    if (ok && steps.length) {
+      const next = steps.shift()!;
+      window.setTimeout(() => activate(next), 30);
+    }
+    arrived(ok);
+  }
+  function travel(
+    point: { x: number; z: number },
+    action: Intent,
+    dest?: { x: number; z: number },
+  ) {
+    steps.length = 0;
+    if (Math.hypot(current.x - point.x, current.z - point.z) > 0.01)
+      steps.push({ type: "walk", ...point });
+    steps.push(action);
+    if (dest) steps.push({ type: "walk", ...dest });
+    activate(steps.shift()!);
+  }
   let pose: (depth: number, stride: number, heading: number) => void;
-  let pending: import("../shared/building.js").Neighbor[] = [];
+
   let journey:
     | { start: number; old: ReturnType<typeof hall>; direction: number }
     | undefined;
@@ -115,27 +152,37 @@ export function view(
       exit = ease(0.69, 0.87);
     old.open(ease(0, 0.13) - ease(0.31, 0.43));
     model.open(ease(0.57, 0.69) - ease(0.87, 1));
-    old.root.visible = t < 0.5;
-    model.root.visible = t >= 0.5;
-    const offset =
-      direction * 6 * (t < 0.5 ? ease(0.43, 0.5) : ease(0.5, 0.57) - 1);
-    old.root.position.y = model.root.position.y = -offset;
+    const lift = ease(0.41, 0.59);
+    old.root.visible = lift < 1;
+    model.root.visible = lift > 0;
+    old.root.position.y = -direction * lift * 8;
+    model.root.position.y = direction * (1 - lift) * 8;
+    old.pool.visible = lift === 0;
+    model.pool.visible = lift === 1;
+    old.fill.visible = lift < 0.5;
+    model.fill.visible = lift >= 0.5;
+    const home = address(current.unit!).floor;
+    const owner =
+      home === old.floor ? old : home === model.floor ? model : null;
+    layers.room.root.visible = !!owner?.root.visible;
+    layers.room.root.position.y = owner?.root.position.y ?? 0;
     pose(
       entry - exit,
       Math.sin((entry + exit) * Math.PI * 4),
       Math.PI * (1 - ease(0.4, 0.6)),
     );
     actor.visible = t < 0.41 || t > 0.59;
-    crowd.visible = t > 0.58;
+    crowd.visible = t > 0.61;
     const zoom = ease(0, 0.18) - ease(0.82, 1);
     camera.zoom = 1 + zoom * 0.49;
     camera.updateProjectionMatrix();
     if (t >= 1) {
-      old.dispose();
+      old.root.visible = false;
+      old.root.position.y = 0;
+      old.fill.visible = true;
+      old.pool.visible = true;
       journey = undefined;
-      stream.prepare(current);
-      stream.people(pending);
-      pending = [];
+
       controls.enabled = true;
       arrived(true);
       renderer.shadowMap.needsUpdate = true;
@@ -143,8 +190,8 @@ export function view(
   }
   let reveal = 0;
   function frameStudio(t: number) {
-    const dist = Math.max(12.35, 10.08 / camera.aspect + 2.45) * (1 + 0.09 * t);
-    controls.target.set(-0.13, 0.68, -0.12);
+    const dist = Math.max(16.1, 10.08 / camera.aspect + 2.45) * (1 + 0.09 * t);
+    controls.target.set(-0.13, 0.68, camera.aspect > 0.9 ? 2.15 : 1.56);
     controls.maxDistance = dist * 2;
     camera.position
       .copy(controls.target)
@@ -157,11 +204,20 @@ export function view(
   }
   controls.addEventListener("start", () => {
     reveal = 0;
+    glide = undefined;
   });
   function draw() {
     if (!frame)
       frame = requestAnimationFrame((now) => {
         frame = 0;
+        if (glide) {
+          const t = T.MathUtils.smoothstep(now - glide.start, 0, 780);
+          camera.position.lerpVectors(glide.from, glide.to, t);
+          controls.target.lerpVectors(glide.before, glide.after, t);
+          controls.update();
+          if (t >= 1) glide = undefined;
+          else draw();
+        }
         if (reveal) {
           const t = 1 - T.MathUtils.smoothstep(now - reveal, 0, 1900);
           frameStudio(t);
@@ -201,7 +257,16 @@ export function view(
             scene.fog.far = scene.fog.near + 50;
           }
           ride(now);
-          if (stream.paint() && "refreshDoor" in model) model.refreshDoor();
+          if (!current.hall) layers.landing?.cut(camera, [], true);
+          else if (layers.room.root.visible) {
+            const origin = layers.room.root.position;
+            localEye.position.copy(camera.position).sub(origin);
+            layers.room.slide(x - origin.x, z - origin.z);
+            layers.room.cut(localEye, [
+              controls.target.clone().sub(origin),
+              new T.Vector3(x, 0.7, z).sub(origin),
+            ]);
+          }
           renderer.render(scene, camera);
         }
       });
@@ -229,11 +294,15 @@ export function view(
     (a, b) => {
       x = a;
       z = b;
+      if (glide || crossing) {
+        draw();
+        return;
+      }
       if (current.hall) focus(hallwayTarget(a), overview ? -0.18 : b, 0.88);
       else if (!trial && !overview) focus(x, z, 0.66);
       draw();
     },
-    arrived,
+    settle,
     (fn) => (pose = fn),
   );
   function reset() {
@@ -294,6 +363,8 @@ export function view(
   canvas.onpointerup = (e) => {
     if (
       journey ||
+      crossing ||
+      moving ||
       trial ||
       !model ||
       !start.length ||
@@ -309,6 +380,43 @@ export function view(
       ),
       camera,
     );
+    const hit = ray.ray.intersectPlane(
+      new T.Plane(new T.Vector3(0, 1, 0), 0),
+      new T.Vector3(),
+    );
+    if (hit && current.unit) {
+      const home = address(current.unit),
+        shift = layers.shift,
+        plan = current.plan ?? 0;
+      if (
+        !current.hall &&
+        Math.abs(hit.x - shift.x) < 6.1 &&
+        Math.abs(hit.z - shift.z) < 2.61
+      ) {
+        return travel(
+          doorstep(plan),
+          { type: "exit" },
+          {
+            x: T.MathUtils.clamp(hit.x - shift.x, -5.5, 5.5),
+            z: T.MathUtils.clamp(hit.z - shift.z, -1.5, 1.5),
+          },
+        );
+      }
+      if (current.hall?.floor === home.floor) {
+        const dest = { x: hit.x + shift.x, z: hit.z + shift.z };
+        if (
+          flat(plan).some(
+            (c) => Math.abs(c.x - dest.x) < 3 && Math.abs(c.z - dest.z) < 3,
+          )
+        ) {
+          return travel(
+            { x: doors[home.door], z: -1 },
+            { type: "enter", door: home.door },
+            dest,
+          );
+        }
+      }
+    }
     if (current.hall && camera.position.z > -2.25) {
       const pt = ray.ray.intersectPlane(
         new T.Plane(new T.Vector3(0, 0, 1), 1.9),
@@ -318,6 +426,15 @@ export function view(
         const destination = [...doors, 0].find(
           (a) => Math.abs(a - pt.x) < 0.92,
         );
+        if (destination !== undefined && current.unit) {
+          const h = address(current.unit);
+          if (h.floor === current.hall.floor && destination === doors[h.door])
+            return travel(
+              { x: destination, z: -1 },
+              { type: "enter", door: h.door },
+              doorstep(current.plan ?? 0),
+            );
+        }
         if (destination !== undefined)
           return activate({ type: "walk", x: destination, z: -1 });
       }
@@ -370,10 +487,15 @@ export function view(
   resize();
   return {
     reset,
-    visitorsHere,
+    leave() {
+      if (!moving && !crossing && !journey && !current.hall)
+        travel(doorstep(current.plan ?? 0), { type: "exit" });
+    },
+    visitorsHere(list: import("../shared/building.js").Neighbor[]) {
+      if (current.hall) visitorsHere(list);
+    },
     beyond(list: import("../shared/building.js").Neighbor[]) {
-      if (journey) pending = list;
-      else stream.people(list);
+      if (!current.hall) visitorsHere(list);
     },
     time,
     preview(room?: number) {
@@ -421,9 +543,21 @@ export function view(
           return;
         ride(journey.start + rideMs + 1);
       }
+      if (
+        crossing &&
+        !!p?.hall === !!current.hall &&
+        p?.x === current.x &&
+        p?.z === current.z
+      )
+        return;
+      const pass =
+        !!model &&
+        !!current.hall !== !!p?.hall &&
+        current.unit === p?.unit &&
+        !!p?.unit;
       const next = p?.hall ? -10 - p.hall.floor : (p?.plan ?? 0),
         changed = next !== id;
-      const version = p?.hall ? String(p.unit) : JSON.stringify(p?.decor ?? {});
+      const version = [p?.unit, p?.plan, JSON.stringify(p?.decor ?? {})].join();
       if (changed || signature !== version) {
         signature = version;
         if (
@@ -442,25 +576,60 @@ export function view(
             direction: Math.sign(p.hall.floor - current.hall.floor),
           };
           controls.enabled = false;
-        } else model?.dispose();
-        if (changed) visitorsHere([]);
-        model = p?.hall
-          ? stream.take(p.unit!, p.hall.floor)
-          : apartment(
-              next,
-              p?.decor,
-              document.querySelector<HTMLCanvasElement>(".beyond canvas"),
-            );
-        scene.add(model.root);
+        }
+        if (changed && !pass) visitorsHere([]);
+        layers = block.mount(p ?? { ...spawn, plan: 0 });
+        model = p?.hall ? layers.landing! : layers.room;
+        crowd.position.copy(layers.landing?.root.position ?? new T.Vector3());
         model.skyline(windows);
         id = next;
 
         renderer.shadowMap.needsUpdate = true;
       }
       current = p?.plan === undefined ? { ...spawn, x: 0, z: 0, plan: 0 } : p;
-      if (!journey) stream.prepare(p);
+
       model.apply(current.used ?? {}, on, current.x, current.z);
       draw();
+      if (pass && p) {
+        reveal = 0;
+        glide = undefined;
+        const delta = new T.Vector3(
+          layers.shift.x,
+          0,
+          layers.shift.z,
+        ).multiplyScalar(p.hall ? -1 : 1);
+        const from = camera.position.clone().add(delta),
+          before = controls.target.clone().add(delta);
+        const start = { x: x + delta.x, z: z + delta.z };
+        positioning = true;
+        person({ ...p, ...start, until: -1 }, true);
+        positioning = false;
+        crossing = true;
+        const door = doorstep(p.plan ?? 0);
+        const threshold = p.hall
+          ? { x: door.x - layers.shift.x, z: -2.625 }
+          : { x: door.x, z: door.z + 0.5 };
+        person({ ...p, path: [threshold, { x: p.x, z: p.z }] }, false);
+        const px = x,
+          pz = z;
+        x = p.x;
+        z = p.z;
+        reset();
+        x = px;
+        z = pz;
+        glide = {
+          start: performance.now(),
+          from,
+          before,
+          to: camera.position.clone(),
+          after: controls.target.clone(),
+        };
+        camera.position.copy(from);
+        controls.target.copy(before);
+        controls.update();
+        draw();
+        return;
+      }
       person(
         p?.plan === undefined
           ? { ...spawn, x: 0, z: 0, shirt: p?.shirt ?? 0 }

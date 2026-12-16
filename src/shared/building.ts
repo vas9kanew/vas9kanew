@@ -16,9 +16,8 @@ export const numberOf = (floor: number, door: number) => floor * 100 + door + 1;
 export function doorstep(plan: number) {
   const cells = flat(plan);
   const c =
-    cells.find(
-      (c) => c.id === 5 && !cells.some((q) => q.x === c.x && q.z > c.z),
-    ) ?? cells.reduce((a, b) => (a.z >= b.z ? a : b));
+    cells.find((c) => c.id === 5 && !cells.some((q) => q.z > c.z)) ??
+    cells.reduce((a, b) => (a.z >= b.z ? a : b));
   return { x: c.x, z: c.z + 2.5 };
 }
 export type HallAction =
@@ -102,10 +101,16 @@ export function atDoor(p: Player) {
 }
 export function ahead(p?: Player) {
   if (!p?.unit) return;
-  if (!p.hall) return atDoor(p) ? address(p.unit).floor : undefined;
+  if (!p.hall) return address(p.unit).floor;
   if (near(p, 0))
     return (
       p.hall.selected ??
       (p.hall.floor === levels.length ? levels.length - 1 : p.hall.floor + 1)
     );
+}
+
+/** Match the apartment south edge with the north edge of the landing. */
+export function joinPoint(plan: number, unit: number) {
+  const entry = doorstep(plan);
+  return { x: entry.x - doors[address(unit).door], z: entry.z + 0.5 + 2.625 };
 }
