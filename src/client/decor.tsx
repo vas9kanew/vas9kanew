@@ -6,6 +6,8 @@ import {
   names,
   original,
   paints,
+  floors,
+  defaultFloor,
   problem,
   type Furnish,
   type Piece,
@@ -133,12 +135,14 @@ export function Decorator({
   player,
   lang,
   close,
+  preview,
   save,
   busy,
   failed,
 }: {
   player: Player;
   lang: "ru" | "en";
+  preview: (cmd?: Furnish) => void;
   close: () => void;
   save: (cmd: Furnish) => void;
   busy: boolean;
@@ -155,7 +159,39 @@ export function Decorator({
   );
   const cell = cells.find((c) => c.id === room)!;
   const saved = player.decor?.[room] ?? original(room);
-  const [draft, set] = useState<Finish>(saved);
+  const [draft, change] = useState<Finish>(saved);
+  const [past, undo] = useState<Finish[]>([]),
+    [future, redo] = useState<Finish[]>([]);
+  const [showing, show] = useState(false);
+  const floor = draft.floor ?? defaultFloor(room);
+  const history = useRef(false);
+  function set(value: React.SetStateAction<Finish>) {
+    if (!drag.current || !history.current)
+      undo((list) => [...list.slice(-39), draft]);
+    history.current = !!drag.current;
+    redo([]);
+    change(value);
+  }
+  function sample(i: number) {
+    const [, , a, b] = floors[i];
+    const color = (n: number) => "#" + n.toString(16).padStart(6, "0");
+    return i < 4
+      ? "repeating-linear-gradient(90deg," +
+          color(a) +
+          " 0 10%," +
+          color(b) +
+          " 10% 20%)"
+      : "conic-gradient(" +
+          color(a) +
+          " 25%," +
+          color(b) +
+          " 0 50%," +
+          color(a) +
+          " 0 75%," +
+          color(b) +
+          " 0) 0 0/25% 25%";
+  }
+
   const [selected, pick] = useState(-1),
     [pending, wait] = useState(false);
   const item = draft.items[selected];
@@ -208,6 +244,18 @@ export function Decorator({
   }
   const heroX = player.x - cell.x,
     heroZ = player.z - cell.z;
+  if (showing)
+    return (
+      <button
+        className="returnStudio"
+        onClick={() => {
+          preview();
+          show(false);
+        }}
+      >
+        ← {t("К редактору", "Back to editor")}
+      </button>
+    );
   return (
     <div className="veil">
       <section
@@ -226,7 +274,9 @@ export function Decorator({
               const n = +e.target.value;
               choose(n);
               pick(-1);
-              set(player.decor?.[n] ?? original(n));
+              change(player.decor?.[n] ?? original(n));
+              undo([]);
+              redo([]);
             }}
           >
             {names[lang].map((s, i) => (
@@ -247,7 +297,10 @@ export function Decorator({
             <div
               ref={board}
               className="floor"
-              style={{ borderColor: paints[draft.paint] }}
+              style={{
+                borderColor: paints[draft.paint],
+                background: sample(floor),
+              }}
               onPointerDown={(e) => {
                 if (item && e.target === board.current) {
                   const { x, z } = point(e);
@@ -287,6 +340,7 @@ export function Decorator({
                       e.currentTarget.setPointerCapture(e.pointerId);
                       pick(i);
                       const a = point(e);
+                      history.current = false;
                       drag.current = { id: i, ...a, dx: x - a.x, dz: z - a.z };
                     }}
                     onClick={() => pick(i)}
@@ -345,6 +399,21 @@ export function Decorator({
             </div>
           </section>
           <section>
+            <h3>
+              {t("Пол", "Floor")} · {floors[floor][l]}
+            </h3>
+            <div className="swatches">
+              {floors.map((f, i) => (
+                <button
+                  key={i}
+                  title={f[l]}
+                  aria-label={f[l]}
+                  aria-pressed={floor === i}
+                  style={{ background: sample(i) }}
+                  onClick={() => set({ ...draft, floor: i })}
+                />
+              ))}
+            </div>
             <h3>{t("Цвет стен", "Walls")}</h3>
             <div className="paints">
               {paints.map((color, i) => (
@@ -376,6 +445,39 @@ export function Decorator({
             </div>
           </section>
         </div>
+        <div className="history">
+          <button
+            disabled={!past.length}
+            onClick={() => {
+              redo([draft, ...future]);
+              change(past.at(-1)!);
+              undo(past.slice(0, -1));
+              pick(-1);
+            }}
+          >
+            ↶ {t("Назад", "Undo")}
+          </button>
+          <button
+            disabled={!future.length}
+            onClick={() => {
+              undo([...past, draft]);
+              change(future[0]);
+              redo(future.slice(1));
+              pick(-1);
+            }}
+          >
+            ↷ {t("Повтор", "Redo")}
+          </button>
+          <button
+            disabled={!!error}
+            onClick={() => {
+              preview({ type: "furnish", room, finish: draft });
+              show(true);
+            }}
+          >
+            {t("Примерить", "Preview")} 3D
+          </button>
+        </div>
         <div className="studioBottom">
           <div role="status" className={error ? "warn" : ""}>
             {error
@@ -399,7 +501,7 @@ export function Decorator({
               pick(-1);
             }}
           >
-            {t("Отменить", "Undo")}
+            {t("Сбросить", "Reset")}
           </button>
           <button
             className="save"

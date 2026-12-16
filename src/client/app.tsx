@@ -79,6 +79,7 @@ function App() {
         const stored = state.player?.decor?.[room];
         if (
           stored?.paint === finish.paint &&
+          stored.floor === finish.floor &&
           JSON.stringify(stored.items) === JSON.stringify(finish.items)
         )
           decorate(false);
@@ -144,6 +145,17 @@ function App() {
       </button>
       {decorating && (
         <Decorator
+          preview={(cmd) => {
+            scene.current?.player(
+              cmd
+                ? {
+                    ...resident,
+                    decor: { ...resident.decor, [cmd.room]: cmd.finish },
+                  }
+                : resident,
+            );
+            scene.current?.preview(cmd?.room);
+          }}
           key={plan}
           player={resident}
           lang={lang}

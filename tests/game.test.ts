@@ -97,7 +97,7 @@ test.skipIf(!database)(
         type: "snapshot",
         state: { player: null, light: false, revision: 1 },
       });
-      const finish = { paint: 4, items: [["seat", 1, 1, 1]] };
+      const finish = { paint: 4, floor: 5, items: [["seat", 1, 1, 1]] };
       resumed.send(
         JSON.stringify({ type: "furnish", room: 0, finish, revision: 1 }),
       );
@@ -235,4 +235,12 @@ test("rotated dimensions affect navigation only for the edited apartment", () =>
   expect(route(0, hero, end, custom)).toEqual([]);
   custom[0].items[0][3] = 1;
   expect(route(0, hero, end, custom).length).toBeGreaterThan(0);
+});
+test("old finishes remain valid and floor choices are checked", () => {
+  const f = original(0);
+  expect(validFinish(f)).toBe(true);
+  for (let floor = 0; floor < 8; floor++)
+    expect(validFinish({ ...f, floor })).toBe(true);
+  for (const floor of [-1, 8, 2.5])
+    expect(validFinish({ ...f, floor })).toBe(false);
 });

@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   flat,
+  floors,
+  defaultFloor,
   catalogue,
   original,
   paints,
@@ -22,6 +24,7 @@ export function apartment(plan: number, decor?: Decor) {
     blue = 0x40768a;
   const mats = new Map<number, T.MeshStandardMaterial>();
   const doors: { g: T.Group; x: number; z: number }[] = [];
+  const inside: T.Group[] = [];
   const outside: { g: T.Group; x: number; z: number }[] = [];
   const windowMap = landscape();
   const lamp = new T.PointLight(0xffac47, 6, 5);
@@ -86,24 +89,36 @@ export function apartment(plan: number, decor?: Decor) {
     group = furniture;
     const accent = [green, red, blue, gold, 0x65acb8, 0x966445][id];
     shape(0, -0.21, 0, 6, 0.36, 6, dark);
-    for (let i = 0; i < 12; i++)
-      for (let j = 0; j < 3; j++)
-        shape(
-          i * 0.5 - 2.75,
-          -0.04,
-          j * 2 - 2,
-          0.496,
-          0.08,
-          1.993,
-          id === 4 || id === 3
-            ? [0xe3d7c3, 0xf6e7cf][(i + j) % 2]
-            : [0xda955d, 0xe9ac72, 0xd68d54, 0xe3a469][(i * 3 + j) % 4],
-        );
-    shape(0, 0.012, 0.15, 2.73, 0.022, 3.22, accent, 0.01);
-    shape(0, 0.026, 0.15, 2.52, 0.01, 3.02, white);
-    shape(0, 0.033, 0.15, 2.42, 0.009, 2.92, accent);
-    for (let i = -2; i <= 2; i++)
-      shape(i * 0.42, 0.04, 0.15, 0.21, 0.008, 0.21, white).rotation.y = 0.785;
+    const floor = decor?.[id]?.floor ?? defaultFloor(id);
+    const palette = floors[floor];
+    if (floor < 4) {
+      for (let i = 0; i < 12; i++)
+        for (let j = 0; j < 4; j++) {
+          const lo = Math.max(-3, -3 + j * 2 - (i % 3) * 0.65),
+            hi = Math.min(3, -1 + j * 2 - (i % 3) * 0.65);
+          if (hi > lo)
+            shape(
+              i * 0.5 - 2.75,
+              -0.04,
+              (lo + hi) / 2,
+              0.493,
+              0.08,
+              hi - lo - 0.009,
+              palette[2 + ((i * 3 + j) % 4)] as number,
+            );
+        }
+    } else
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++)
+          shape(
+            i * 0.75 - 2.625,
+            -0.04,
+            j * 0.75 - 2.625,
+            0.738,
+            0.08,
+            0.738,
+            palette[2 + ((i + j) % 2)] as number,
+          );
     shape(2.35, 0.26, -1.02, 0.52, 0.52, 0.52, red, 0.09);
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4;
@@ -307,11 +322,41 @@ export function apartment(plan: number, decor?: Decor) {
       batch(group);
       if (shared) {
         const frame = group;
+        const other = cells.find(
+          (c) => c.x === x + 6 * nx && c.z === z + 6 * nz,
+        )!;
+        const back = parseInt(
+          paints[decor?.[other.id]?.paint ?? 0].slice(1),
+          16,
+        );
+        group = new T.Group();
+        frame.add(group);
+        inside.push(group);
+        for (const side of [-1, 1]) {
+          shape(side * 1.91, 1.96, 0, 2.18, 1.76, 0.14, paint);
+          shape(side * 1.91, 1.96, -0.075, 2.18, 1.76, 0.012, back);
+          shape(side * 0.82, 1.7, 0, 0.13, 1.22, 0.23, honey);
+        }
+        shape(0, 2.58, 0, 1.65, 0.52, 0.14, paint);
+        shape(0, 2.58, -0.075, 1.65, 0.52, 0.012, back);
+        shape(0, 2.31, 0, 1.79, 0.1, 0.23, honey);
+        shape(0, 2.84, 0, 6, 0.083, 0.22, wood);
+        batch(group);
+        const upper = group;
+
         group = new T.Group();
         frame.add(group);
         shape(0, 0.51, 0, 1.54, 0.96, 0.084, honey);
         shape(0, 0.49, 0, 1.31, 0.69, 0.093, wood);
         shape(-0.49, 0.64, 0, 0.11, 0.11, 0.19, gold, -1);
+        const panel = new T.Group();
+        group.add(panel);
+        const door = group;
+        group = panel;
+        shape(0, 1.64, 0, 1.54, 1.28, 0.084, honey);
+        shape(0, 1.65, 0, 1.31, 1.04, 0.093, wood);
+        upper.userData.panel = panel;
+        group = door;
         doors.push({ g: group, x: frame.position.x, z: frame.position.z });
       }
     }
@@ -327,7 +372,30 @@ export function apartment(plan: number, decor?: Decor) {
           1.59 *
           T.MathUtils.clamp((2.22 - Math.hypot(d.x - x, d.z - z)) / 1.25, 0, 1);
     },
-    cut(camera: T.Camera) {
+    cut(camera: T.Camera, targets: T.Vector3[]) {
+      for (const upper of inside) {
+        const frame = upper.parent!;
+        const inverse = frame.quaternion.clone().invert();
+        const eye = camera.position
+          .clone()
+          .sub(frame.position)
+          .applyQuaternion(inverse);
+        const blocks = targets.some((point) => {
+          const goal = point
+            .clone()
+            .sub(frame.position)
+            .applyQuaternion(inverse);
+          const t = eye.z / (eye.z - goal.z);
+          return (
+            t > 0 &&
+            t <= 1 &&
+            Math.abs(eye.x + (goal.x - eye.x) * t) < 3.2 &&
+            eye.y + (goal.y - eye.y) * t < 2.97
+          );
+        });
+        upper.visible = upper.userData.panel.visible = !blocks;
+      }
+
       for (const o of outside)
         o.g.visible =
           (camera.position.x - o.g.position.x) * o.x +

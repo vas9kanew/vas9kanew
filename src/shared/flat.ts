@@ -175,7 +175,18 @@ export const paints = [
   "#536673",
 ];
 export type Piece = [string, number, number, number];
-export type Finish = { paint: number; items: Piece[] };
+export const floors = [
+  ["Дуб", "Oak", 0xda955d, 0xe9ac72, 0xd68d54, 0xe3a469],
+  ["Орех", "Walnut", 0x895337, 0x925f48, 0x76432e, 0x985d38],
+  ["Ясень", "Ash", 0xe8d1ac, 0xe9dabc, 0xd7bb94, 0xe2caa5],
+  ["Вишня", "Cherry", 0xb15d40, 0xcb7456, 0xa65039, 0xb76349],
+  ["Песчаник", "Sandstone", 0xe3d7c3, 0xf6e7cf],
+  ["Шахматы", "Checkers", 0xffebcb, 0x416060],
+  ["Терракота", "Terracotta", 0xd67b57, 0xe38a60],
+  ["Сланец", "Slate", 0x586471, 0x677887],
+] as const;
+export const defaultFloor = (id: number) => (id === 3 || id === 4 ? 4 : 0);
+export type Finish = { floor?: number; paint: number; items: Piece[] };
 export type Decor = Partial<Record<number, Finish>>;
 export type Furnish = { type: "furnish"; room: number; finish: Finish };
 export function original(id: number): Finish {
@@ -184,7 +195,9 @@ export function original(id: number): Finish {
 export function validFinish(f: Finish) {
   return (
     !!f &&
-    Object.keys(f).length === 2 &&
+    Object.keys(f).every((k) => ["paint", "floor", "items"].includes(k)) &&
+    (f.floor === undefined ||
+      (Number.isInteger(f.floor) && f.floor >= 0 && f.floor < floors.length)) &&
     Number.isInteger(f.paint) &&
     f.paint >= 0 &&
     f.paint < paints.length &&

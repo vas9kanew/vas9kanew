@@ -35,6 +35,7 @@ export function view(
   sun.shadow.normalBias = 0.026;
   scene.add(sun, sun.target, new T.HemisphereLight(0xfff6eb, 0xffd1ca, 1.85));
   renderer.shadowMap.autoUpdate = false;
+  let trial: { eye: T.Vector3; target: T.Vector3 } | undefined;
   let signature = "";
   let id = -1,
     model: ReturnType<typeof apartment>,
@@ -49,7 +50,21 @@ export function view(
         frame = 0;
         if (model) {
           model.slide(x, z);
-          model.cut(camera);
+          model.cut(camera, [
+            controls.target,
+            new T.Vector3(x, 0.7, z),
+            controls.target
+              .clone()
+              .setY(0.15)
+              .add(
+                camera.position
+                  .clone()
+                  .sub(controls.target)
+                  .setY(0)
+                  .normalize()
+                  .multiplyScalar(1.05),
+              ),
+          ]);
           renderer.render(scene, camera);
         }
       });
@@ -65,7 +80,7 @@ export function view(
   const person = hero(scene, (a, b) => {
     x = a;
     z = b;
-    if (!overview) focus(x, z, 0.66);
+    if (!trial && !overview) focus(x, z, 0.66);
     draw();
   });
   function reset() {
@@ -105,6 +120,7 @@ export function view(
   };
   canvas.onpointerup = (e) => {
     if (
+      trial ||
       !model ||
       !start.length ||
       Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6
@@ -129,6 +145,25 @@ export function view(
   resize();
   return {
     reset,
+    preview(room?: number) {
+      if (room === undefined) {
+        if (trial) {
+          camera.position.copy(trial.eye);
+          controls.target.copy(trial.target);
+          trial = undefined;
+        }
+      } else {
+        trial = {
+          eye: camera.position.clone(),
+          target: controls.target.clone(),
+        };
+        const c = model.cells.find((c) => c.id === room)!;
+        controls.target.set(c.x, 0.5, c.z);
+        camera.position.set(c.x, 7.2, c.z + 5.5);
+      }
+      controls.update();
+      draw();
+    },
     toggle() {
       overview = !overview;
       reset();

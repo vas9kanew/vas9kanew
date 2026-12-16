@@ -247,3 +247,52 @@
     max-width: 34px;
   }
 }
+.swatches,
+.history {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.swatches button {
+  flex: 1;
+  height: 33px;
+  padding: 0;
+  border-radius: 7px;
+}
+.swatches [aria-pressed="true"] {
+  outline: 2px solid #423620;
+  outline-offset: 1px;
+}
+.history button {
+  font-size: 13px;
+  padding: 9px;
+}
+.history button:last-child,
+.returnStudio {
+  background: #28695d;
+  color: white;
+  margin-left: auto;
+}
+.returnStudio {
+  position: fixed;
+  z-index: 9;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 23px;
+}
+main:has(.returnStudio) :is(footer, header, .edit, .settings, .perspective) {
+  display: none;
+}
+@media (max-width: 700px) {
+  .history button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .studioBottom {
+    position: static;
+  }
+}
+button.returnStudio:active {
+  transform: translateX(-50%) scale(0.96);
+}
