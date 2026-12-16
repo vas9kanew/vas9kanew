@@ -1,0 +1,40 @@
+name: first-light
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: game
+      GAME_DB: ${GAME_DB:-game}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run install.sh}
+    volumes:
+      - saves:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "game"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://game:${DB_PASSWORD}@db/${GAME_DB:-game}
+      ORIGIN: ${ORIGIN:?Set ORIGIN}
+    ports:
+      - "127.0.0.1:${GAME_PORT:-3000}:3000"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+volumes:
+  saves:

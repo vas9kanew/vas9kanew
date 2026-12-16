@@ -1,0 +1,142 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { view } from "./view.js";
+import { connect } from "./network.js";
+import { language, locales } from "./locale.js";
+import "./style.css";
+
+const paths = {
+  sun: "M2 17h20 M5 20h14 M6 17a6 6 0 0 1 12 0 M12 3v4 M2 8l3 3 M22 8l-3 3 M6 4l1 2 M18 4l-1 2",
+  settings:
+    "M3 7h4m4 0h10M3 17h10m4 0h4 M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  reset: "M3 9V4m0 5h5 M3 9a9 9 0 1 1 .3 7 M12 9v6m-3-3h6",
+  lamp: "M8 3h8l4 11H4L8 3Z M12 14v7m-4 0h8m1-7v3",
+  close: "M5 5l14 14M5 19 19 5",
+};
+function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+function App() {
+  const [lang, choose] = useState(
+    language(localStorage.lang, navigator.language),
+  );
+  const [high, quality] = useState(localStorage.quality !== "low");
+  const [status, change] = useState<"connecting" | "lost" | "error" | null>(
+    "connecting",
+  );
+  const [light, set] = useState(true),
+    [busy, lock] = useState(true);
+  const canvas = useRef<HTMLCanvasElement>(null),
+    settings = useRef<HTMLDialogElement>(null);
+  const scene = useRef<ReturnType<typeof view> | null>(null),
+    act = useRef(() => {});
+  const t = locales[lang];
+  useEffect(() => {
+    try {
+      scene.current = view(canvas.current!, () => act.current());
+    } catch (e) {
+      console.error(e);
+      change("error");
+      return;
+    }
+    act.current = connect((state, b) => {
+      lock(b);
+      if (!state) return change("lost");
+      change(null);
+      scene.current?.light(state.light);
+      set(state.light);
+    });
+  }, []);
+  useEffect(() => {
+    localStorage.lang = lang;
+    document.documentElement.lang = lang;
+    document.title = t.title;
+  }, [lang]);
+  useEffect(() => {
+    localStorage.quality = high ? "high" : "low";
+    scene.current?.quality(high);
+  }, [high]);
+  return (
+    <main>
+      <canvas ref={canvas} aria-label={t.place} />
+      <header>
+        <div className="mark">
+          <Icon name="sun" />
+        </div>
+        <div>
+          <small>{t.place} · 0.0.1</small>
+          <h1>{t.title}</h1>
+        </div>
+      </header>
+      <button
+        className="settings"
+        aria-label={t.settings}
+        onClick={() => settings.current?.showModal()}
+      >
+        <Icon name="settings" />
+      </button>
+      <footer>
+        {status ? (
+          <span role="status">{t[status]}</span>
+        ) : (
+          <>
+            <button
+              className="action"
+              aria-pressed={light}
+              disabled={busy}
+              onClick={() => act.current()}
+            >
+              <Icon name="lamp" />
+              {light ? t.off : t.on}
+            </button>
+            <button
+              aria-label={t.camera}
+              title={t.camera}
+              onClick={() => scene.current?.reset()}
+            >
+              <Icon name="reset" />
+            </button>
+          </>
+        )}
+      </footer>
+      <dialog ref={settings} aria-label={t.settings}>
+        <button
+          className="close"
+          aria-label={t.close}
+          onClick={() => settings.current?.close()}
+        >
+          <Icon name="close" />
+        </button>
+        <h2>{t.settings}</h2>
+        <label>
+          {t.language}
+          <select
+            value={lang}
+            onChange={(e) =>
+              choose(language(e.target.value, navigator.language))
+            }
+          >
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label>
+          {t.graphics}
+          <select
+            value={high ? "high" : "low"}
+            onChange={(e) => quality(e.target.value === "high")}
+          >
+            <option value="high">{t.high}</option>
+            <option value="low">{t.low}</option>
+          </select>
+        </label>
+        <p>{t.help}</p>
+      </dialog>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

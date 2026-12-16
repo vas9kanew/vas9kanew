@@ -1,0 +1,138 @@
+import express from "express";
+import { createServer } from "node:http";
+import { createHash, randomBytes } from "node:crypto";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage.js";
+import {
+  parseCommand,
+  type Reply,
+  type LightChanged,
+} from "../shared/world.js";
+
+const hash = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+const ownerOf = (cookie = "") => {
+  const token = cookie.match(/(?:^|; *)firstLight=([a-f0-9]{64})(?:;|$)/)?.[1];
+  return token && hash(token);
+};
+function send(ws: WebSocket, data: Reply) {
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+}
+export async function launch(
+  database: string,
+  origin: string,
+  port: number,
+  changed?: (owner: string, event: LightChanged) => void,
+) {
+  const db = storage(database);
+  await db.migrate();
+  const app = express();
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.set(
+      "Content-Security-Policy",
+      "default-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'",
+    );
+    res.set("X-Content-Type-Options", "nosniff");
+    next();
+  });
+  let creates = 0;
+  const limiter = setInterval(() => {
+    creates = 0;
+  }, 60000);
+  app.post("/session", async (req, res) => {
+    if (req.headers.origin !== origin) return res.sendStatus(403);
+    const owner = ownerOf(req.headers.cookie);
+    if (!owner || !(await db.read(owner))) {
+      if (++creates > 120) return res.sendStatus(429);
+      const token = randomBytes(32).toString("hex");
+      await db.create(hash(token));
+      res.cookie("firstLight", token, {
+        httpOnly: true,
+        sameSite: "strict",
+        secure: origin.startsWith("https:"),
+        maxAge: 31536000000,
+      });
+    }
+    res.sendStatus(204);
+  });
+  app.get("/health", async (_req, res) => {
+    await db.health();
+    res.sendStatus(200);
+  });
+  app.use(express.static("dist"));
+  app.use(((err, req, res, next) => {
+    console.error(err.message);
+    res.sendStatus(503);
+  }) as express.ErrorRequestHandler);
+  const server = createServer(app);
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const peers = new Map<WebSocket, string>();
+  const pending = new Set<WebSocket>();
+  const heartbeat = setInterval(() => {
+    for (const ws of peers.keys()) {
+      if (pending.has(ws)) ws.terminate();
+      else {
+        pending.add(ws);
+        ws.ping();
+      }
+    }
+  }, 25000);
+  server.on("upgrade", (req, socket, head) => {
+    socket.on("error", () => socket.destroy());
+    const owner = ownerOf(req.headers.cookie);
+    if (req.url !== "/play" || req.headers.origin !== origin || !owner)
+      return socket.destroy();
+    sockets.handleUpgrade(req, socket, head, (ws) => {
+      ws.on("error", () => ws.terminate());
+      ws.on("close", () => {
+        peers.delete(ws);
+        pending.delete(ws);
+      });
+      ws.on("pong", () => pending.delete(ws));
+      let count = 0,
+        start = Date.now();
+      db.read(owner)
+        .then((state) => {
+          if (!state || ws.readyState !== WebSocket.OPEN) return ws.close(1008);
+          peers.set(ws, owner);
+          send(ws, { type: "snapshot", state });
+          ws.on("message", async (data, binary) => {
+            if (Date.now() - start >= 1000) {
+              count = 0;
+              start = Date.now();
+            }
+            if (++count > 10) return ws.close(1008);
+            const command = !binary && parseCommand(data.toString());
+            if (!command) return send(ws, { type: "invalid" });
+            try {
+              const { state, event } = await db.apply(owner, command);
+              if (event) {
+                for (const [peer, id] of peers)
+                  if (id === owner) send(peer, { type: "snapshot", state });
+                changed?.(owner, event);
+              } else send(ws, { type: "snapshot", state });
+            } catch (err) {
+              console.error(err);
+              ws.close(1011);
+            }
+          });
+        })
+        .catch(() => ws.close(1011));
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, resolve);
+  });
+  return {
+    server,
+    async stop() {
+      clearInterval(limiter);
+      clearInterval(heartbeat);
+      for (const ws of sockets.clients) ws.terminate();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await db.close();
+    },
+  };
+}
