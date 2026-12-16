@@ -23,7 +23,7 @@ try {
     await p.goto(process.env.ORIGIN || "http://localhost:3000");
     await p.locator(".furnish").tap();
     await p.locator(".paints button").nth(4).tap();
-    await p.locator(".shelf button").nth(5).tap();
+    await p.locator(".shelf").getByText("Письменный стол").tap();
     await p.getByText("↻ 90°").tap();
     assert.equal(await p.locator(".save").isDisabled(), true);
     const bounds = await p.locator(".floor").boundingBox();

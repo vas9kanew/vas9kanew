@@ -78,24 +78,28 @@ test.skipIf(!database)(
         other = await join(b);
       other.send(JSON.stringify({ ...cmd, owner: a }));
       expect(await next(other)).toEqual({ type: "invalid" });
+      const moveIn = { type: "plan", plan: 0, index: 0, revision: 0 };
       const both = Promise.all([next(first), next(second)]);
-      for (const ws of [first, second]) ws.send(JSON.stringify(cmd));
+      for (const ws of [first, second]) ws.send(JSON.stringify(moveIn));
       for (const msg of await both)
-        expect(msg).toEqual({
+        expect(msg).toMatchObject({
           type: "snapshot",
-          state: { player: null, light: false, revision: 1 },
+          state: { player: { plan: 0 }, light: true, revision: 1 },
         });
       await game.stop();
-      expect(events).toEqual([
-        { type: "lightChanged", target: room.lamp, on: false, revision: 1 },
-      ]);
+      expect(events).toHaveLength(1);
       game = await start();
-      const resumed = await join(a, false, 1);
+      const resumed = new WebSocket(base().replace("http", "ws") + "/play", {
+        headers: { origin, cookie: a },
+      });
+      expect(await next(resumed)).toMatchObject({
+        state: { revision: 1, player: { plan: 0 } },
+      });
       await join(b);
       resumed.send(JSON.stringify({ ...cmd, on: true }));
-      expect(await next(resumed)).toEqual({
+      expect(await next(resumed)).toMatchObject({
         type: "snapshot",
-        state: { player: null, light: false, revision: 1 },
+        state: { player: { plan: 0 }, light: true, revision: 1 },
       });
       const finish = { paint: 4, floor: 5, items: [["seat", 1, 1, 1]] };
       resumed.send(
@@ -243,4 +247,40 @@ test("old finishes remain valid and floor choices are checked", () => {
     expect(validFinish({ ...f, floor })).toBe(true);
   for (const floor of [-1, 8, 2.5])
     expect(validFinish({ ...f, floor })).toBe(false);
+});
+import { things, actions, approach } from "../src/shared/actions.js";
+test("independent lamp switches, distance, movement and room checks", () => {
+  const p = {
+    ...spawn,
+    x: 0,
+    z: 0,
+    plan: 0,
+    decor: {
+      0: {
+        paint: 0,
+        items: [
+          ["lamp", 1, 0, 0],
+          ["lamp", -1, 0, 0],
+        ] as import("../src/shared/flat.js").Piece[],
+      },
+    },
+  };
+  const c = { type: "use" as const, key: "0:0", revision: 1 };
+  const event = decide({ revision: 1, player: p, light: true }, c, 100);
+  expect(event).toMatchObject({ player: { used: { "0:0": false } } });
+  for (const player of [
+    { ...p, until: 110 },
+    { ...p, x: -2 },
+    { ...p, x: 6 },
+  ])
+    expect(decide({ revision: 1, player, light: true }, c, 100)).toBeNull();
+  expect(decide({ revision: 0, player: p, light: true }, cmd)).toBeNull();
+  for (const o of things({ ...spawn, plan: 0, x: 0, z: 0 })) {
+    expect(actions[o.kind]).toBeDefined();
+    if (!o.near)
+      expect(
+        approach({ ...spawn, plan: 0, x: 0, z: 0 }, o.key),
+        o.kind,
+      ).toBeDefined();
+  }
 });

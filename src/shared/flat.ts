@@ -111,7 +111,7 @@ function grid(plan: number, decor?: Decor) {
       for (let j = -5; j <= 5; j++) {
         const a = i / 2,
           b = j / 2;
-        if (Math.abs(a - 2.35) < 0.7 && Math.abs(b + 1.02) < 0.7) continue;
+
         if (
           boxes.some(
             ([, u, v, w, h]) =>
@@ -232,18 +232,11 @@ export function problem(
   decor?: Decor,
 ) {
   if (!validFinish(finish)) return "limit";
-  if (
-    finish.items.filter((i) => i[0] === "lamp").length !== (room === 1 ? 1 : 0)
-  )
-    return "lamp";
   const boxes = finish.items.map(footprint);
   for (const [i, [, x, z, w, d]] of boxes.entries()) {
     if (Math.abs(x) + w / 2 > 2.92 || Math.abs(z) + d / 2 > 2.92) return "edge";
     if (
-      [
-        ...boxes.slice(i + 1),
-        ["plant", 2.35, -1.02, 0.68, 0.68] as (typeof boxes)[number],
-      ].some(
+      [...boxes.slice(i + 1)].some(
         ([, a, b, s, t]) =>
           Math.abs(x - a) < (w + s) / 2 + 0.015 &&
           Math.abs(z - b) < (d + t) / 2 + 0.015,

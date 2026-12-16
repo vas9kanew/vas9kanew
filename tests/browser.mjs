@@ -27,7 +27,7 @@ try {
     });
     p.setDefaultTimeout(60000);
     await p.goto(process.env.ORIGIN || "http://localhost:3000");
-    const action = p.locator(".action");
+    const action = p.locator(".furnish:enabled");
     await action.waitFor();
     await p.waitForTimeout(1200);
     await p.screenshot({ path: "/tmp/room" + width + ".png" });
@@ -36,16 +36,11 @@ try {
     await p.locator(".blueprint button").nth(2).tap();
     await p.locator(".row .action").tap();
     await p.getByText(/№2881/).waitFor();
-    await action.tap();
-    await p.getByText("Включить свет", { exact: true }).waitFor();
     await p.reload();
-    await p.getByText("Включить свет", { exact: true }).waitFor();
     await p.locator(".settings").tap();
     await p.locator("select").first().selectOption("en");
     await p.locator("select").nth(1).selectOption("low");
     await p.getByLabel("Close").tap();
-    await p.getByText("Turn light on").tap();
-    await p.getByText("Turn light off").waitFor();
     await p.reload();
     await p.mouse.move(width * 0.4, height * 0.6);
     await p.mouse.down();

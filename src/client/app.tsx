@@ -1,3 +1,4 @@
+import { actions, things } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
 import { type Player } from "../shared/layout.js";
 import { type Furnish } from "../shared/flat.js";
@@ -55,9 +56,15 @@ function App() {
   const [shirt, wear] = useState(0);
   const [top, mode] = useState(true);
   const t = locales[lang];
+  const [ready, arrived] = useState(false);
+  const available = ready
+    ? things(resident)
+        .filter((o) => o.near)
+        .sort((a, b) => a.distance - b.distance)
+    : [];
   useEffect(() => {
     try {
-      scene.current = view(canvas.current!, (i) => act.current(i));
+      scene.current = view(canvas.current!, (i) => act.current(i), arrived);
     } catch (e) {
       console.error(e);
       change("error");
@@ -192,15 +199,30 @@ function App() {
           <span role="status">{t[status]}</span>
         ) : (
           <>
-            <button
-              className="action"
-              aria-pressed={light}
-              disabled={busy}
-              onClick={() => act.current()}
-            >
-              <Icon name="lamp" />
-              {light ? t.off : t.on}
-            </button>
+            {available.length > 0 && (
+              <div className="near">
+                {available.map((o) => {
+                  const active =
+                    resident.used?.[o.key] ?? (o.kind === "lamp" && light);
+                  return (
+                    <button
+                      key={o.key}
+                      className="action"
+                      disabled={busy}
+                      aria-pressed={active}
+                      onClick={() => act.current({ type: "use", key: o.key })}
+                    >
+                      {o.kind === "lamp" && <Icon name="lamp" />}
+                      {
+                        actions[o.kind][
+                          (lang === "ru" ? 1 : 3) + (active ? 1 : 0)
+                        ]
+                      }
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <button
               aria-label={t.camera}
               title={t.camera}

@@ -302,3 +302,17 @@ main {
     letter-spacing: 1px;
   }
 }
+.near {
+  pointer-events: auto;
+  display: flex;
+  max-width: calc(100vw - 92px);
+  gap: 7px;
+  overflow: auto;
+  touch-action: pan-x;
+  padding: 5px;
+  scrollbar-width: thin;
+}
+.near button {
+  white-space: nowrap;
+  flex: none;
+}

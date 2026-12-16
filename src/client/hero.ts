@@ -1,6 +1,10 @@
 import * as T from "three";
 import { spawn, type Player } from "../shared/layout.js";
-export function hero(scene: T.Scene, draw: (x: number, z: number) => void) {
+export function hero(
+  scene: T.Scene,
+  draw: (x: number, z: number) => void,
+  arrived: (ready: boolean) => void,
+) {
   const root = new T.Group();
   scene.add(root);
   function part(
@@ -72,15 +76,18 @@ export function hero(scene: T.Scene, draw: (x: number, z: number) => void) {
     if (!initialized || teleport || !p.path?.length) {
       root.position.set(p.x, 0, p.z);
       initialized = true;
+      arrived(true);
       draw(p.x, p.z);
       return;
     }
     marker.position.set(p.x, 0.065, p.z);
     marker.visible = true;
+    arrived(false);
     const path = p.path?.slice() ?? [];
     function step() {
       const p = path.shift();
       if (!p) {
+        arrived(true);
         marker.visible = false;
         draw(root.position.x, root.position.z);
         return;
@@ -90,6 +97,7 @@ export function hero(scene: T.Scene, draw: (x: number, z: number) => void) {
         dz = p.z - start.z;
       const distance = Math.hypot(dx, dz);
       if (distance < 0.001) {
+        step();
         draw(root.position.x, root.position.z);
         return;
       }

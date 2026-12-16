@@ -13,7 +13,7 @@ try {
   p.setDefaultTimeout(60000);
   await p.goto(process.env.ORIGIN || "http://localhost:3000");
   const click = (s) => p.locator(s).click();
-  await p.locator(".action").waitFor();
+  await p.locator(".furnish:enabled").waitFor();
   await p.screenshot({ path: "/tmp/walls.png" });
   await click(".furnish");
   const tile = p.getByLabel("Шахматы");

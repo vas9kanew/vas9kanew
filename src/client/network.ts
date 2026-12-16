@@ -41,21 +41,11 @@ export function connect(update: (state: State | null, busy: boolean) => void) {
   }
   open();
   return (intent?: import("../shared/layout.js").Intent) => {
-    if (!state || busy || socket.readyState !== WebSocket.OPEN) return;
+    if (!intent || !state || busy || socket.readyState !== WebSocket.OPEN)
+      return;
     busy = true;
     update(state, true);
-    socket.send(
-      JSON.stringify(
-        intent
-          ? { ...intent, revision: state.revision }
-          : ({
-              type: "setLamp",
-              target: room.lamp,
-              on: !state.light,
-              revision: state.revision,
-            } satisfies Command),
-      ),
-    );
+    socket.send(JSON.stringify({ ...intent, revision: state.revision }));
     timer = window.setTimeout(() => socket.close(), 6000);
   };
 }

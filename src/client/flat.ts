@@ -10,7 +10,7 @@ import {
   paints,
   type Decor,
 } from "../shared/flat.js";
-import { landscape } from "./art.js";
+import { city } from "./city.js";
 export function apartment(plan: number, decor?: Decor) {
   const root = new T.Group(),
     cells = flat(plan);
@@ -26,13 +26,20 @@ export function apartment(plan: number, decor?: Decor) {
   const doors: { g: T.Group; x: number; z: number }[] = [];
   const inside: T.Group[] = [];
   const outside: { g: T.Group; x: number; z: number }[] = [];
-  const windowMap = landscape();
-  const lamp = new T.PointLight(0xffac47, 6, 5);
-  const shade = new T.Mesh(
-    new T.CylinderGeometry(0.22, 0.36, 0.49, 24),
-    new T.MeshStandardMaterial({ color: 0xffce70 }),
+  const skyline = city(
+    root,
+    Math.max(...cells.map((c) => c.x)) / 2,
+    Math.max(...cells.map((c) => c.z)) / 2,
   );
-  root.add(lamp, shade);
+  const effects = new Map<
+    string,
+    { g: T.Group; shade?: T.Mesh<any, T.MeshStandardMaterial> }
+  >();
+  const bulbs = Array.from(
+    { length: 3 },
+    () => new T.PointLight(0xffac47, 6, 5),
+  );
+  root.add(...bulbs);
   function batch(g: T.Group) {
     const sets = new Map<T.Material, T.BufferGeometry[]>();
     g.updateMatrix();
@@ -119,23 +126,16 @@ export function apartment(plan: number, decor?: Decor) {
             0.738,
             palette[2 + ((i + j) % 2)] as number,
           );
-    shape(2.35, 0.26, -1.02, 0.52, 0.52, 0.52, red, 0.09);
-    for (let i = 0; i < 8; i++) {
-      const a = i * 2.4;
-      shape(
-        2.35 + Math.sin(a) * 0.19,
-        0.78 + i * 0.038,
-        -1.02 + Math.cos(a) * 0.19,
-        0.14,
-        0.43,
-        0.11,
-        [green, 0x78a845, 0x457540][i % 3],
-        -1,
-      ).rotation.z = Math.sin(a) * 0.69;
-    }
     const finish = decor?.[id] ?? original(id);
     const paint = Number.parseInt(paints[finish.paint].slice(1), 16);
-    for (const [kind, u, v, turn] of finish.items) {
+    for (const [index, [kind, u, v, turn]] of finish.items.entries()) {
+      const key = id + ":" + index;
+      const effect = new T.Group();
+      effect.position.set(x + u, 0, z + v);
+      effect.rotation.y = (-turn * Math.PI) / 2;
+      root.add(effect);
+      effects.set(key, { g: effect });
+
       const [w, d] = catalogue.get(kind)!;
       const first = group.children.length;
       X = x + u;
@@ -152,8 +152,13 @@ export function apartment(plan: number, decor?: Decor) {
       } else if (kind === "lamp") {
         box(0, 0.42, 0, w, 0.84, d, honey, 0.05);
         box(0, 1.08, 0, 0.21, 0.56, 0.21, green, 0.09);
+        const shade = new T.Mesh(
+          new T.CylinderGeometry(0.22, 0.36, 0.49, 24),
+          new T.MeshStandardMaterial({ color: 0xffce70 }),
+        );
         shade.position.set(X, 1.53, Z);
-        lamp.position.set(X, 1.6, Z + 0.15);
+        root.add(shade);
+        effects.set(key, { g: effect, shade });
       } else if (kind === "sofa" || kind === "bench" || kind === "seat") {
         box(0, 0.32, 0, w, 0.54, d, wood, 0.08);
         box(0, 0.61, 0, w, 0.24, d, accent, 0.11);
@@ -260,6 +265,101 @@ export function apartment(plan: number, decor?: Decor) {
               box(a, 1, b, 0.14, 0.016, 0.14, 0x999999, -1);
         }
       }
+      group = effect;
+      X = Z = 0;
+      const mug = (a: number, b: number, c: number) =>
+        box(a, b, c, 0.17, 0.21, 0.17, white, 0.05);
+      switch (kind) {
+        case "sofa":
+        case "seat":
+        case "bench":
+          box(0, 1, 0, 0.52, 0.52, 0.25, kind === "bench" ? wood : gold, 0.1);
+          if (kind === "bench") box(0, 1.29, 0, 0.18, 0.1, 0.06, dark);
+          break;
+        case "bed":
+          box(0, 1.12, 0.39, 1.79, 0.11, 1.6, gold, 0.05);
+          break;
+        case "desk":
+        case "tv": {
+          const tv = kind === "tv";
+          box(
+            0,
+            tv ? 1.49 : 1.36,
+            tv ? -0.07 : -0.18,
+            tv ? 1.6 : 0.82,
+            tv ? 0.93 : 0.52,
+            tv ? 0.26 : 0.15,
+            0x88edff,
+            0.04,
+          );
+          break;
+        }
+        case "coffee":
+          mug(0.42, 0.65, 0);
+          mug(-0.42, 0.65, 0);
+          break;
+        case "table":
+          for (const side of [-1, 1]) {
+            box(side * 0.49, 0.97, 0, 0.23, 0.035, 0.23, white, -1);
+            mug(side * 0.52, 1.05, 0.43);
+          }
+          break;
+        case "sink":
+          box(0, 1.16, 0.18, 0.055, 0.49, 0.055, 0x55bcf9);
+          box(0, 1.39, 0.26, 0.067, 0.065, 0.24, honey);
+          box(0, 1.25, 0.36, 0.07, 0.29, 0.07, honey);
+          break;
+        case "tub":
+          for (let i = 0; i < 21; i++)
+            box(
+              ((i % 3) - 1) * 0.31,
+              0.61,
+              Math.floor(i / 3) * 0.26 - 0.78,
+              0.22,
+              0.13,
+              0.2,
+              white,
+              -1,
+            );
+          break;
+        case "wc":
+          box(0, 0.62, 0, 0.69, 0.08, 0.82, white, 0.04);
+          break;
+        case "counter":
+          for (const a of [-0.67, -0.29])
+            for (const b of [-0.16, 0.16])
+              box(a, 1.03, b, 0.14, 0.023, 0.14, 0xff4515, -1);
+          break;
+        case "books":
+          box(0, 1.63, 0, 0.51, 0.07, 0.36, red);
+          box(0, 1.68, 0, 0.49, 0.05, 0.34, white);
+          break;
+        case "fridge":
+          for (const side of [-1, 1]) {
+            box(0, 1, side * 0.55, 0.93, 1.85, 0.05, 0x53757b);
+            for (const level of [0.35, 0.86, 1.4]) {
+              box(0, level, side * 0.59, 0.92, 0.05, 0.13, white);
+              for (let k = -1; k <= 1; k++)
+                box(
+                  k * 0.25,
+                  level + 0.15,
+                  side * 0.6,
+                  0.16,
+                  0.23,
+                  0.13,
+                  [red, gold, green][k + 1],
+                  0.03,
+                );
+            }
+          }
+          break;
+        default:
+          box(0, 0.74, d * 0.5 + 0.18, w - 0.05, 0.24, 0.46, honey, 0.025);
+          box(0, 0.74, d * 0.5 + 0.43, 0.24, 0.06, 0.05, dark);
+      }
+      group = furniture;
+      X = x + u;
+      Z = z + v;
       if (turn) {
         const spin = new T.Quaternion().setFromAxisAngle(
           new T.Vector3(0, 1, 0),
@@ -311,10 +411,30 @@ export function apartment(plan: number, decor?: Decor) {
         shape(0, 2.65, 0, 1.62, 0.38, 0.16, paint);
         const pane = new T.Mesh(
           new T.PlaneGeometry(1.64, 1.52),
-          new T.MeshBasicMaterial({ map: windowMap }),
+          new T.MeshBasicMaterial({
+            color: 0x9dd3df,
+            transparent: true,
+            opacity: 0.26,
+            depthWrite: false,
+            side: T.DoubleSide,
+          }),
         );
         pane.position.y = 1.71;
         group.add(pane);
+        for (const u of [0.34, 0.51]) {
+          const glint = new T.Mesh(
+            new T.PlaneGeometry(0.055, 0.79),
+            new T.MeshBasicMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 0.4,
+              depthWrite: false,
+            }),
+          );
+          glint.position.set(u, 1.86, 0.03);
+          glint.rotation.z = -0.35;
+          group.add(glint);
+        }
         for (const y of [0.98, 2.47, 2.84])
           shape(0, y, 0, 1.7, 0.09, 0.24, honey);
         shape(0, 1.72, 0.05, 0.064, 1.49, 0.08, honey);
@@ -364,7 +484,7 @@ export function apartment(plan: number, decor?: Decor) {
   batch(furniture);
   return {
     root,
-    shade,
+
     cells,
     slide(x: number, z: number) {
       for (const d of doors)
@@ -373,6 +493,7 @@ export function apartment(plan: number, decor?: Decor) {
           T.MathUtils.clamp((2.22 - Math.hypot(d.x - x, d.z - z)) / 1.25, 0, 1);
     },
     cut(camera: T.Camera, targets: T.Vector3[]) {
+      skyline(camera);
       for (const upper of inside) {
         const frame = upper.parent!;
         const inverse = frame.quaternion.clone().invert();
@@ -402,18 +523,32 @@ export function apartment(plan: number, decor?: Decor) {
             (camera.position.z - o.g.position.z) * o.z <
           0;
     },
-    light(on: boolean) {
-      lamp.visible = on;
-      shade.material.emissive.setHex(on ? 0xffbd66 : 0);
+    apply(used: Record<string, boolean>, on: boolean, x: number, z: number) {
+      const lit: T.Vector3[] = [];
+      for (const [key, { g, shade }] of effects) {
+        const active = used[key] ?? (!!shade && on);
+        g.visible = active;
+        if (shade) {
+          shade.material.emissive.setHex(active ? 0xffbd66 : 0);
+          if (active) lit.push(shade.position);
+        }
+      }
+      const dist = (p: T.Vector3) => Math.hypot(p.x - x, p.z - z);
+      lit.sort((a, b) => dist(a) - dist(b));
+      bulbs.forEach((b, i) => {
+        b.intensity = lit[i] ? 6 : 0;
+        if (lit[i]) b.position.copy(lit[i]);
+      });
     },
     dispose() {
       root.traverse((m) => {
         if (m instanceof T.Mesh) {
+          if (m instanceof T.InstancedMesh) m.dispose();
           m.geometry.dispose();
           m.material.dispose();
         }
       });
-      windowMap.dispose();
+
       root.removeFromParent();
     },
   };

@@ -1,3 +1,4 @@
+import { things } from "./actions.js";
 import { count, entry, route, problem, validFinish } from "./flat.js";
 import { layout, walk, spawn, type Intent, type Player } from "./layout.js";
 export const room = {
@@ -28,6 +29,13 @@ export function parseCommand(raw: string): Command | null {
     return null;
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
+    if (
+      c.type === "use" &&
+      typeof c.key === "string" &&
+      /^[0-5]:([0-9]|1[01])$/.test(c.key) &&
+      Object.keys(c).length === 3
+    )
+      return c;
     if (
       c.type === "furnish" &&
       Object.keys(c).length === 4 &&
@@ -89,18 +97,33 @@ export function decide(
         ? { ...spawn, ...entry(0, 0), shirt: state.player?.shirt ?? 0, plan: 0 }
         : state.player;
     let player: Player;
-    if (c.type === "plan")
+    if (c.type === "use") {
+      if (now < p.until) return null;
+      const target = things(p).find((o) => o.key === c.key && o.near);
+      if (!target) return null;
+      const active = p.used?.[c.key] ?? (target.kind === "lamp" && state.light);
+      player = { ...p, used: { ...p.used, [c.key]: !active } };
+    } else if (c.type === "plan")
       player = {
         ...spawn,
         ...entry(c.plan, c.index),
         shirt: p.shirt,
         plan: c.plan,
         decor: p.decor,
+        used: p.used,
       };
     else if (c.type === "furnish") {
       if (now < p.until || problem(p.plan!, c.room, c.finish, p, p.decor))
         return null;
-      player = { ...p, decor: { ...p.decor, [c.room]: c.finish } };
+      const used = { ...p.used };
+      for (const k of Object.keys(used))
+        if (
+          k.startsWith(c.room + ":") &&
+          things(p).find((o) => o.key === k)?.kind !==
+            c.finish.items[Number(k.split(":")[1])]?.[0]
+        )
+          delete used[k];
+      player = { ...p, used, decor: { ...p.decor, [c.room]: c.finish } };
     } else if (c.type === "shirt") player = { ...p, shirt: c.shirt };
     else {
       if (now < p.until) return null;
@@ -118,11 +141,5 @@ export function decide(
       ? { type: "playerChanged", revision: state.revision + 1, player }
       : null;
   }
-  if (c.revision !== state.revision || c.on === state.light) return null;
-  return {
-    type: "lightChanged",
-    target: c.target,
-    on: c.on,
-    revision: state.revision + 1,
-  };
+  return null;
 }

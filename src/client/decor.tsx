@@ -41,10 +41,7 @@ const reasons = {
     "Оставьте проход к дверям и центру",
     "Keep doors and the center accessible",
   ],
-  overlap: [
-    "Здесь уже есть мебель или растение",
-    "Furniture or plant in the way",
-  ],
+  overlap: ["Здесь уже есть мебель", "Furniture in the way"],
   hero: ["Оставьте герою место для прохода", "Leave a path for the resident"],
   limit: ["Максимум 12 предметов", "Up to 12 items"],
   lamp: ["Лампа должна остаться в спальне", "Keep the lamp in the bedroom"],
@@ -320,7 +317,7 @@ export function Decorator({
               {[0, 1, 2, 3].map((i) => (
                 <i key={i} style={{ transform: "rotate(" + i * 90 + "deg)" }} />
               ))}
-              <span className="tree">✿</span>
+
               {draft.items.map((p, i) => {
                 const [k, x, z, w, d] = footprint(p);
                 return (
@@ -385,7 +382,7 @@ export function Decorator({
                 ↻ 90°
               </button>
               <button
-                disabled={!item || item[0] === "lamp"}
+                disabled={!item}
                 onClick={() => {
                   set({
                     ...draft,
@@ -430,18 +427,16 @@ export function Decorator({
               {t("Каталог", "Catalogue")} · {draft.items.length}/12
             </h3>
             <div className="shelf">
-              {[...catalogue.keys()]
-                .filter((k) => k !== "lamp")
-                .map((k) => (
-                  <button
-                    key={k}
-                    disabled={draft.items.length >= 12}
-                    onClick={() => add(k)}
-                  >
-                    <Icon kind={k} />
-                    {labels[k][l]}
-                  </button>
-                ))}
+              {[...catalogue.keys()].map((k) => (
+                <button
+                  key={k}
+                  disabled={draft.items.length >= 12}
+                  onClick={() => add(k)}
+                >
+                  <Icon kind={k} />
+                  {labels[k][l]}
+                </button>
+              ))}
             </div>
           </section>
         </div>

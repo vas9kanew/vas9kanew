@@ -1,3 +1,4 @@
+import { things, approach } from "../shared/actions.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { apartment } from "./flat.js";
@@ -6,6 +7,7 @@ import { spawn, type Player, type Intent } from "../shared/layout.js";
 export function view(
   canvas: HTMLCanvasElement,
   activate: (i?: Intent) => void,
+  arrived: (ready: boolean) => void,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -36,6 +38,8 @@ export function view(
   scene.add(sun, sun.target, new T.HemisphereLight(0xfff6eb, 0xffd1ca, 1.85));
   renderer.shadowMap.autoUpdate = false;
   let trial: { eye: T.Vector3; target: T.Vector3 } | undefined;
+  scene.background = new T.Color(0xcbd6d6);
+  let current: Player = { ...spawn, x: 0, z: 0, plan: 0 };
   let signature = "";
   let id = -1,
     model: ReturnType<typeof apartment>,
@@ -77,12 +81,16 @@ export function view(
     controls.update();
     draw();
   }
-  const person = hero(scene, (a, b) => {
-    x = a;
-    z = b;
-    if (!trial && !overview) focus(x, z, 0.66);
-    draw();
-  });
+  const person = hero(
+    scene,
+    (a, b) => {
+      x = a;
+      z = b;
+      if (!trial && !overview) focus(x, z, 0.66);
+      draw();
+    },
+    arrived,
+  );
   function reset() {
     if (!model) return;
     const xs = model.cells.map((c) => c.x),
@@ -135,7 +143,36 @@ export function view(
       ),
       camera,
     );
-    if (ray.intersectObject(model.shade).length) return activate();
+    const hits = things(current)
+      .map((item) => {
+        const { x, z, w, d, kind } = item;
+        const h: Record<string, number> = {
+          lamp: 1.8,
+          fridge: 2,
+          books: 1.6,
+          tv: 2,
+          desk: 1.7,
+          coffee: 0.54,
+          tub: 0.6,
+          wc: 0.68,
+        };
+        const pt = ray.ray.intersectBox(
+          new T.Box3(
+            new T.Vector3(x - w / 2, 0, z - d / 2),
+            new T.Vector3(x + w / 2, h[kind] ?? 1.06, z + d / 2),
+          ),
+          new T.Vector3(),
+        );
+        return { item, dist: pt ? pt.distanceTo(camera.position) : Infinity };
+      })
+      .sort((a, b) => a.dist - b.dist);
+    if (hits[0]?.dist < Infinity) {
+      const item = hits[0].item;
+      if (item.near) return activate({ type: "use", key: item.key });
+      const dest = approach(current, item.key);
+      if (dest) activate({ type: "walk", x: dest.x, z: dest.z });
+      return;
+    }
     const p = ray.ray.intersectPlane(
       new T.Plane(new T.Vector3(0, 1, 0), 0),
       new T.Vector3(),
@@ -176,7 +213,7 @@ export function view(
     },
     light(value: boolean) {
       on = value;
-      model?.light(on);
+
       draw();
     },
     player(p?: Player) {
@@ -189,9 +226,11 @@ export function view(
         model = apartment(next, p?.decor);
         scene.add(model.root);
         id = next;
-        model.light(on);
+
         renderer.shadowMap.needsUpdate = true;
       }
+      current = p?.plan === undefined ? { ...spawn, x: 0, z: 0, plan: 0 } : p;
+      model.apply(current.used ?? {}, on, current.x, current.z);
       person(
         p?.plan === undefined
           ? { ...spawn, x: 0, z: 0, shirt: p?.shirt ?? 0 }

@@ -28,10 +28,12 @@ export const layout = template(base.id, {});
 export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
   plan?: number;
+  used?: Record<string, boolean>;
   decor?: import("./flat.js").Decor;
   path?: { x: number; z: number }[];
 };
 export type Intent =
+  | { type: "use"; key: string }
   | import("./flat.js").Furnish
   | { type: "plan"; plan: number; index: number }
   | { type: "walk"; x: number; z: number }
