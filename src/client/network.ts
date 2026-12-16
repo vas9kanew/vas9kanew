@@ -1,4 +1,4 @@
-import { room, type State, type Reply, type SetLamp } from "../shared/world.js";
+import { room, type State, type Reply, type Command } from "../shared/world.js";
 export function connect(update: (state: State | null, busy: boolean) => void) {
   let socket: WebSocket,
     state: State | null = null,
@@ -40,17 +40,21 @@ export function connect(update: (state: State | null, busy: boolean) => void) {
     }
   }
   open();
-  return () => {
+  return (intent?: import("../shared/layout.js").Intent) => {
     if (!state || busy || socket.readyState !== WebSocket.OPEN) return;
     busy = true;
     update(state, true);
     socket.send(
-      JSON.stringify({
-        type: "setLamp",
-        target: room.lamp,
-        on: !state.light,
-        revision: state.revision,
-      } satisfies SetLamp),
+      JSON.stringify(
+        intent
+          ? { ...intent, revision: state.revision }
+          : ({
+              type: "setLamp",
+              target: room.lamp,
+              on: !state.light,
+              revision: state.revision,
+            } satisfies Command),
+      ),
     );
     timer = window.setTimeout(() => socket.close(), 6000);
   };

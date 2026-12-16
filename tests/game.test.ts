@@ -63,7 +63,7 @@ test.skipIf(!database)(
       });
       expect(await next(ws)).toEqual({
         type: "snapshot",
-        state: { light, revision },
+        state: { player: null, light, revision },
       });
       return ws;
     }
@@ -83,7 +83,7 @@ test.skipIf(!database)(
       for (const msg of await both)
         expect(msg).toEqual({
           type: "snapshot",
-          state: { light: false, revision: 1 },
+          state: { player: null, light: false, revision: 1 },
         });
       await game.stop();
       expect(events).toEqual([
@@ -95,7 +95,7 @@ test.skipIf(!database)(
       resumed.send(JSON.stringify({ ...cmd, on: true }));
       expect(await next(resumed)).toEqual({
         type: "snapshot",
-        state: { light: false, revision: 1 },
+        state: { player: null, light: false, revision: 1 },
       });
     } finally {
       await game.stop();
@@ -103,3 +103,17 @@ test.skipIf(!database)(
   },
   20000,
 );
+import { walk, spawn } from "../src/shared/layout.js";
+test("segment collision, bounds, cooldown and valid floor", () => {
+  expect(walk(spawn, 3, 2, 0)).toBeNull();
+  expect(walk(spawn, -6, 1, 0)).toBeNull();
+  expect(walk({ ...spawn, until: 10 }, 0, 2, 1)).toBeNull();
+  expect(walk(spawn, 0, 2, 1)?.z).toBe(2);
+  expect(parseCommand('{"type":"shirt","shirt":4,"revision":0}')).toBeNull();
+});
+import { template } from "../src/shared/layout.js";
+test("same geometry rules for a shifted stool", () => {
+  const plan = template("variant", { seat: [0, 2] });
+  expect(walk(spawn, -2.2, 0.72, 0)).toBeNull();
+  expect(walk(spawn, -2.2, 0.72, 0, plan)?.x).toBe(-2.2);
+});

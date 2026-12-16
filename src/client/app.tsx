@@ -33,11 +33,15 @@ function App() {
   const canvas = useRef<HTMLCanvasElement>(null),
     settings = useRef<HTMLDialogElement>(null);
   const scene = useRef<ReturnType<typeof view> | null>(null),
-    act = useRef(() => {});
+    act = useRef<(intent?: import("../shared/layout.js").Intent) => void>(
+      () => {},
+    );
+  const [shirt, wear] = useState(0);
+  const [top, mode] = useState(true);
   const t = locales[lang];
   useEffect(() => {
     try {
-      scene.current = view(canvas.current!, () => act.current());
+      scene.current = view(canvas.current!, (i) => act.current(i));
     } catch (e) {
       console.error(e);
       change("error");
@@ -49,6 +53,8 @@ function App() {
       change(null);
       scene.current?.light(state.light);
       set(state.light);
+      wear(state.player?.shirt ?? 0);
+      scene.current?.player(state.player ?? undefined);
     });
   }, []);
   useEffect(() => {
@@ -68,7 +74,7 @@ function App() {
           <Icon name="sun" />
         </div>
         <div>
-          <small>{t.place} · 0.0.1</small>
+          <small>{t.place} · 0.0.2</small>
           <h1>{t.title}</h1>
         </div>
       </header>
@@ -78,6 +84,15 @@ function App() {
         onClick={() => settings.current?.showModal()}
       >
         <Icon name="settings" />
+      </button>
+      <button
+        className="perspective"
+        onClick={() => {
+          mode(!top);
+          scene.current?.toggle();
+        }}
+      >
+        {top ? t.inside : t.above}
       </button>
       <footer>
         {status ? (
@@ -132,6 +147,22 @@ function App() {
           >
             <option value="high">{t.high}</option>
             <option value="low">{t.low}</option>
+          </select>
+        </label>
+        <label>
+          {t.shirt}
+          <select
+            value={shirt}
+            disabled={busy}
+            onChange={(e) =>
+              act.current({ type: "shirt", shirt: Number(e.target.value) })
+            }
+          >
+            {t.colors.split("|").map((c, i) => (
+              <option key={i} value={i}>
+                {c}
+              </option>
+            ))}
           </select>
         </label>
         <p>{t.help}</p>

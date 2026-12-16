@@ -1,0 +1,56 @@
+const base = {
+  id: "room.first",
+  bounds: [-3.83, 3.83, -2.55, 2.85],
+  objects: {
+    bed: [0.4, 3.93, -3, 1.74],
+    desk: [-4, -2.5, -1.94, 1.63],
+    seat: [-2.96, -1.47, -0.46, 1.03],
+    cabinet: [-0.78, 0.98, -3, -1.24],
+    fern: [-4, -2.89, 1.51, 2.86],
+    palm: [3, 4, 1.48, 2.82],
+  },
+};
+export type Furniture = keyof typeof base.objects;
+type Offset = [number, number];
+export function template(
+  id: string,
+  offsets: Partial<Record<Furniture, Offset>>,
+) {
+  const objects = { ...base.objects };
+  for (const key of Object.keys(objects) as Furniture[]) {
+    const [x, z] = offsets[key] ?? [0, 0];
+    const [l, r, b, f] = objects[key];
+    objects[key] = [l + x, r + x, b + z, f + z];
+  }
+  return { id, offsets, objects, bounds: base.bounds };
+}
+export const layout = template(base.id, {});
+export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
+export type Player = typeof spawn;
+export type Intent =
+  { type: "walk"; x: number; z: number } | { type: "shirt"; shirt: number };
+export function walk(
+  p: Player,
+  x: number,
+  z: number,
+  now: number,
+  plan = layout,
+) {
+  const [l, r, b, f] = plan.bounds;
+  if (now < p.until || x < l || x > r || z < b || z > f) return null;
+  const dx = x - p.x,
+    dz = z - p.z;
+  // Intersect the whole segment with each expanded furniture footprint.
+  for (const [left, right, back, front] of Object.values(plan.objects)) {
+    const a = (left - p.x) / (dx || 1e-12),
+      b = (right - p.x) / (dx || 1e-12),
+      c = (back - p.z) / (dz || 1e-12),
+      d = (front - p.z) / (dz || 1e-12);
+    if (
+      Math.max(0, Math.min(a, b), Math.min(c, d)) <=
+      Math.min(1, Math.max(a, b), Math.max(c, d))
+    )
+      return null;
+  }
+  return { ...p, x, z, until: now + Math.ceil(Math.hypot(dx, dz) * 360) };
+}

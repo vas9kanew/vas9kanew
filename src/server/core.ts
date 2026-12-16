@@ -3,11 +3,7 @@ import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage.js";
-import {
-  parseCommand,
-  type Reply,
-  type LightChanged,
-} from "../shared/world.js";
+import { parseCommand, type Reply, type decide } from "../shared/world.js";
 
 const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -22,7 +18,10 @@ export async function launch(
   database: string,
   origin: string,
   port: number,
-  changed?: (owner: string, event: LightChanged) => void,
+  changed?: (
+    owner: string,
+    event: NonNullable<ReturnType<typeof decide>>,
+  ) => void,
 ) {
   const db = storage(database);
   await db.migrate();
@@ -68,6 +67,7 @@ export async function launch(
   const server = createServer(app);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const peers = new Map<WebSocket, string>();
+  const rooms = new Map<string, Set<WebSocket>>();
   const pending = new Set<WebSocket>();
   const heartbeat = setInterval(() => {
     for (const ws of peers.keys()) {
@@ -86,6 +86,8 @@ export async function launch(
     sockets.handleUpgrade(req, socket, head, (ws) => {
       ws.on("error", () => ws.terminate());
       ws.on("close", () => {
+        rooms.get(owner)?.delete(ws);
+        if (!rooms.get(owner)?.size) rooms.delete(owner);
         peers.delete(ws);
         pending.delete(ws);
       });
@@ -96,6 +98,8 @@ export async function launch(
         .then((state) => {
           if (!state || ws.readyState !== WebSocket.OPEN) return ws.close(1008);
           peers.set(ws, owner);
+          if (!rooms.has(owner)) rooms.set(owner, new Set());
+          rooms.get(owner)!.add(ws);
           send(ws, { type: "snapshot", state });
           ws.on("message", async (data, binary) => {
             if (Date.now() - start >= 1000) {
@@ -108,8 +112,8 @@ export async function launch(
             try {
               const { state, event } = await db.apply(owner, command);
               if (event) {
-                for (const [peer, id] of peers)
-                  if (id === owner) send(peer, { type: "snapshot", state });
+                for (const peer of rooms.get(owner) ?? [])
+                  send(peer, { type: "snapshot", state });
                 changed?.(owner, event);
               } else send(ws, { type: "snapshot", state });
             } catch (err) {

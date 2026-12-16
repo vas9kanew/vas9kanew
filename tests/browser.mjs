@@ -31,6 +31,7 @@ try {
     await action.waitFor();
     await p.waitForTimeout(1200);
     await p.screenshot({ path: "/tmp/room" + width + ".png" });
+    await p.locator(".perspective").click();
     if (width === 1440) await p.mouse.click(736, 373);
     else await p.touchscreen.tap(201, 382);
     await p.getByText("Включить свет", { exact: true }).waitFor();
@@ -38,7 +39,7 @@ try {
     await p.getByText("Включить свет", { exact: true }).waitFor();
     await p.locator(".settings").tap();
     await p.locator("select").first().selectOption("en");
-    await p.locator("select").last().selectOption("low");
+    await p.locator("select").nth(1).selectOption("low");
     await p.getByLabel("Close").tap();
     await p.getByText("Turn light on").tap();
     await p.getByText("Turn light off").waitFor();

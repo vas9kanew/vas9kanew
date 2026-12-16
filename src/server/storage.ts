@@ -1,11 +1,12 @@
 import { Pool } from "pg";
-import { room, decide, type State, type SetLamp } from "../shared/world.js";
+import { room, decide, type State, type Command } from "../shared/world.js";
 
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
  revision integer NOT NULL DEFAULT 0 CHECK (revision >= 0)
  )`,
+  "ALTER TABLE rooms ADD COLUMN player jsonb",
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -61,26 +62,32 @@ export function storage(connectionString: string) {
     async read(owner: string): Promise<State | undefined> {
       return (
         await pool.query<State>(
-          "SELECT revision, light FROM rooms WHERE owner_hash=$1",
+          "SELECT revision, light,player FROM rooms WHERE owner_hash=$1",
           [owner],
         )
       ).rows[0];
     },
-    apply: (owner: string, c: SetLamp) =>
+    apply: (owner: string, c: Command) =>
       transaction(async (db) => {
         const state = (
           await db.query<State>(
-            "SELECT revision, light FROM rooms WHERE owner_hash=$1 FOR UPDATE",
+            "SELECT revision, light,player FROM rooms WHERE owner_hash=$1 FOR UPDATE",
             [owner],
           )
         ).rows[0];
         if (!state) throw Error("Session expired");
         const event = decide(state, c);
         if (!event) return { state, event };
-        const next = { revision: event.revision, light: event.on };
+        const next = {
+          ...state,
+          revision: event.revision,
+          ...(event.type === "lightChanged"
+            ? { light: event.on }
+            : { player: event.player }),
+        };
         await db.query(
-          "UPDATE rooms SET light=$2,revision=$3 WHERE owner_hash=$1",
-          [owner, next.light, next.revision],
+          "UPDATE rooms SET light=$2,revision=$3,player=$4 WHERE owner_hash=$1",
+          [owner, next.light, next.revision, next.player],
         );
         return { state: next, event };
       }),

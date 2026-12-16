@@ -1,8 +1,12 @@
+import { hero } from "./hero.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { bedroom } from "./bedroom.js";
 
-export function view(canvas: HTMLCanvasElement, activate: () => void) {
+export function view(
+  canvas: HTMLCanvasElement,
+  activate: (intent?: import("../shared/layout.js").Intent) => void,
+) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -18,9 +22,9 @@ export function view(canvas: HTMLCanvasElement, activate: () => void) {
   controls.enablePan = false;
   controls.minDistance = 4.2;
   controls.maxDistance = 7.8;
-  controls.minAzimuthAngle = -0.49;
-  controls.maxAzimuthAngle = 0.49;
-  controls.minPolarAngle = 1.17;
+  controls.minAzimuthAngle = -0.31;
+  controls.maxAzimuthAngle = 0.31;
+  controls.minPolarAngle = 0.86;
   controls.maxPolarAngle = 1.58;
   const ambient = new T.HemisphereLight(0xfff4ec, 0xffd5cd, 1.72);
   const sun = new T.DirectionalLight(0xffe0a0, 3.2);
@@ -51,7 +55,34 @@ export function view(canvas: HTMLCanvasElement, activate: () => void) {
       });
   }
   controls.addEventListener("change", draw);
+  let heroX = 0;
+  function track(x: number) {
+    heroX = x;
+    if (overview) {
+      const center = T.MathUtils.clamp(
+        x * (camera.aspect < 1 ? 0.72 : 0.28),
+        -2,
+        2,
+      );
+      camera.position.x += center - controls.target.x;
+      controls.target.x = center;
+      controls.update();
+    }
+    draw();
+  }
+  const player = hero(scene, track);
+  let overview = true;
   function reset() {
+    if (overview) {
+      controls.minPolarAngle = 0.86;
+      controls.maxDistance = 7.21;
+      controls.target.set(0, 0.58, 0);
+      camera.position.set(0, 5.14, 5.56);
+      controls.update();
+      track(heroX);
+      return;
+    }
+    controls.minPolarAngle = 1.17;
     controls.target.set(0, 1.49, 0);
     camera.position.set(0, 2.88, 6.48);
     controls.update();
@@ -67,6 +98,7 @@ export function view(canvas: HTMLCanvasElement, activate: () => void) {
     );
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    track(heroX);
     draw();
   }
   const observer = new ResizeObserver(resize);
@@ -91,8 +123,14 @@ export function view(canvas: HTMLCanvasElement, activate: () => void) {
     canvas.style.cursor = hit(e) ? "pointer" : "grab";
   };
   canvas.onpointerup = (e) => {
-    if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 6 && hit(e))
-      activate();
+    if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 6) {
+      if (hit(e)) return activate();
+      const pos = ray.ray.intersectPlane(
+        new T.Plane(new T.Vector3(0, 1, 0), 0),
+        new T.Vector3(),
+      );
+      if (pos) activate({ type: "walk", x: pos.x, z: pos.z });
+    }
   };
   function quality(high: boolean) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 2 : 1));
@@ -104,6 +142,11 @@ export function view(canvas: HTMLCanvasElement, activate: () => void) {
   reset();
   return {
     reset,
+    player,
+    toggle() {
+      overview = !overview;
+      reset();
+    },
     quality,
     light(on: boolean) {
       set(on);

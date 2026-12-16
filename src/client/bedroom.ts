@@ -1,10 +1,11 @@
+import { layout, type Furniture } from "../shared/layout.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { landscape, rug, texture } from "./art.js";
 import { room } from "../shared/world.js";
 
-export function bedroom(scene: T.Scene) {
+export function bedroom(scene: T.Scene, plan = layout) {
   const oak = 0xaa613a,
     dark = 0x663628,
     honey = 0xdc9555,
@@ -200,6 +201,22 @@ export function bedroom(scene: T.Scene) {
     }
   }
   plant(-2.34, 1.28, -2.65, 0.71, cream);
+  // Track both batched geometry and standalone lights, textures and shadows.
+  function placement(key: Furniture) {
+    const from = group.children.length,
+      separate = scene.children.length;
+    return () => {
+      const [x, z] = plan.offsets[key] ?? [0, 0];
+      for (const node of [
+        ...group.children.slice(from),
+        ...scene.children.slice(separate),
+      ]) {
+        node.position.x += x;
+        node.position.z += z;
+      }
+    };
+  }
+  let place = placement("bed");
   // Bed, folded quilt and pillows
   shadow(2.1, 0.031, -0.35, 4.9, 5.6);
   for (const x of [1, 3.35])
@@ -228,10 +245,12 @@ export function bedroom(scene: T.Scene) {
   }
   for (const z of [0.39, 0.46, 1.03, 1.1])
     box(2.16, 1.197, z, 2.826, 0.009, 0.025, cream);
+  place();
   print(rug(), -0.76, 0.018, 1.32, 4.28, 2.86, true);
   for (let i = 0; i < 64; i++)
     for (const z of [-0.15, 2.79])
       box(-2.86 + i * 0.067, 0.016, z, 0.032, 0.013, 0.12, cream);
+  place = placement("cabinet");
   // Bedside cabinet and brass reading lamp
   const lx = 0.11,
     lz = -2.03;
@@ -270,6 +289,7 @@ export function bedroom(scene: T.Scene) {
   aura.position.set(lx, 1.74, lz + 0.39);
   aura.scale.setScalar(2.4);
   scene.add(aura);
+  place();
   // Floating shelves
   for (const y of [2.48, 3.53]) {
     box(2.44, y, -2.77, 2.77, 0.105, 0.47, oak, 0.032);
@@ -288,6 +308,7 @@ export function bedroom(scene: T.Scene) {
   box(2.56, 2.91, -2.624, 0.024, 0.162, 0.01, dark).rotation.z = -0.61;
   box(2.47, 2.89, -2.621, 0.02, 0.117, 0.01, dark).rotation.z = 0.89;
   box(2.517, 2.58, -2.74, 0.6, 0.09, 0.23, dark, 0.02);
+  place = placement("desk");
   // Writing desk, open notebook, stool
   shadow(-3.36, 0.025, 0.05, 3.06, 4.8);
   box(-3.5, 1.19, -0.15, 1.34, 0.158, 2.93, honey, 0.047);
@@ -315,13 +336,20 @@ export function bedroom(scene: T.Scene) {
       covers[i],
       0.023,
     ).rotation.y = 0.13 * (i - 1);
+  place();
+  place = placement("seat");
   shadow(-2.22, 0.021, 0.285, 1.66, 1.52);
   for (const x of [-2.47, -1.97])
     for (const z of [0.039, 0.541]) cyl(x, 0.341, z, 0.048, 0.063, 0.69, oak);
   cyl(-2.22, 0.67, 0.285, 0.456, 0.46, 0.106, oak);
   cyl(-2.22, 0.76, 0.285, 0.41, 0.427, 0.11, pine);
+  place();
+  place = placement("fern");
   plant(-3.58, 0, 2.18, 1.65, 0xd37349);
+  place();
+  place = placement("palm");
   plant(3.76, 0, 2.14, 1.52, cream);
+  place();
   // Batch static shapes by finish, preserving lamp as a pickable mesh.
   group.updateMatrixWorld();
   for (const material of materials.values()) {

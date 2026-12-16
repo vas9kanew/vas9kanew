@@ -1,0 +1,87 @@
+import * as T from "three";
+import { spawn, type Player } from "../shared/layout.js";
+export function hero(scene: T.Scene, draw: (x: number) => void) {
+  const root = new T.Group();
+  scene.add(root);
+  function part(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+  ) {
+    const mesh = new T.Mesh(
+      new T.SphereGeometry(1, 18, 14),
+      new T.MeshStandardMaterial({ color }),
+    );
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    mesh.castShadow = false;
+    root.add(mesh);
+    return mesh;
+  }
+  const skin = 0xffbf86,
+    hair = 0x482822;
+  const body = part(0, 0.84, 0, 0.26, 0.35, 0.19, 0);
+  part(0, 1.27, 0, 0.293, 0.31, 0.276, skin);
+  part(0, 1.433, -0.043, 0.323, 0.226, 0.31, hair);
+  part(-0.105, 1.46, 0.185, 0.204, 0.11, 0.11, hair).rotation.z = 0.29;
+  part(0, 1.205, 0.274, 0.034, 0.03, 0.026, skin);
+  const legs: T.Mesh[] = [],
+    arms: T.Mesh[] = [];
+  for (const s of [-1, 1]) {
+    part(s * 0.284, 1.24, 0, 0.047, 0.07, 0.052, skin);
+    part(s * 0.109, 1.26, 0.254, 0.026, 0.042, 0.02, 0x221a22);
+    part(s * 0.138, 1.19, 0.235, 0.049, 0.022, 0.012, 0xe38762);
+    const leg = part(s * 0.115, 0.35, 0, 0.105, 0.292, 0.115, 0x214163);
+    legs.push(leg);
+    const shoe = part(s * 0.115, 0.117, 0.048, 0.116, 0.098, 0.166, hair);
+    leg.attach(shoe);
+    const arm = part(s * 0.278, 0.852, 0, 0.093, 0.216, 0.104, 0);
+    arms.push(arm);
+    arm.attach(part(s * 0.28, 0.62, 0, 0.088, 0.114, 0.085, skin));
+  }
+  const shadow = part(0, 0.036, 0, 0.38, 0.009, 0.23, 0x361c19);
+  shadow.material.transparent = true;
+  shadow.material.opacity = 0.35;
+  let initialized = false,
+    frame = 0;
+  return (p: Player = spawn) => {
+    for (const m of [body, ...arms])
+      (m.material as T.MeshStandardMaterial).color.setHex(
+        [0xcc5026, 0x168784, 0x7552bf][p.shirt],
+      );
+    if (!initialized) {
+      root.position.set(p.x, 0, p.z);
+      initialized = true;
+    }
+    const start = root.position.clone(),
+      dx = p.x - start.x,
+      dz = p.z - start.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.001) {
+      draw(root.position.x);
+      return;
+    }
+    cancelAnimationFrame(frame);
+    root.rotation.y = Math.atan2(dx, dz);
+    const time = performance.now();
+    function tick() {
+      const t = Math.min(1, (performance.now() - time) / (distance * 360));
+      const swing =
+        Math.sin(t * Math.PI * 2 * Math.ceil(distance)) *
+        Math.min(1, distance * 2);
+      root.position.set(start.x + t * dx, 0, start.z + t * dz);
+      legs.forEach((m, i) => {
+        m.position.z = (i ? 1 : -1) * swing * 0.137;
+        m.position.y = 0.35 + Math.max(0, m.position.z) * 0.42;
+        arms[i].position.z = -m.position.z;
+      });
+      draw(root.position.x);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    }
+    tick();
+  };
+}
