@@ -13,6 +13,7 @@ import { trade } from "./market.js";
 import { work } from "./work.js";
 import { initialFund } from "../shared/work.js";
 import { blockPlan } from "../shared/houses.js";
+import { kitchen } from "./kitchen.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -40,6 +41,11 @@ const migrations = [
  INSERT INTO released_studios(address) SELECT tenant FROM leases;
  ALTER TABLE housing_payments ALTER COLUMN site DROP NOT NULL, ADD COLUMN studio integer, ADD CHECK ((site IS NULL) <> (studio IS NULL));
  CREATE INDEX rental_directory ON sites ((builder=0) DESC,id DESC) WHERE ready=0 AND listed AND plan>=900500;`,
+  `CREATE SEQUENCE kitchen_offer AS integer;
+ CREATE TABLE kitchens(road integer REFERENCES markets,owner integer,cash integer NOT NULL CHECK(cash>=0),profit integer DEFAULT 0 NOT NULL,completed int DEFAULT 0 NOT NULL,batch jsonb,offer text,ticket integer,PRIMARY KEY(road,owner),CHECK(batch IS NULL OR offer IS NULL));
+ CREATE INDEX kitchen_jobs ON kitchens(road,ticket) WHERE offer IS NOT NULL;
+ CREATE TABLE batches(shift integer PRIMARY KEY REFERENCES shifts,road integer NOT NULL,owner integer NOT NULL,day integer NOT NULL,meal text NOT NULL,materials integer NOT NULL,revenue integer NOT NULL,delivered bigint,FOREIGN KEY(road,owner) REFERENCES kitchens);
+ CREATE INDEX daily_batches ON batches(road,day,meal);`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -259,22 +265,24 @@ export function storage(connectionString: string) {
           return { state, event: null };
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "vacancies" ||
-          c.type === "startShift" ||
-          c.type === "finishShift"
-            ? await work(db, state, c)
-            : c.type === "buy" || c.type === "browse"
-              ? await trade(db, state, c)
-              : c.type === "plan"
-                ? null
-                : c.type === "estate"
-                  ? await manage(db, state, c)
-                  : decide(
-                      first && state.player
-                        ? { ...state, player: { ...state.player, unit: 1 } }
-                        : state,
-                      c,
-                    );
+          c.type === "kitchen"
+            ? await kitchen(db, state, c)
+            : c.type === "vacancies" ||
+                c.type === "startShift" ||
+                c.type === "finishShift"
+              ? await work(db, state, c)
+              : c.type === "buy" || c.type === "browse"
+                ? await trade(db, state, c)
+                : c.type === "plan"
+                  ? null
+                  : c.type === "estate"
+                    ? await manage(db, state, c)
+                    : decide(
+                        first && state.player
+                          ? { ...state, player: { ...state.player, unit: 1 } }
+                          : state,
+                        c,
+                      );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))
@@ -300,6 +308,7 @@ export function storage(connectionString: string) {
         ) {
           delete event.player.quote;
           delete event.player.board;
+          delete event.player.counter;
         }
         if (
           event.type === "playerChanged" &&

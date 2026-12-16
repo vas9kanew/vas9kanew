@@ -1,0 +1,126 @@
+.hall-panel .k-open {
+  background: #a84329;
+  color: #fff3dc;
+  font-weight: 700;
+}
+.kitchen .grocer-head {
+  background: #813a28;
+  gap: 6px;
+}
+.kitchen .grocer-head button {
+  background: #ffffff20;
+}
+.kitchen .grocer-head small {
+  letter-spacing: 1px;
+}
+.kitchen .grocer-head h2 {
+  font:
+    23px Georgia,
+    serif;
+}
+.awning {
+  height: 12px;
+  flex-shrink: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #dc6945 0 24px,
+    #ffe2af 24px 48px
+  );
+}
+.cookbook {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 15px;
+  line-height: 1.4;
+}
+.cookbook h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.cookbook p {
+  margin: 6px 0 11px;
+  font-size: 13px;
+}
+.cookbook article,
+.cookbook section {
+  background: #fffdf5;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #ecd3a9;
+  margin: 10px 0 16px;
+  box-shadow: 0 3px #efdfc4;
+}
+.cookbook .dish {
+  float: right;
+  width: 68px;
+  height: 58px;
+  margin-left: 3px;
+}
+.cookbook small {
+  color: #975132;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+.cookbook .k-intro {
+  background: #ffe5b3;
+  margin-top: 0;
+}
+.kitchen .cookbook button {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 7px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.cookbook .k-actions,
+.k-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  clear: both;
+}
+.cookbook .k-actions {
+  margin-top: 11px;
+}
+.cookbook .k-actions button + button {
+  background: #f5dfba;
+  color: #663925;
+}
+.k-total {
+  border-top: 1px dashed #dbbf96;
+  padding-top: 8px;
+  color: #185b4d;
+}
+.cookbook .k-account {
+  background: #17564e;
+  color: #fff1d5;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: 12px;
+  margin-top: 0;
+}
+.k-account strong {
+  display: block;
+  color: #ffda8c;
+  font-size: 20px;
+}
+.k-account .k-actions {
+  grid-column: 1/-1;
+}
+.k-account .k-actions button:first-child {
+  background: #327469;
+}
+.cookbook progress {
+  width: 100%;
+  accent-color: #147760;
+  margin-bottom: 10px;
+}
+.k-confirm {
+  background: #d6efcf;
+  color: #194833;
+  padding: 12px;
+  border-radius: 12px;
+}

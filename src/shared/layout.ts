@@ -37,6 +37,7 @@ export type Player = typeof spawn & {
   car?: number;
   trip?: import("./travel.js").Trip;
   coins?: number;
+  counter?: import("./kitchen.js").Counter;
   board?: import("./work.js").Board;
   shift?: import("./work.js").Shift;
   career?: import("./work.js").Career;
@@ -70,6 +71,7 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
+  | import("./kitchen.js").Kitchen
   | import("./travel.js").Travel
   | import("./growth.js").Train
   | import("./work.js").Work

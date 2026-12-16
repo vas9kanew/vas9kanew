@@ -61,7 +61,7 @@ export async function work(
     free: { pack: roles.pack.slots, till: roles.till.slots },
   };
   const active = await db.query(
-    "SELECT role FROM shifts WHERE road=$1 AND ends_at>$2",
+    "SELECT role FROM shifts WHERE road=$1 AND ends_at>$2 AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
     [road, now],
   );
   for (const { role } of active.rows) if (isRole(role)) board.free[role]--;

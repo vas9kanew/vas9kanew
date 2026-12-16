@@ -47,6 +47,7 @@ export type Reply =
   | { type: "neighbors"; list: Neighbor[]; floor: number }
   | { type: "snapshot"; state: State }
   | { type: "invalid" };
+import { validKitchen } from "./kitchen.js";
 export function parseCommand(raw: string): Command | null {
   let c;
   try {
@@ -56,6 +57,7 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (fields === 4 && c.type === "kitchen" && validKitchen(c)) return c;
     if (fields === 2 && c.type === "buyCar") return c;
     if (
       fields === 4 &&
@@ -206,6 +208,7 @@ export function decide(
     c.type === "startShift" ||
     c.type === "finishShift" ||
     state.player?.shift ||
+    c.type === "kitchen" ||
     c.type === "buy" ||
     c.type === "browse" ||
     c.type === "estate" ||

@@ -1,3 +1,4 @@
+import { KitchenPanel } from "./kitchen.js";
 import { Transit } from "./transit.js";
 import { districtName } from "../shared/travel.js";
 import { Jobs, OnDuty } from "./work.js";
@@ -192,7 +193,12 @@ export function Landing({
               )}
             </div>
             <div className="hall-panel">
-              {atShop && <Jobs {...{ p, now, ru, disabled, send }} />}
+              {atShop && (
+                <div className="hall-row">
+                  <Jobs {...{ p, now, ru, disabled, send }} />
+                  <KitchenPanel {...{ p, now, ru, disabled, send }} />
+                </div>
+              )}
               {atShop && p.parcel && (
                 <button
                   className="home"
