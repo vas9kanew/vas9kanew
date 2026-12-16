@@ -695,3 +695,48 @@ test("studio routes reach every furnishing and respect the WC walls", () => {
     player: { plan: studio, decor: { 0: starterFinish } },
   });
 });
+
+import { presence } from "../src/server/neighbors.js";
+import { transit, address } from "../src/shared/building.js";
+test("private doors, lift proximity and floor-scoped neighbors", () => {
+  const p = {
+    ...spawn,
+    plan: studio,
+    unit: 1,
+    x: 0,
+    z: 2.5,
+    until: 0,
+    decor: { 0: starterFinish },
+  };
+  const hall = transit(p, { type: "exit" }, 5000)!;
+  expect(hall.x).toBe(-4.5);
+  expect(
+    transit({ ...hall, x: -2 }, { type: "enter", door: 1 }, 5000),
+  ).toBeUndefined();
+  expect(transit(hall, { type: "lift", floor: 2 }, 5000)).toBeUndefined();
+  const other = transit({ ...hall, x: 0 }, { type: "lift", floor: 2 }, 5000)!;
+  expect(
+    transit({ ...other, x: -4.5 }, { type: "enter", door: 0 }, 5000),
+  ).toBeUndefined();
+  expect(transit(hall, { type: "enter", door: 0 }, 5000)).toMatchObject(p);
+  expect(address(17)).toEqual({ block: 2, floor: 1, door: 0 });
+  expect(
+    decide(
+      { revision: 0, player: hall, light: true },
+      { type: "plan", plan: 0, index: 0, revision: 0 },
+    ),
+  ).toBeNull();
+  const near = presence(() => {});
+  near.update("a", hall);
+  expect(near.update("b", { ...hall, unit: 2 })[0]).toEqual({
+    id: 1,
+    name: hall.name ?? "•",
+    x: -4.5,
+    z: -1,
+    look: expect.any(Object),
+    wave: 0,
+  });
+  expect(near.update("c", { ...hall, unit: 17 })).toEqual([]);
+  expect(near.update("a", other)).toEqual([]);
+  expect(near.update("b", { ...hall, unit: 2 })).toEqual([]);
+});

@@ -524,7 +524,7 @@ export function Inventory({
                     ↻ 90°
                   </button>
                   <button
-                    disabled={busy}
+                    disabled={busy || !!player.hall}
                     onClick={() =>
                       currentRoom(player)
                         ? place(index, item.kind)

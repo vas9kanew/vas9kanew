@@ -1,0 +1,85 @@
+import * as T from "three";
+import { hero } from "./hero.js";
+import { spawn } from "../shared/layout.js";
+import { gear } from "../shared/gear.js";
+import type { Neighbor } from "../shared/building.js";
+
+export function visitors(scene: T.Scene, draw: () => void) {
+  function make() {
+    const group = new T.Group();
+    scene.add(group);
+    const canvas = document.createElement("canvas");
+    canvas.width = 384;
+    canvas.height = 80;
+    const ctx = canvas.getContext("2d")!,
+      map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    const tag = new T.Sprite(
+      new T.SpriteMaterial({ map, depthTest: false, depthWrite: false }),
+    );
+    group.add(tag);
+    tag.scale.set(1.92, 0.4, 1);
+    tag.renderOrder = 8;
+    const move = hero(
+      group,
+      (x, z) => {
+        tag.position.set(x, 2.16, z);
+        draw();
+      },
+      () => {},
+    );
+    let last = "",
+      fresh = true;
+    return {
+      update(n: Neighbor) {
+        const signature = JSON.stringify(n);
+        if (signature === last) return;
+        last = signature;
+        ctx.fillStyle = "#244742";
+        ctx.fillRect(0, 0, 384, 80);
+        ctx.fillStyle = "#fff2cd";
+        ctx.font = "bold 47px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText(n.name, 192, 56, 350);
+        map.needsUpdate = true;
+        move(
+          {
+            ...spawn,
+            x: n.x,
+            z: n.z,
+            until: n.wave,
+            path: [{ x: n.x, z: n.z }],
+            gear: { ...gear(spawn), left: "", right: "", look: n.look },
+          },
+          fresh,
+        );
+        fresh = false;
+      },
+      dispose() {
+        move(spawn, true);
+        group.removeFromParent();
+        map.dispose();
+        tag.material.dispose();
+        group.traverse((m) => {
+          if (m instanceof T.Mesh) {
+            m.material.dispose();
+            m.geometry.dispose();
+          }
+        });
+      },
+    };
+  }
+  const active = new Map<number, ReturnType<typeof make>>();
+  return (list: Neighbor[]) => {
+    for (const [id, v] of active)
+      if (!list.some((n) => n.id === id)) {
+        v.dispose();
+        active.delete(id);
+      }
+    for (const n of list) {
+      if (!active.has(n.id)) active.set(n.id, make());
+      active.get(n.id)!.update(n);
+    }
+    draw();
+  };
+}

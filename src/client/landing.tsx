@@ -1,0 +1,126 @@
+import React from "react";
+import {
+  address,
+  doors,
+  numberOf,
+  near,
+  doorstep,
+  levels,
+  type Neighbor,
+} from "../shared/building.js";
+import type { Player, Intent } from "../shared/layout.js";
+import "./landing.css";
+export function Landing({
+  p,
+  ru,
+  disabled,
+  send,
+  now,
+  neighbors,
+}: {
+  p: Player;
+  ru: boolean;
+  disabled: boolean;
+  send: (c: Intent) => void;
+  now: number;
+  neighbors: Neighbor[];
+}) {
+  const t = (a: string, b: string) => (ru ? a : b);
+  const home = p.unit && address(p.unit);
+  if (!p.hall || !home) {
+    const dest = doorstep(p.plan ?? 0),
+      close = near(p, dest.x, dest.z);
+    return (
+      <button
+        className="exit-flat"
+        disabled={disabled}
+        onClick={() =>
+          send(close ? { type: "exit" } : { type: "walk", ...dest })
+        }
+      >
+        {close ? t("В подъезд →", "Exit →") : t("К выходу →", "To door →")}
+      </button>
+    );
+  }
+  const level = p.hall.floor;
+  const walk = (x: number) => send({ type: "walk", x, z: -1 });
+  const at = doors.findIndex((x) => near(p, x));
+  const elevator = near(p, 0);
+  const mine = home.floor === level && at === home.door;
+  const wave = neighbors.find((n) => now - n.wave < 3000);
+  return (
+    <section className="landing">
+      <div className="landing-info">
+        <b>
+          {t("Дом", "Block")} {home.block} · {t("Этаж", "Floor")} {level}
+        </b>
+        <span>
+          {t("Моя квартира", "My home")} №{numberOf(home.floor, home.door)} ·{" "}
+          {t("Рядом", "Nearby")} {neighbors.length}
+        </span>
+        {wave && (
+          <strong>
+            {wave.name} {t("передаёт привет!", "says hello!")}
+          </strong>
+        )}
+      </div>
+      <div className="hall-panel">
+        <div className="hall-doors">
+          {doors.map((x, i) => (
+            <button
+              key={x}
+              disabled={disabled}
+              data-home={home.floor === level && i === home.door}
+              aria-pressed={at === i}
+              onClick={() => walk(x)}
+            >
+              {numberOf(level, i)}
+            </button>
+          ))}
+        </div>
+        {elevator ? (
+          <div className="levels">
+            <b>{t("Лифт", "Lift")}</b>
+            {levels.map((f) => (
+              <button
+                key={f}
+                aria-pressed={f === level}
+                disabled={disabled || f === level}
+                onClick={() => send({ type: "lift", floor: f })}
+              >
+                {f}
+                {f === home.floor ? " •" : ""}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="hall-row">
+            <button disabled={disabled} onClick={() => walk(0)}>
+              {t("К лифту", "To lift")}
+            </button>
+            {mine ? (
+              <button
+                className="home"
+                disabled={disabled}
+                onClick={() => send({ type: "enter", door: home.door })}
+              >
+                {t("Войти домой", "Enter home")}
+              </button>
+            ) : at >= 0 ? (
+              <span>{t("Закрыто", "Locked")}</span>
+            ) : null}
+          </div>
+        )}
+        <button
+          className="hello"
+          disabled={disabled || now - (p.wave ?? 0) < 3000}
+          onClick={() => send({ type: "wave" })}
+        >
+          {now - (p.wave ?? 0) < 3000
+            ? t("Привет отправлен", "Sent!")
+            : t("Поздороваться", "Say hello")}
+        </button>
+      </div>
+    </section>
+  );
+}

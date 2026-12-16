@@ -1,3 +1,4 @@
+import { doorstep } from "../shared/building.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -16,7 +17,8 @@ import {
 import { city } from "./city.js";
 export function apartment(plan: number, decor?: Decor) {
   const root = new T.Group(),
-    cells = flat(plan);
+    cells = flat(plan),
+    entrance = doorstep(plan);
   const wood = 0xae653a,
     honey = 0xe8ac67,
     dark = 0x543832,
@@ -651,7 +653,7 @@ export function apartment(plan: number, decor?: Decor) {
       }
       if (!shared) {
         outside.push({ g: group, x: delta / 6 || nx, z: nz });
-        if (plan === studio && nz === 1) {
+        if (nz === 1 && x === entrance.x && z + 2.5 === entrance.z) {
           shape(0, 1.42, 0, 1.64, 2.84, 0.16, paint);
           shape(0, 1.15, 0.1, 1.36, 2.3, 0.1, green, 0.04);
           for (const y of [0.59, 1.66])

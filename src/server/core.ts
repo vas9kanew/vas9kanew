@@ -1,3 +1,4 @@
+import { presence } from "./neighbors.js";
 import { accounts, character, slotOf } from "./accounts.js";
 import express from "express";
 import { createServer } from "node:http";
@@ -81,6 +82,10 @@ export async function launch(
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const peers = new Map<WebSocket, string>();
   const rooms = new Map<string, Set<WebSocket>>();
+  const neighbors = presence((owner, floor, list) => {
+    for (const peer of rooms.get(owner) ?? [])
+      send(peer, { type: "neighbors", floor, list });
+  });
   const pending = new Set<WebSocket>();
   const heartbeat = setInterval(() => {
     for (const ws of peers.keys()) {
@@ -110,7 +115,10 @@ export async function launch(
           ws.on("error", () => ws.terminate());
           ws.on("close", () => {
             rooms.get(owner)?.delete(ws);
-            if (!rooms.get(owner)?.size) rooms.delete(owner);
+            if (!rooms.get(owner)?.size) {
+              rooms.delete(owner);
+              neighbors.leave(owner);
+            }
             activeSessions.delete(ws);
             peers.delete(ws);
             pending.delete(ws);
@@ -126,6 +134,13 @@ export async function launch(
               if (!rooms.has(owner)) rooms.set(owner, new Set());
               rooms.get(owner)!.add(ws);
               send(ws, { type: "snapshot", state });
+              const list = neighbors.update(owner, state.player);
+              if (state.player?.hall)
+                send(ws, {
+                  type: "neighbors",
+                  floor: state.player.hall.floor,
+                  list,
+                });
               ws.on("message", async (data, binary) => {
                 if (Date.now() - start >= 1000) {
                   count = 0;
@@ -139,6 +154,7 @@ export async function launch(
                   if (event) {
                     for (const peer of rooms.get(owner) ?? [])
                       send(peer, { type: "snapshot", state });
+                    if (rooms.has(owner)) neighbors.update(owner, state.player);
                     changed?.(owner, event);
                   } else send(ws, { type: "snapshot", state });
                 } catch (err) {

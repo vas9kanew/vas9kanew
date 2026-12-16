@@ -1,3 +1,6 @@
+import { hall } from "./hall.js";
+import { visitors } from "./neighbors.js";
+import { doors } from "../shared/building.js";
 import { studio } from "../shared/flat.js";
 import { things, approach } from "../shared/actions.js";
 import * as T from "three";
@@ -89,7 +92,7 @@ export function view(
   let current: Player = { ...spawn, x: 0, z: 0, plan: 0 };
   let signature = "";
   let id = -1,
-    model: ReturnType<typeof apartment>,
+    model: ReturnType<typeof apartment> | ReturnType<typeof hall>,
     frame = 0,
     overview = true,
     on = true,
@@ -166,12 +169,20 @@ export function view(
     controls.update();
     draw();
   }
+  const visitorsHere = visitors(scene, draw);
+  function hallwayTarget(a: number) {
+    return overview
+      ? T.MathUtils.clamp(a, -3.35, 3.35) *
+          T.MathUtils.clamp((1.65 - camera.aspect) * 1.55, 0, 1)
+      : a;
+  }
   const person = hero(
     scene,
     (a, b) => {
       x = a;
       z = b;
-      if (!trial && !overview) focus(x, z, 0.66);
+      if (current.hall) focus(hallwayTarget(a), 0.88, overview ? -0.18 : b);
+      else if (!trial && !overview) focus(x, z, 0.66);
       draw();
     },
     arrived,
@@ -187,6 +198,19 @@ export function view(
     sun.target.position.copy(center);
     sun.position.copy(center).add(offset);
     renderer.shadowMap.needsUpdate = true;
+    if (current.hall) {
+      controls.target.set(hallwayTarget(x), 0.88, overview ? -0.18 : z);
+      const dist = overview
+        ? Math.max(10, Math.min(17, 16.9 / camera.aspect))
+        : 7;
+      controls.maxDistance = 40;
+      camera.position
+        .copy(controls.target)
+        .add(new T.Vector3(0, 0.59, 0.81).normalize().multiplyScalar(dist));
+      controls.update();
+      draw();
+      return;
+    }
     if (overview) {
       if (id === studio) {
         frameStudio(0);
@@ -235,6 +259,19 @@ export function view(
       ),
       camera,
     );
+    if (current.hall && camera.position.z > -2.25) {
+      const pt = ray.ray.intersectPlane(
+        new T.Plane(new T.Vector3(0, 0, 1), 1.9),
+        new T.Vector3(),
+      );
+      if (pt && pt.y >= 0 && pt.y < 3) {
+        const destination = [...doors, 0].find(
+          (a) => Math.abs(a - pt.x) < 0.92,
+        );
+        if (destination !== undefined)
+          return activate({ type: "walk", x: destination, z: -1 });
+      }
+    }
     const hits = things(current)
       .map((item) => {
         const { x, z, w, d, kind } = item;
@@ -283,6 +320,7 @@ export function view(
   resize();
   return {
     reset,
+    visitorsHere,
     time,
     preview(room?: number) {
       reveal = 0;
@@ -321,13 +359,16 @@ export function view(
       draw();
     },
     player(p?: Player, serverNow?: number) {
-      const next = p?.plan ?? 0,
+      const next = p?.hall ? -10 - p.hall.floor : (p?.plan ?? 0),
         changed = next !== id;
-      const version = JSON.stringify(p?.decor ?? {});
+      const version = p?.hall ? String(p.unit) : JSON.stringify(p?.decor ?? {});
       if (changed || signature !== version) {
         signature = version;
         model?.dispose();
-        model = apartment(next, p?.decor);
+        if (changed) visitorsHere([]);
+        model = p?.hall
+          ? hall(p.unit!, p.hall.floor)
+          : apartment(next, p?.decor);
         scene.add(model.root);
         model.skyline(windows);
         id = next;

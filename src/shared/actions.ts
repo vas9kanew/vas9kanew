@@ -105,6 +105,7 @@ function clearReach(
   });
 }
 export function things(p: Player) {
+  if (p.hall) return [];
   return flat(p.plan ?? 0).flatMap((c) =>
     (p.decor?.[c.id] ?? original(c.id)).items.map((item, i) => {
       const box = rect(item),

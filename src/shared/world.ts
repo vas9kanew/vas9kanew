@@ -1,3 +1,4 @@
+import { transit, hallRoute, type Neighbor } from "./building.js";
 import { progress } from "./intro.js";
 import { parts, gear, gearCommand, equip } from "./gear.js";
 import { isFood, meal } from "./food.js";
@@ -30,7 +31,10 @@ export type LightChanged = {
   revision: number;
 };
 export type Command = SetLamp | (Intent & { revision: number });
-export type Reply = { type: "snapshot"; state: State } | { type: "invalid" };
+export type Reply =
+  | { type: "neighbors"; list: Neighbor[]; floor: number }
+  | { type: "snapshot"; state: State }
+  | { type: "invalid" };
 export function parseCommand(raw: string): Command | null {
   let c;
   try {
@@ -39,6 +43,12 @@ export function parseCommand(raw: string): Command | null {
     return null;
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
+    const fields = Object.keys(c).length;
+    if (fields === 2 && (c.type === "exit" || c.type === "wave")) return c;
+    if (fields === 3 && c.type === "lift" && [1, 2, 3, 4].includes(c.floor))
+      return c;
+    if (fields === 3 && c.type === "enter" && [0, 1, 2, 3].includes(c.door))
+      return c;
     if (gearCommand(c)) return c;
     if (
       ["use", "eat", "sleep"].includes(c.type) &&
@@ -125,6 +135,22 @@ export function decide(
     const life = lifeAt(current.life, now);
     const p = { ...current, life };
     if (life.sleepUntil > now) return null;
+    if (
+      c.type === "exit" ||
+      c.type === "enter" ||
+      c.type === "lift" ||
+      c.type === "wave"
+    ) {
+      const moved = transit(p, c, now);
+      return moved
+        ? { type: "playerChanged", revision: state.revision + 1, player: moved }
+        : null;
+    }
+    if (
+      p.hall &&
+      !["walk", "snack", "carry", "store", "arrange"].includes(c.type)
+    )
+      return null;
     let player: Player;
     if (c.type === "snack") {
       const g = gear(p),
@@ -204,6 +230,7 @@ export function decide(
       player = {
         ...spawn,
         ...entry(c.plan, c.index),
+        unit: p.unit,
         name: p.name,
         gear: p.gear,
         shirt: p.shirt,
@@ -241,7 +268,7 @@ export function decide(
     } else {
       if (now < p.until) return null;
       if (c.type !== "walk") return null;
-      const path = route(p.plan!, p, c, p.decor);
+      const path = p.hall ? hallRoute(p, c) : route(p.plan!, p, c, p.decor);
       if (!path.length) return null;
       let length = 0,
         last: { x: number; z: number } = p;

@@ -1,0 +1,92 @@
+import { flat } from "./flat.js";
+import type { Player } from "./layout.js";
+import type { Look } from "./gear.js";
+
+export const levels = [1, 2, 3, 4];
+export const doors = [-4.5, -2, 2, 4.5];
+export function address(unit: number) {
+  const index = unit - 1;
+  return {
+    block: 1 + Math.floor(index / 16),
+    floor: 1 + Math.floor((index % 16) / 4),
+    door: index % 4,
+  };
+}
+export const numberOf = (floor: number, door: number) => floor * 100 + door + 1;
+export function doorstep(plan: number) {
+  const cells = flat(plan);
+  const c =
+    cells.find(
+      (c) => c.id === 5 && !cells.some((q) => q.x === c.x && q.z > c.z),
+    ) ?? cells.reduce((a, b) => (a.z >= b.z ? a : b));
+  return { x: c.x, z: c.z + 2.5 };
+}
+export type HallAction =
+  | { type: "exit" }
+  | { type: "lift"; floor: number }
+  | { type: "enter"; door: number }
+  | { type: "wave" };
+export type Neighbor = {
+  id: number;
+  name: string;
+  x: number;
+  z: number;
+  look: Look;
+  wave: number;
+};
+export const near = (p: Player, x: number, z = -1.25) =>
+  Math.hypot(p.x - x, p.z - z) <= 1;
+export function transit(
+  p: Player,
+  c: HallAction,
+  now: number,
+): Player | undefined {
+  if (now < p.until || !p.unit) return;
+  const home = address(p.unit);
+  const stationary = { ...p, path: undefined, until: 0 };
+  if (c.type === "exit") {
+    const dest = doorstep(p.plan ?? 0);
+    if (p.hall || !near(p, dest.x, dest.z)) return;
+    return {
+      ...stationary,
+      hall: { floor: home.floor, x: p.x, z: p.z },
+      x: doors[home.door],
+      z: -1,
+    };
+  }
+  if (!p.hall) return;
+  if (c.type === "wave") {
+    if ((p.wave ?? 0) + 3000 > now) return;
+    return { ...stationary, wave: now };
+  }
+  if (c.type === "lift") {
+    if (!near(p, 0) || !levels.includes(c.floor) || p.hall.floor === c.floor)
+      return;
+    return {
+      ...stationary,
+      x: 0,
+      z: -1,
+      hall: { ...p.hall, floor: c.floor },
+      wave: undefined,
+    };
+  }
+  if (
+    home.floor !== p.hall.floor ||
+    home.door !== c.door ||
+    !near(p, doors[c.door])
+  )
+    return;
+  return {
+    ...stationary,
+    x: p.hall.x,
+    z: p.hall.z,
+    hall: undefined,
+    wave: undefined,
+  };
+}
+export function hallRoute(p: Player, to: { x: number; z: number }) {
+  if (Math.abs(to.x) > 5.5 || Math.abs(to.z) > 1.5) return [];
+  const x = Math.round(to.x * 2) / 2,
+    z = Math.round(to.z * 2) / 2;
+  return x === p.x && z === p.z ? [] : [{ x, z }];
+}

@@ -1,3 +1,6 @@
+import { address, numberOf } from "../shared/building.js";
+import { Landing } from "./landing.js";
+import type { Neighbor } from "../shared/building.js";
 import { Lobby, Guide } from "./lobby.js";
 import { jobs, progress, type Job } from "../shared/intro.js";
 import { Inventory, TakeButton } from "./inventory.js";
@@ -164,6 +167,14 @@ function App({
     decorating,
     now,
   ]);
+  useEffect(() => {
+    openTools(false);
+    setPanel(null);
+    openFridge(null);
+    decorate(false);
+    edit(false);
+    if (!resident.hall) showNeighbors([]);
+  }, [resident.hall?.floor]);
   const equipment = gear(resident);
   const styleBonus = bonus(equipment.look);
   const feeling = mood(life.nutrition, life.hunger, life.energy, styleBonus);
@@ -187,6 +198,7 @@ function App({
       : ["Morning", "Day", "Evening", "Night"]
   )[phase];
   const t = locales[lang];
+  const [neighbors, showNeighbors] = useState<Neighbor[]>([]);
   const [ready, arrived] = useState(false);
   const available = ready
     ? things(resident)
@@ -224,38 +236,46 @@ function App({
       return;
     }
     scene.current.time(phase);
-    act.current = connect(slot, scope, (state, b) => {
-      lock(b);
-      if (state?.serverNow && !b) {
-        clock.current = { server: state.serverNow, local: performance.now() };
-        setNow(state.serverNow);
-      }
-      if (!state) return change("lost");
-      change(null);
-      scene.current?.light(state.light);
-      set(state.light);
-      updateResident(
-        state.player?.plan === undefined
-          ? { x: 0, z: 0, shirt: state.player?.shirt ?? 0, until: 0, plan: 0 }
-          : state.player,
-      );
-      if (!b && saving.current) {
-        const { room, finish } = saving.current;
-        const stored = state.player?.decor?.[room];
-        if (
-          stored?.paint === finish.paint &&
-          stored.floor === finish.floor &&
-          JSON.stringify(stored.items) === JSON.stringify(finish.items)
-        ) {
-          decorate(false);
-          place(null);
-        } else fail(true);
-        saving.current = null;
-      }
-      choosePlan(state.player?.plan ?? 0);
+    act.current = connect(
+      slot,
+      scope,
+      (list) => {
+        showNeighbors(list);
+        scene.current?.visitorsHere(list);
+      },
+      (state, b) => {
+        lock(b);
+        if (state?.serverNow && !b) {
+          clock.current = { server: state.serverNow, local: performance.now() };
+          setNow(state.serverNow);
+        }
+        if (!state) return change("lost");
+        change(null);
+        scene.current?.light(state.light);
+        set(state.light);
+        updateResident(
+          state.player?.plan === undefined
+            ? { x: 0, z: 0, shirt: state.player?.shirt ?? 0, until: 0, plan: 0 }
+            : state.player,
+        );
+        if (!b && saving.current) {
+          const { room, finish } = saving.current;
+          const stored = state.player?.decor?.[room];
+          if (
+            stored?.paint === finish.paint &&
+            stored.floor === finish.floor &&
+            JSON.stringify(stored.items) === JSON.stringify(finish.items)
+          ) {
+            decorate(false);
+            place(null);
+          } else fail(true);
+          saving.current = null;
+        }
+        choosePlan(state.player?.plan ?? 0);
 
-      scene.current?.player(state.player ?? undefined, state.serverNow);
-    });
+        scene.current?.player(state.player ?? undefined, state.serverNow);
+      },
+    );
   }, []);
   useEffect(() => {
     localStorage.lang = lang;
@@ -267,7 +287,10 @@ function App({
     scene.current?.quality(high);
   }, [high]);
   return (
-    <main data-tools={tools} className={sleeping ? "sleeping" : undefined}>
+    <main
+      data-tools={tools}
+      className={resident.hall ? "in-hall" : sleeping ? "sleeping" : undefined}
+    >
       <canvas ref={canvas} aria-label={t.place} />
       <header>
         <div className="mark" aria-label={label}>
@@ -276,11 +299,22 @@ function App({
         </div>
         <div>
           <small>
-            {plan === studio
+            {resident.hall
               ? ru
-                ? "Студия"
-                : "Studio"
-              : t.place + " №" + (plan + 1)}
+                ? "За дверью"
+                : "Beyond the door"
+              : plan === studio
+                ? ru
+                  ? "Студия"
+                  : "Studio"
+                : resident.unit
+                  ? t.place +
+                    " №" +
+                    numberOf(
+                      address(resident.unit).floor,
+                      address(resident.unit).door,
+                    )
+                  : t.place}
           </small>
           <h1>{resident.name}</h1>
         </div>
@@ -577,6 +611,16 @@ function App({
           }
         />
       )}
+      {!status && !sleeping && !editing && !decorating && (
+        <Landing
+          ru={ru}
+          p={resident}
+          disabled={effectiveBusy || !ready}
+          now={now}
+          neighbors={neighbors}
+          send={(c) => interact.current(c)}
+        />
+      )}
       <footer>
         {status ? (
           <span role="status">{t[status]}</span>
@@ -658,7 +702,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings}</h2>
+        <h2>{t.settings} · 0.0.6</h2>
         <label>
           {t.language}
           <select

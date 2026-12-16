@@ -4,7 +4,7 @@ import { sleepDuration } from "../shared/life.js";
 import * as T from "three";
 import { spawn, type Player } from "../shared/layout.js";
 export function hero(
-  scene: T.Scene,
+  scene: T.Object3D,
   draw: (x: number, z: number) => void,
   arrived: (ready: boolean) => void,
 ) {

@@ -15,6 +15,7 @@ const migrations = [
   `CREATE TABLE accounts (login text PRIMARY KEY, owner text UNIQUE NOT NULL, salt text NOT NULL, secret text NOT NULL);
     CREATE TABLE logins (token text PRIMARY KEY,owner text NOT NULL REFERENCES accounts(owner),expires timestamptz NOT NULL);
     CREATE INDEX login_expiry ON logins(expires)`,
+  "CREATE SEQUENCE apartment_unit AS integer",
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -211,7 +212,26 @@ export function storage(connectionString: string) {
           )
         ).rows[0];
         if (!state) throw Error("Session expired");
-        const event = decide(state, c);
+        // Only allocate an address after an accepted first crossing.
+        const first = c.type === "exit" && !state.player?.unit;
+        const event = decide(
+          first && state.player
+            ? { ...state, player: { ...state.player, unit: 1 } }
+            : state,
+          c,
+        );
+        if (first && event?.type === "playerChanged") {
+          const unit = (
+            await db.query("SELECT nextval('apartment_unit')::int AS unit")
+          ).rows[0].unit;
+          const crossing = decide(
+            { ...state, player: { ...state.player!, unit } },
+            c,
+          );
+          if (crossing?.type !== "playerChanged")
+            throw Error("Invalid crossing");
+          event.player = crossing.player;
+        }
         if (!event) return { state, event };
         const next = {
           ...state,
