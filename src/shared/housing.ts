@@ -38,9 +38,10 @@ export function housing(p: Player) {
     ...["fridge", "chest", "lamp"].map((k) => items.some((i) => i[0] === k)),
   ];
   const mine = !!p.lease && !!p.owned?.includes(p.lease.site);
-  const bill = p.lease
-    ? tariff(plan, mine)
-    : { utilities: 0, rent: 0, total: 0 };
+  const bill =
+    p.lease || p.studioPaid
+      ? tariff(plan, mine)
+      : { utilities: 0, rent: 0, total: 0 };
   return {
     mine,
     bill,

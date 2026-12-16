@@ -4,6 +4,7 @@ import { tariff, atSite } from "../shared/housing.js";
 import { wallet } from "../shared/market.js";
 import { designs, upgrade, slot, type Estate } from "../shared/estate.js";
 import { flat, colors, names } from "../shared/flat.js";
+import { districtName } from "../shared/travel.js";
 import { district } from "../shared/street.js";
 import { area } from "../shared/building.js";
 import type { Player } from "../shared/layout.js";
@@ -122,7 +123,7 @@ export function Editor({
           <div>
             <small>
               {site
-                ? t("ЛИПОВАЯ", "LINDEN") +
+                ? districtName(district(site.id), lang === "ru").toUpperCase() +
                   " " +
                   district(site.id) +
                   " · " +

@@ -4,6 +4,7 @@ import { doorstep } from "./building.js";
 export type Estate = {
   type: "estate";
   action:
+    | "studio"
     | "mail"
     | "pay"
     | "return"

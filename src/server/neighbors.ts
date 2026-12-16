@@ -98,7 +98,7 @@ export function presence(
           ? p.unit
           : p.lease
             ? (p.lease.floor - 1) * 4 + p.lease.door + 1
-            : ((p.unit - 1) % 16) + 1,
+            : (((p.studioUnit ?? p.unit) - 1) % 16) + 1,
         name: p.name ?? "•",
         x: p.x,
         z: p.z,
@@ -135,5 +135,5 @@ function zoneOf(p: Player) {
   if (onStreet(p)) return "street." + roadNumber(p);
   return p.lease
     ? "site." + p.lease.site + "." + p.lease.section
-    : shellId(p.plan) + "." + address(p.unit!).block;
+    : shellId(p.plan) + "." + address(p.studioUnit ?? p.unit!).block;
 }

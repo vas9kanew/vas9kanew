@@ -1,3 +1,5 @@
+import { districtName } from "../shared/travel.js";
+import { roadNumber } from "../shared/street.js";
 import { Address } from "./address.js";
 import { Journey } from "./journey.js";
 import { profile } from "../shared/growth.js";
@@ -225,7 +227,7 @@ function App({
   const interact = useRef<
     (intent?: import("../shared/layout.js").Intent) => void
   >(() => {});
-  const effectiveBusy = busy || sleeping;
+  const effectiveBusy = busy || sleeping || (resident.trip?.end ?? 0) > now;
   useEffect(() => {
     let timer: number;
     const tick = () =>
@@ -372,9 +374,7 @@ function App({
         <div>
           <small>
             {resident.hall?.floor === 0
-              ? ru
-                ? "Липовая улица"
-                : "Linden Street"
+              ? districtName(roadNumber(resident), ru)
               : detached(plan)
                 ? project(plan).house[lang]
                 : resident.hall
@@ -620,7 +620,8 @@ function App({
             >
               <Icon name="room" />
               {ru ? "Мой адрес" : "My address"}
-              {resident.lease && (resident.payment?.until ?? 0) <= now
+              {(resident.lease || resident.studioPaid) &&
+              (resident.payment?.until ?? 0) <= now
                 ? " •"
                 : ""}
             </button>
@@ -883,7 +884,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.12</small>
+        <small>First Light · 0.0.13</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

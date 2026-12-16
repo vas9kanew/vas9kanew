@@ -330,7 +330,9 @@ export function view(
         };
       });
     locals(list);
-    localTimer = window.setTimeout(updateLocals, moving ? 42 : 200);
+    outside.drive(now);
+    draw();
+    localTimer = window.setTimeout(updateLocals, moving ? 42 : 66);
   }
   document.addEventListener("visibilitychange", () => {
     clearTimeout(localTimer);
@@ -643,6 +645,8 @@ export function view(
         return;
       const pass =
         !!model &&
+        !onStreet(current) &&
+        !onStreet(p) &&
         !!current.hall !== !!p?.hall &&
         current.unit === p?.unit &&
         !!p?.unit;
@@ -650,6 +654,8 @@ export function view(
         changed = next !== id;
       const version = [
         p?.visiting,
+        p?.car,
+        p?.studioUnit,
         JSON.stringify(p?.street),
         p?.upstairs,
         JSON.stringify(p?.lease),
@@ -747,7 +753,7 @@ export function view(
         p?.plan === undefined
           ? { ...spawn, x: 0, z: 0, shirt: p?.shirt ?? 0 }
           : p,
-        changed,
+        changed || p?.trip?.start !== current.trip?.start,
         serverNow,
       );
       if (changed) {

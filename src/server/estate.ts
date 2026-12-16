@@ -7,7 +7,7 @@ import {
   type Estate,
 } from "../shared/estate.js";
 import { atSite } from "../shared/housing.js";
-import { charge, listings } from "./housing.js";
+import { releaseStudio, reclaim, charge, listings } from "./housing.js";
 import { wallet } from "../shared/market.js";
 import { studio, detached } from "../shared/houses.js";
 import { flat, original, entry } from "../shared/flat.js";
@@ -43,9 +43,64 @@ export async function manage(
     };
   }
   if (c.action === "mail")
-    return changed({ ...p, listings: await listings(db) });
+    return changed({
+      ...p,
+      ...(await listings(db, c.value, p.previousSite, p.unit)),
+    });
+  if (c.action === "pay" && p.studioPaid) {
+    if (id || !p.payment || c.value !== p.payment.id || p.payment.until > now)
+      return null;
+    const paid = await charge(db, p, false, now);
+    return paid ? changed(paid) : null;
+  }
+  if (c.action === "studio") {
+    if (id || p.upstairs || !c.value) return null;
+    const available = await db.query(
+      "SELECT address FROM released_studios WHERE address=$1 AND tenant IS NULL FOR UPDATE",
+      [c.value],
+    );
+    if (!available.rowCount)
+      return changed({
+        ...p,
+        ...(await listings(db, p.page, p.previousSite, p.unit)),
+      });
+    const result = decide(
+      state,
+      { type: "plan", plan: studio, index: 0, revision: c.revision },
+      now,
+    );
+    if (result?.type !== "playerChanged") return null;
+    const paid = await charge(
+      db,
+      {
+        ...result.player,
+        studioPaid: true,
+        studioUnit: c.value,
+        owned: p.owned,
+        previousSite: p.lease?.site,
+      },
+      false,
+      now,
+    );
+    if (!paid) return null;
+    await releaseStudio(db, p);
+    await db.query("DELETE FROM leases WHERE tenant=$1", [unit]);
+    await db.query("UPDATE released_studios SET tenant=$1 WHERE address=$2", [
+      unit,
+      c.value,
+    ]);
+    return changed({
+      ...paid,
+      ...(await listings(db, 0, p.lease?.site, p.unit)),
+    });
+  }
   if (c.action === "return") {
-    if (!p.lease || p.upstairs || id !== p.lease.site) return null;
+    if (
+      (!p.lease && !p.studioPaid) ||
+      p.upstairs ||
+      id !== (p.lease?.site ?? 0)
+    )
+      return null;
     const result = decide(
       state,
       { type: "plan", plan: studio, index: 0, revision: c.revision },
@@ -56,7 +111,9 @@ export async function manage(
     return changed({
       ...result.player,
       owned: p.owned,
-      listings: await listings(db),
+      studioUnit: await reclaim(db, p),
+      previousSite: p.lease?.site,
+      ...(await listings(db, 0, p.lease?.site, p.unit)),
     });
   }
   if (c.action === "build") {
@@ -144,7 +201,8 @@ export async function manage(
       now,
     );
     if (!paid) return null;
-    player = paid;
+    await releaseStudio(db, p);
+    player = { ...paid, previousSite: p.lease?.site };
     await db.query(
       "INSERT INTO leases(tenant,site,slot) VALUES($1,$2,$3) ON CONFLICT(tenant) DO UPDATE SET site=excluded.site,slot=excluded.slot",
       [unit, id, c.value],

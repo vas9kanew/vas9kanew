@@ -1,3 +1,5 @@
+import { Transit } from "./transit.js";
+import { districtName } from "../shared/travel.js";
 import { Jobs, OnDuty } from "./work.js";
 import {
   plotX,
@@ -113,204 +115,220 @@ export function Landing({
     const full = gear(p).cooler.length >= coolerLimit;
     return (
       <section className="landing street">
-        <div className="landing-info">
-          <b>
-            {t("Липовая", "Linden")} · {roadNumber(p)}　
-            {t("Игроки ", "Players ")}
-            {neighbors.length} · {wallet(p)} 🪙
-          </b>
-          <span>
-            {p.parcel
-              ? t("Посылка → Лавка", "Parcel → Market")
-              : t("Доставлено · ", "Delivered · ") + (p.deliveries ?? 0)}
-          </span>
-          <details className="locals">
-            <summary>
-              {t("Соседи", "Residents")} ·{" "}
-              {locals.filter((n) => n.activity !== "sleep").length}{" "}
-              {t("на улице", "outside")}
-            </summary>
-            <div>
-              <small>
-                {t(
-                  "Выберите соседа, чтобы подойти",
-                  "Choose a resident to walk over",
-                )}
-              </small>
-              {locals.map((n) => {
-                const distance = Math.round(Math.hypot(n.x - p.x, n.z - p.z));
-                const off = n.activity === "sleep";
-                return (
-                  <button
-                    key={n.id}
-                    disabled={disabled || off || distance < 2}
-                    onClick={(e) => {
-                      e.currentTarget
-                        .closest("details")
-                        ?.removeAttribute("open");
-                      send({
-                        type: "walk",
-                        x: n.x + (n.x > p.x ? -1 : 1),
-                        z: n.z,
-                      });
-                    }}
-                  >
-                    <b>
-                      {n.name[ru ? 0 : 1]}{" "}
-                      <em>{off ? "" : distance + t(" м", " m")}</em>
-                    </b>
-                    <span>{activities[n.activity][ru ? 0 : 1]}</span>
-                    <small>
-                      {t("Сытость ", "Food ")}
-                      {n.food}% · {t("Энергия ", "Energy ")}
-                      {n.energy}%
-                    </small>
-                  </button>
-                );
-              })}
+        <Transit {...{ p, send, now, ru, disabled }} />
+        {(!p.trip || p.trip.end <= now) && (
+          <>
+            <div className="landing-info">
+              <b>
+                {districtName(roadNumber(p), ru)} · {roadNumber(p)}
+                {" · "}
+                {t("Игроки ", "Players ")}
+                {neighbors.length} · {wallet(p)} 🪙
+              </b>
+              <span>
+                {p.parcel
+                  ? t("Посылка → Лавка", "Parcel → Market")
+                  : t("Доставлено · ", "Delivered · ") + (p.deliveries ?? 0)}
+              </span>
+              <details className="locals">
+                <summary>
+                  {t("Соседи", "Residents")} ·{" "}
+                  {locals.filter((n) => n.activity !== "sleep").length}{" "}
+                  {t("на улице", "outside")}
+                </summary>
+                <div>
+                  <small>
+                    {t(
+                      "Выберите соседа, чтобы подойти",
+                      "Choose a resident to walk over",
+                    )}
+                  </small>
+                  {locals.map((n) => {
+                    const distance = Math.round(
+                      Math.hypot(n.x - p.x, n.z - p.z),
+                    );
+                    const off = n.activity === "sleep";
+                    return (
+                      <button
+                        key={n.id}
+                        disabled={disabled || off || distance < 2}
+                        onClick={(e) => {
+                          e.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open");
+                          send({
+                            type: "walk",
+                            x: n.x + (n.x > p.x ? -1 : 1),
+                            z: n.z,
+                          });
+                        }}
+                      >
+                        <b>
+                          {n.name[ru ? 0 : 1]}{" "}
+                          <em>{off ? "" : distance + t(" м", " m")}</em>
+                        </b>
+                        <span>{activities[n.activity][ru ? 0 : 1]}</span>
+                        <small>
+                          {t("Сытость ", "Food ")}
+                          {n.food}% · {t("Энергия ", "Energy ")}
+                          {n.energy}%
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </details>
+              {reply && (
+                <strong>
+                  {reply.name[ru ? 0 : 1]}
+                  {t(" машет в ответ!", " waves back!")}
+                </strong>
+              )}
+              {wave && (
+                <strong>
+                  {wave.name}
+                  {t(" машет рукой", " waves")}
+                </strong>
+              )}
             </div>
-          </details>
-          {reply && (
-            <strong>
-              {reply.name[ru ? 0 : 1]}
-              {t(" машет в ответ!", " waves back!")}
-            </strong>
-          )}
-          {wave && (
-            <strong>
-              {wave.name}
-              {t(" машет рукой", " waves")}
-            </strong>
-          )}
-        </div>
-        <div className="hall-panel">
-          {atShop && <Jobs {...{ p, now, ru, disabled, send }} />}
-          {atShop && p.parcel && (
-            <button
-              className="home"
-              disabled={disabled}
-              onClick={() => send({ type: "deliver" })}
-            >
-              {t("Передать посылку", "Deliver parcel")}
-            </button>
-          )}
-          {atShop && !p.parcel && (
-            <button
-              className="home"
-              disabled={disabled || p.tasted === today(now) || full}
-              onClick={() => send({ type: "sample" })}
-            >
-              {p.tasted === today(now)
-                ? t("Проба сегодня получена ✓", "Sample collected ✓")
-                : full
-                  ? t("Мини-холодильник полон", "Cooler full")
-                  : t("Ягоды дня · взять пробу", "Daily berries · take sample")}
-            </button>
-          )}
-          {atWork && (
-            <button
-              className="home"
-              disabled={disabled}
-              onClick={() =>
-                p.parcel ? walk(market) : send({ type: "collect" })
-              }
-            >
-              {p.parcel
-                ? t("Отнести в лавку →", "Go to market →")
-                : t("Взять посылку для лавки", "Collect market parcel")}
-            </button>
-          )}
-          <div className="hall-row">
-            {atShop ? (
-              <Shop {...{ p, send, disabled, ru, now }} />
-            ) : (
-              <button disabled={disabled} onClick={() => walk(market)}>
-                {t("Лавка", "Market")}
-              </button>
-            )}
-            <button
-              disabled={disabled || atWork}
-              onClick={() => walk(workshop)}
-            >
-              {t("Мастерская", "Workshop")}
-            </button>
-            <button
-              className={atGate ? "home" : ""}
-              disabled={disabled}
-              onClick={() =>
-                p.visiting
-                  ? send({ type: "visit", site: 0 })
-                  : atGate
-                    ? send({ type: "inside" })
-                    : walk(gate(p))
-              }
-            >
-              {atGate
-                ? solo
-                  ? t("В сад", "Garden")
-                  : t("В подъезд", "Lobby")
-                : t("К дому", "Home")}
-            </button>
-          </div>
-          <div className="hall-row">
-            <button
-              className="hello"
-              disabled={disabled || now - (p.wave ?? 0) < 3000}
-              onClick={() => send({ type: "wave" })}
-            >
-              {now - (p.wave ?? 0) < 3000
-                ? t("Привет!", "Hello!")
-                : t("Помахать", "Wave")}
-            </button>
-            {p.street
-              ?.filter(
-                (l) =>
-                  !l.building && (!detached(l.plan) || p.owned?.includes(l.id)),
-              )
-              .map((l) => (
+            <div className="hall-panel">
+              {atShop && <Jobs {...{ p, now, ru, disabled, send }} />}
+              {atShop && p.parcel && (
                 <button
-                  className="hello"
-                  key={l.id}
+                  className="home"
+                  disabled={disabled}
+                  onClick={() => send({ type: "deliver" })}
+                >
+                  {t("Передать посылку", "Deliver parcel")}
+                </button>
+              )}
+              {atShop && !p.parcel && (
+                <button
+                  className="home"
+                  disabled={disabled || p.tasted === today(now) || full}
+                  onClick={() => send({ type: "sample" })}
+                >
+                  {p.tasted === today(now)
+                    ? t("Проба сегодня получена ✓", "Sample collected ✓")
+                    : full
+                      ? t("Мини-холодильник полон", "Cooler full")
+                      : t(
+                          "Ягоды дня · взять пробу",
+                          "Daily berries · take sample",
+                        )}
+                </button>
+              )}
+              {atWork && (
+                <button
+                  className="home"
                   disabled={disabled}
                   onClick={() =>
-                    by(p, plotX(l.id)) ? inspect(l.id) : walk(plotX(l.id))
+                    p.parcel ? walk(market) : send({ type: "collect" })
                   }
                 >
-                  {by(p, plotX(l.id))
-                    ? t("Осмотреть №", "Inspect #")
-                    : t("К дому №", "To house #")}
-                  {l.id}
+                  {p.parcel
+                    ? t("Отнести в лавку →", "Go to market →")
+                    : t("Взять посылку для лавки", "Collect market parcel")}
                 </button>
-              ))}
-            {!!p.owned?.length && (
-              <select
-                value=""
-                aria-label={t("Мои участки", "My lots")}
-                disabled={disabled}
-                onChange={(e) =>
-                  send({ type: "visit", site: Number(e.target.value) })
-                }
-              >
-                <option disabled value="">
-                  {t("Участки", "Lots")}
-                </option>
-                {p.owned.map((id) => (
-                  <option key={id} value={id}>
-                    {t("К участку №", "Visit plot #")}
-                    {id}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button
-              className="hello"
-              disabled={disabled}
-              onClick={() => send({ type: "survey" })}
-            >
-              {t("Обновить дома", "Refresh lots")}
-            </button>
-          </div>
-        </div>
+              )}
+              <div className="hall-row">
+                {atShop ? (
+                  <Shop {...{ p, send, disabled, ru, now }} />
+                ) : (
+                  <button disabled={disabled} onClick={() => walk(market)}>
+                    {t("Лавка", "Market")}
+                  </button>
+                )}
+                <button
+                  disabled={disabled || atWork}
+                  onClick={() => walk(workshop)}
+                >
+                  {t("Мастерская", "Workshop")}
+                </button>
+                <button
+                  className={atGate ? "home" : ""}
+                  disabled={disabled}
+                  onClick={() =>
+                    p.visiting
+                      ? p.trip
+                        ? document
+                            .querySelector<HTMLButtonElement>(".open-map")
+                            ?.click()
+                        : send({ type: "visit", site: 0 })
+                      : atGate
+                        ? send({ type: "inside" })
+                        : walk(gate(p))
+                  }
+                >
+                  {atGate
+                    ? solo
+                      ? t("В сад", "Garden")
+                      : t("В подъезд", "Lobby")
+                    : t("К дому", "Home")}
+                </button>
+              </div>
+              <div className="hall-row">
+                <button
+                  className="hello"
+                  disabled={disabled || now - (p.wave ?? 0) < 3000}
+                  onClick={() => send({ type: "wave" })}
+                >
+                  {now - (p.wave ?? 0) < 3000
+                    ? t("Привет!", "Hello!")
+                    : t("Помахать", "Wave")}
+                </button>
+                {p.street
+                  ?.filter(
+                    (l) =>
+                      !l.building &&
+                      (!detached(l.plan) || p.owned?.includes(l.id)),
+                  )
+                  .map((l) => (
+                    <button
+                      className="hello"
+                      key={l.id}
+                      disabled={disabled}
+                      onClick={() =>
+                        by(p, plotX(l.id)) ? inspect(l.id) : walk(plotX(l.id))
+                      }
+                    >
+                      {by(p, plotX(l.id))
+                        ? t("Осмотреть №", "Inspect #")
+                        : t("К дому №", "To house #")}
+                      {l.id}
+                    </button>
+                  ))}
+                {!!p.owned?.length && (
+                  <select
+                    value=""
+                    aria-label={t("Мои участки", "My lots")}
+                    disabled={disabled}
+                    onChange={(e) =>
+                      send({ type: "visit", site: Number(e.target.value) })
+                    }
+                  >
+                    <option disabled value="">
+                      {t("Участки", "Lots")}
+                    </option>
+                    {p.owned.map((id) => (
+                      <option key={id} value={id}>
+                        {t("К участку №", "Visit plot #")}
+                        {id}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  className="hello"
+                  disabled={disabled}
+                  onClick={() => send({ type: "survey" })}
+                >
+                  {t("Обновить дома", "Refresh lots")}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </section>
     );
   }

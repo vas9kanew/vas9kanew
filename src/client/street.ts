@@ -1,4 +1,7 @@
 import * as T from "three";
+import { traffic } from "./traffic.js";
+import { parking, stop, districtName } from "../shared/travel.js";
+import { roadNumber } from "../shared/street.js";
 import { model } from "./exterior.js";
 import { detached, studio } from "../shared/houses.js";
 import { market, workshop, plotX, gate, type Lot } from "../shared/street.js";
@@ -62,8 +65,56 @@ export function street(p: Player) {
   const cream = 0xffebc9,
     oak = 0x945735,
     iron = 0x25474c;
-  add(0x82af67, 8, -0.3, 0, 230, 0.36, 230);
-  add(0x69747c, 12, -0.08, 0, 87, 0.14, 5.4);
+  const road = roadNumber(p),
+    style = (road - 1) % 3;
+  add([0x82af67, 0x669572, 0xbcc688][style], 8, -0.3, 0, 230, 0.36, 230);
+  add(0x69747c, 12, -0.08, 0, 110, 0.14, 5.4);
+  for (const x of [-27, 51]) {
+    add(0x69747c, x, -0.085, 12, 5.6, 0.14, 30);
+    for (let i = 7; i < 26; i += 3) add(0xffdf97, x, 0, i, 0.09, 0.016, 1.4);
+    for (let j = -3; j <= 3; j++)
+      add(cream, x + j * 0.72, 0.024, 3.9, 0.38, 0.02, 2.1);
+  }
+  for (const dir of [-1, 1]) {
+    add(iron, stop + dir * 2, 1.5, -5.9, 0.13, 3, 0.13);
+    add(cream, stop + dir * 2, 1.6, -5.87, 0.15, 0.12, 0.14);
+  }
+  add(0x245c55, stop, 3, -5.6, 4.7, 0.26, 1.62);
+  add(0xf1af49, stop, 2.85, -4.79, 4.76, 0.22, 0.14);
+  add(0x709f9d, stop, 1.45, -6, 4, 0.99, 0.1);
+  add(oak, stop, 0.55, -5.52, 3.7, 0.2, 0.54);
+  sign("01 · " + districtName(road, ru), stop, 2.39, -5.85, 3.66, "#14534e");
+  add(iron, parking - 2.25, 1.3, -5.85, 0.1, 2.6, 0.1);
+  sign("P", parking - 2.25, 2.5, -5.77, 1.55, "#2674a4");
+  add(0x828784, parking, 0.012, -5.39, 4.5, 0.03, 2);
+  for (const dir of [-1, 1])
+    add(cream, parking + dir * 2.12, 0.04, -5.39, 0.1, 0.025, 1.95);
+  if (style === 2) {
+    add(0x549fae, 10, -0.08, 12, 72, 0.1, 11);
+    for (let i = 0; i < 25; i++)
+      add(
+        0x99d6d2,
+        i * 2.63 - 22,
+        0.01,
+        10 + Math.sin(i * 12) * 3,
+        1.4,
+        0.02,
+        0.08,
+      );
+    for (let j = 0; j < 23; j++)
+      add(oak, 0, 0.24, 6.5 + j * 0.39, 3.2, 0.34, 0.35);
+    for (const x of [-1.45, 1.45])
+      for (let j = 0; j < 4; j++)
+        add(iron, x, 0.56, 7 + j * 2.5, 0.23, 1.14, 0.23, 2);
+  }
+  if (style === 1) {
+    add(0xe6c497, 0, 0.4, 10, 7, 0.8, 7, 2);
+    add(0x6cc4cc, 0, 0.82, 10, 6.6, 0.1, 6.6, 2);
+    add(0xffdfad, 0, 1.46, 10, 0.76, 2, 0.76, 2);
+    add(0xffd69c, 0, 2.31, 10, 3, 0.33, 3, 2);
+    add(0x6cc4cc, 0, 2.83, 10, 0.34, 0.92, 0.34, 2);
+    add(0xb5e4d4, 0, 3.43, 10, 0.9, 0.9, 0.9, 1);
+  }
   for (let j = -30; j < 55; j += 3)
     if (Math.abs(j) > 2) add(0xffdf97, j, 0.005, 0, 1.35, 0.014, 0.095);
   for (let j = -3; j <= 3; j++) add(cream, 0, 0.008, j * 0.72, 2.7, 0.02, 0.37);
@@ -98,8 +149,11 @@ export function street(p: Player) {
     }
   }
   for (const x of [-32, 56])
-    for (let z = -29; z < 23; z += 3.5) tree(x, z, 5 + Math.sin(z));
+    for (let z = -29; z < 23; z += 3.5)
+      if (Math.abs(z) > 4) tree(x, z, 5 + Math.sin(z));
   for (let x = -29; x < 54; x += 6) {
+    if (x < -24 || x > 48 || (style && Math.abs(x) < 5)) continue;
+    if (style === 2) continue;
     tree(x, 9.5, 3.6 + Math.cos(x));
     for (let j = 0; j < 6; j++) {
       add(0x72994c, x + j, 0.32, 7.5, 1.6, 1, 1.35, 1);
@@ -110,7 +164,7 @@ export function street(p: Player) {
       add(oak, x, 0.68, 5.82 + j * 0.21, 2.4, 0.14, 0.18);
     add(oak, x, 1.09, 6.32, 2.4, 0.56, 0.14);
   }
-  for (const x of [-29, -9, 0, 9, 30, 53]) {
+  for (const x of [-29, -9, 0, 13, 30, 53]) {
     add(iron, x, 1.6, -5.9, 0.13, 3.3, 0.13, 2);
     add(iron, x, 0.35, -5.9, 0.34, 0.7, 0.34, 2);
     add(iron, x, 3.25, -5.9, 0.91, 0.12, 0.91, 2);
@@ -266,6 +320,7 @@ export function street(p: Player) {
   });
   return {
     root,
+    drive: traffic(root, p.car === road),
     dispose() {
       root.removeFromParent();
       root.traverse((o) => {

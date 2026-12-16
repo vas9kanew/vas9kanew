@@ -1,3 +1,4 @@
+import { modes, travel } from "./travel.js";
 import { isRole } from "./work.js";
 import { isStudio } from "../shared/houses.js";
 import { transit, hallRoute, type Neighbor } from "./building.js";
@@ -55,6 +56,15 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (fields === 2 && c.type === "buyCar") return c;
+    if (
+      fields === 4 &&
+      c.type === "travel" &&
+      modes.includes(c.mode) &&
+      Number.isSafeInteger(c.road) &&
+      c.road > 0
+    )
+      return c;
     if (
       fields === 3 &&
       c.type === "train" &&
@@ -94,6 +104,7 @@ export function parseCommand(raw: string): Command | null {
       c.type === "estate" &&
       typeof c.action === "string" &&
       [
+        "studio",
         "mail",
         "pay",
         "return",
@@ -209,6 +220,13 @@ export function decide(
     const life = lifeAt(current.life, now);
     const p = { ...current, life };
     if (life.sleepUntil > now) return null;
+    if (current.trip && current.trip.end > now) return null;
+    if (c.type === "travel" || c.type === "buyCar") {
+      const player = travel(p, c, now);
+      return player
+        ? { type: "playerChanged", revision: state.revision + 1, player }
+        : null;
+    }
     if (c.type === "train") {
       const growth = train(p, c.talent);
       return growth
@@ -327,6 +345,7 @@ export function decide(
         ...spawn,
         ...entry(c.plan, c.index),
         unit: p.unit,
+        car: p.car,
         career: p.career,
         completed: p.completed,
         coins: p.coins,

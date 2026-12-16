@@ -31,6 +31,7 @@ try {
   await page.locator(".selection .begin:enabled").tap();
   await page.locator(".vitals").waitFor();
   await mailbox();
+  const originStudio = await page.locator(".address-banner > b").innerText();
   const city = page
     .locator(".listing")
     .filter({ hasText: "Городской" })
@@ -52,9 +53,18 @@ try {
   await page.getByText("76 ●", { exact: true }).waitFor();
   await page.getByText(/Оплачено · чек/).waitFor();
   await shot("paid");
+  const vacancy = page.locator(".listing").filter({ hasText: originStudio });
+  await vacancy.waitFor();
+  await vacancy.tap();
+  await page.getByRole("button", { name: "Снять студию · 8" }).waitFor();
+  await shot("vacant");
   await tap("Вернуться в бесплатную студию");
   await tap("Вернуться в студию");
   await page.getByText(/Ключи сданы/).waitFor();
+  assert.equal(
+    await page.locator(".address-banner > b").innerText(),
+    originStudio,
+  );
   await tap("Закрыть адрес");
   await page.locator(".address-book").waitFor({ state: "hidden" });
   assert.deepEqual(errors, []);

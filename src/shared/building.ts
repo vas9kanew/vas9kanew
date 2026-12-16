@@ -137,12 +137,14 @@ export function joinPoint(plan: number, unit: number, lease?: Player["lease"]) {
   };
 }
 
-export function residence(p: Pick<Player, "unit" | "plan" | "lease">) {
+export function residence(
+  p: Pick<Player, "unit" | "plan" | "lease" | "studioUnit">,
+) {
   if (p.lease)
     return { block: p.lease.site, door: p.lease.door, floor: p.lease.floor };
   return detached(p.plan)
     ? { block: p.unit!, door: 0, floor: 1 }
-    : address(p.unit!);
+    : address(p.studioUnit ?? p.unit!);
 }
 export function radius(plan = studio) {
   if (mixed(plan)) return 32;

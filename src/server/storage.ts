@@ -35,6 +35,11 @@ const migrations = [
   `ALTER TABLE sites ADD COLUMN listed boolean NOT NULL DEFAULT true, ADD COLUMN income bigint NOT NULL DEFAULT 0 CHECK(income>=0);
   CREATE TABLE housing_payments(id serial PRIMARY KEY,tenant integer NOT NULL,site integer NOT NULL REFERENCES sites(id),rent integer NOT NULL CHECK(rent>=0),utilities integer NOT NULL CHECK(utilities>0),paid_at bigint NOT NULL);
   INSERT INTO sites(builder,plan,floors,ready) VALUES(0,${blockPlan(6)},4,0);`,
+  `CREATE TABLE released_studios(address integer PRIMARY KEY,tenant integer UNIQUE);
+ CREATE INDEX available_studios ON released_studios(address DESC) WHERE tenant IS NULL;
+ INSERT INTO released_studios(address) SELECT tenant FROM leases;
+ ALTER TABLE housing_payments ALTER COLUMN site DROP NOT NULL, ADD COLUMN studio integer, ADD CHECK ((site IS NULL) <> (studio IS NULL));
+ CREATE INDEX rental_directory ON sites ((builder=0) DESC,id DESC) WHERE ready=0 AND listed AND plan>=900500;`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -291,14 +296,17 @@ export function storage(connectionString: string) {
         if (!event) return { state, event };
         if (
           event.type === "playerChanged" &&
-          ["walk", "visit", "inside"].includes(c.type)
+          ["walk", "travel", "visit", "inside"].includes(c.type)
         ) {
           delete event.player.quote;
           delete event.player.board;
         }
         if (
           event.type === "playerChanged" &&
-          (c.type === "outside" || c.type === "survey" || c.type === "visit")
+          (c.type === "travel" ||
+            c.type === "outside" ||
+            c.type === "survey" ||
+            c.type === "visit")
         ) {
           const p = event.player,
             end = roadNumber(p) * 2;

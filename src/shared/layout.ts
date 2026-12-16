@@ -28,6 +28,14 @@ export const layout = template(base.id, {});
 export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
   unit?: number;
+  studioUnit?: number;
+  studioPaid?: boolean;
+  studios?: number[];
+  page?: number;
+  more?: boolean;
+  previousSite?: number;
+  car?: number;
+  trip?: import("./travel.js").Trip;
   coins?: number;
   board?: import("./work.js").Board;
   shift?: import("./work.js").Shift;
@@ -62,6 +70,7 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
+  | import("./travel.js").Travel
   | import("./growth.js").Train
   | import("./work.js").Work
   | import("./market.js").Trade

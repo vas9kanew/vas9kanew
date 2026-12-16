@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import { address } from "../shared/building.js";
 import { housing, term } from "../shared/housing.js";
 import { project } from "../shared/houses.js";
 import { numberOf, area } from "../shared/building.js";
 import { wallet } from "../shared/market.js";
-import { district } from "../shared/street.js";
+import { districtName, homeRoad } from "../shared/travel.js";
 import type { Player } from "../shared/layout.js";
 import type { Estate } from "../shared/estate.js";
 import "./address.css";
@@ -27,16 +28,32 @@ export function Address({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [leaving, confirm] = useState(false);
+  const [pick, select] = useState(0);
+  const rented = !!p.lease || !!p.studioPaid;
+  const studioLabel = (id: number) => {
+    const { block, floor, door } = address(id);
+    return (
+      (ru ? "Двор " : "Yard ") +
+      block +
+      " · " +
+      (ru ? "студия №" : "studio #") +
+      numberOf(floor, door)
+    );
+  };
   const [returned, setReturned] = useState(false);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   useEffect(() => {
-    if (leaving && !p.lease) {
+    if (leaving && !rented) {
       confirm(false);
       setReturned(true);
     }
-  }, [p.lease]);
+  }, [rented]);
+  useEffect(() => {
+    select(0);
+    if (rented) setReturned(false);
+  }, [p]);
   const t = (r: string, e: string) => (ru ? r : e);
   const { lease: l, payment } = p;
   const { mine, score, bill, beds, comforts } = housing(p);
@@ -77,7 +94,7 @@ export function Address({
           <path fill="#ffdb91" d="M87 79Q59 82 64 96H82Q71 86 94 79Z" />
         </svg>
         <small>
-          ⌂　{t("ЛИПОВАЯ", "LINDEN")} {l ? district(l.site) : ""}
+          ⌂　{districtName(homeRoad(p), ru).toUpperCase()} {homeRoad(p)}
         </small>
         <h2 id="address-title">{t("Мой адрес", "My address")}</h2>
         <b>
@@ -90,10 +107,10 @@ export function Address({
               " · " +
               t("кв. ", "apt. ") +
               numberOf(l.floor, l.door)
-            : t("Стартовое жильё", "Starter home")}
+            : studioLabel(p.studioUnit ?? p.unit ?? 1)}
         </b>
         <div>
-          {l
+          {rented
             ? mine
               ? t("Собственность", "Owned")
               : t("Аренда", "Renting")
@@ -143,13 +160,13 @@ export function Address({
             </span>
             <b>{bill.total} ●</b>
           </div>
-          {!l ? (
+          {!rented ? (
             <p>
               {returned
                 ? t("Ключи сданы. Ты дома.", "Keys returned. Welcome home.")
                 : t(
-                    "Счетов нет. Студия останется за тобой при переезде.",
-                    "No bills. Your starter home stays available when you move.",
+                    "После переезда студию можно снять. Бесплатный возврат гарантирован, номер может измениться.",
+                    "After moving out, the studio can be rented. You can always return for free, possibly to a different unit.",
                   )}
             </p>
           ) : left > 0 ? (
@@ -170,7 +187,7 @@ export function Address({
                   " ●"}
             </button>
           )}
-          {l && (
+          {rented && (
             <p>
               {t("Сутки — ", "One day lasts ")}
               {term / 60000}
@@ -186,7 +203,7 @@ export function Address({
             {t("Карточка дома", "Building details")} №{l.site} →
           </button>
         )}
-        {l &&
+        {rented &&
           !p.hall &&
           !p.upstairs &&
           (leaving ? (
@@ -232,6 +249,49 @@ export function Address({
             ↻
           </button>
         </h3>
+        {p.studios?.map((id) => (
+          <div key={id}>
+            <button
+              className="listing"
+              disabled={busy || !!p.hall || p.upstairs || cost < 8}
+              onClick={() => select(id === pick ? 0 : id)}
+            >
+              <span>
+                {studioLabel(id)}
+                <small>
+                  {t(
+                    "Свободно · 36 м² · 8 монет",
+                    "Available · 36 m² · 8 coins",
+                  )}
+                </small>
+              </span>
+              →
+            </button>
+            {pick === id && (
+              <div className="paper">
+                <p>
+                  {t(
+                    "Аренда 6 + услуги 2 за сутки. Прежнее жильё освободится, без возврата оплаты.",
+                    "Rent 6 + utilities 2 per day. Previous home released without refund.",
+                  )}
+                </p>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    send({
+                      type: "estate",
+                      action: "studio",
+                      site: 0,
+                      value: id,
+                    })
+                  }
+                >
+                  {t("Снять студию · 8", "Rent studio · 8")}
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
         {p.listings?.map((s) => (
           <button
             className="listing"
@@ -260,7 +320,24 @@ export function Address({
             →
           </button>
         ))}
-        {!busy && !p.listings?.length && (
+        {!!(p.page || p.more) && (
+          <div className="lot-links">
+            <button
+              disabled={busy || !p.page}
+              onClick={() => act("mail", (p.page ?? 0) - 1)}
+            >
+              ←
+            </button>
+            {(p.page ?? 0) + 1}
+            <button
+              disabled={busy || !p.more}
+              onClick={() => act("mail", (p.page ?? 0) + 1)}
+            >
+              →
+            </button>
+          </div>
+        )}
+        {!busy && !p.studios?.length && !p.listings?.length && (
           <p>{t("Сейчас нет объявлений.", "No vacancies right now.")}</p>
         )}
         <p>

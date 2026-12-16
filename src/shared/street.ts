@@ -12,7 +12,9 @@ export type Lot = {
 export const district = (site: number) => Math.ceil(site / 2);
 export const roadNumber = (p: Player) =>
   p.visiting ??
-  (p.lease ? Math.ceil(p.lease.site / 2) : Math.ceil((p.unit ?? 1) / 16));
+  (p.lease
+    ? Math.ceil(p.lease.site / 2)
+    : Math.ceil((p.studioUnit ?? p.unit ?? 1) / 16));
 export const plotX = (id: number) => (id === 0 ? -18 : id % 2 ? 18 : 42);
 export function gate(p: Player) {
   if (!p.lease) return -18;

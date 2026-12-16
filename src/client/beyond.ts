@@ -35,13 +35,13 @@ export function building(scene: T.Scene) {
   function mount(p: Player) {
     if (
       JSON.stringify(lease) !== JSON.stringify(p.lease) ||
-      unit !== (p.unit ?? 0) ||
+      unit !== (p.studioUnit ?? p.unit ?? 0) ||
       shellId(active) !== shellId(p.plan)
     ) {
       cancelAnimationFrame(queued);
       for (const floor of floors.values()) floor.dispose();
       floors.clear();
-      unit = p.unit ?? 0;
+      unit = p.studioUnit ?? p.unit ?? 0;
       lease = p.lease;
       levels = [];
       active = p.plan ?? 0;
