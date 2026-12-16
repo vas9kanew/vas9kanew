@@ -31,10 +31,7 @@ export function presence(
   }
   function watch(owner: string, p?: Player) {
     const floor = ahead(p),
-      key =
-        floor && p?.unit
-          ? shellId(p.plan) + "." + address(p.unit).block + "/" + floor
-          : undefined;
+      key = floor && p?.unit ? zoneOf(p) + "/" + floor : undefined;
     if (key === watching.get(owner)) return;
     unwatch(owner);
     if (!key || !floor) return;
@@ -71,8 +68,7 @@ export function presence(
     // Do not announce passengers to the destination until the cabin arrives.
     if (!p.path && p.until > Date.now()) {
       leave(owner);
-      const key =
-        shellId(p.plan) + "." + address(p.unit).block + "/" + p.hall.floor;
+      const key = zoneOf(p) + "/" + p.hall.floor;
       arriving.set(
         owner,
         setTimeout(() => {
@@ -83,7 +79,7 @@ export function presence(
       return list(key, owner);
     }
     const { floor } = p.hall,
-      zone = shellId(p.plan) + "." + address(p.unit).block + "/" + floor;
+      zone = zoneOf(p) + "/" + floor;
     const previous = current.get(owner);
     if (previous?.zone !== zone) leave(owner);
     watch(owner, p);
@@ -91,7 +87,9 @@ export function presence(
       zone,
       floor,
       public: {
-        id: ((p.unit - 1) % 16) + 1,
+        id: p.lease
+          ? (p.lease.floor - 1) * 4 + p.lease.door + 1
+          : ((p.unit - 1) % 16) + 1,
         name: p.name ?? "•",
         x: p.x,
         z: p.z,
@@ -111,4 +109,10 @@ export function presence(
     return list(zone, owner);
   }
   return { update, leave, preview };
+}
+
+function zoneOf(p: Player) {
+  return p.lease
+    ? "site." + p.lease.site + "." + p.lease.section
+    : shellId(p.plan) + "." + address(p.unit!).block;
 }

@@ -1,7 +1,7 @@
+import { isStudio } from "../shared/houses.js";
 import { currentRoom, suggestSpot } from "../shared/gear.js";
 import React, { useRef, useState } from "react";
 import {
-  studio,
   partitions,
   catalogue,
   flat,
@@ -283,8 +283,8 @@ export function Decorator({
               ? t("Куда поставить?", "Choose a spot")
               : t("Обстановка", "Decor")}
           </strong>
-          {placing || plan === studio ? (
-            <b>{plan === studio ? t("Студия", "Studio") : names[lang][room]}</b>
+          {placing || isStudio(plan) ? (
+            <b>{isStudio(plan) ? t("Студия", "Studio") : names[lang][room]}</b>
           ) : (
             <select
               aria-label={t("Комната", "Room")}
@@ -376,7 +376,7 @@ export function Decorator({
                     fill: "none",
                   }}
                 />
-                {plan === studio &&
+                {isStudio(plan) &&
                   partitions.map((w, i) => (
                     <rect
                       key={i}

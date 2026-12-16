@@ -83,13 +83,18 @@ test.skipIf(!database)(
         other = await join(b);
       other.send(JSON.stringify({ ...cmd, owner: a }));
       expect(await next(other)).toEqual({ type: "invalid" });
-      const moveIn = { type: "plan", plan: 0, index: 0, revision: 0 };
+      const moveIn = {
+        type: "furnish",
+        room: 0,
+        finish: { paint: 2, items: [] },
+        revision: 0,
+      };
       const both = Promise.all([next(first), next(second)]);
       for (const ws of [first, second]) ws.send(JSON.stringify(moveIn));
       for (const msg of await both)
         expect(msg).toMatchObject({
           type: "snapshot",
-          state: { player: { plan: 0 }, light: true, revision: 1 },
+          state: { player: { plan: studio }, light: true, revision: 1 },
         });
       await game.stop();
       expect(events).toHaveLength(1);
@@ -98,15 +103,15 @@ test.skipIf(!database)(
         headers: { origin, cookie: a },
       });
       expect(await next(resumed)).toMatchObject({
-        state: { revision: 1, player: { plan: 0 } },
+        state: { revision: 1, player: { plan: studio } },
       });
       await join(b);
       resumed.send(JSON.stringify({ ...cmd, on: true }));
       expect(await next(resumed)).toMatchObject({
         type: "snapshot",
-        state: { player: { plan: 0 }, light: true, revision: 1 },
+        state: { player: { plan: studio }, light: true, revision: 1 },
       });
-      const finish = { paint: 4, floor: 5, items: [["seat", 1, 1, 1]] };
+      const finish = { paint: 4, floor: 5, items: [] };
       resumed.send(
         JSON.stringify({ type: "furnish", room: 0, finish, revision: 1 }),
       );
@@ -778,7 +783,7 @@ test("a doorway watches one public floor without revealing its occupant", () => 
   expect(ride.until).toBe(100 + rideMs);
   expect(transit(ride, { type: "lift", floor: 2 }, 200)).toBeUndefined();
   expect(
-    parseCommand('{"type":"selectFloor","floor":5,"revision":1}'),
+    parseCommand('{"type":"selectFloor","floor":7,"revision":1}'),
   ).toBeNull();
 });
 test("all four thresholds meet the landing without overlapping rooms", () => {
@@ -828,7 +833,7 @@ test("all legacy plans and 8 building families share one footprint contract", ()
           parseCommand(
             JSON.stringify({ type: "plan", plan: id, index: 5, revision: 0 }),
           ),
-        ).toBeTruthy();
+        ).toBeNull();
       }
     }
   for (const bad of [count, 999999, 100000 + 720, 180000, 20001, -1, 1.2])

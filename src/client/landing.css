@@ -131,3 +131,10 @@ main.in-hall :is(.edit, .life, .near) {
   width: 100%;
   height: 8px;
 }
+button.exit-flat.stairs {
+  margin-top: 44px;
+  background: #654734;
+}
+.levels button {
+  padding: 0 2px;
+}

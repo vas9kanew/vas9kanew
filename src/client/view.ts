@@ -1,16 +1,16 @@
+import { isStudio } from "../shared/houses.js";
 import { building } from "./beyond.js";
 import { rideMs } from "../shared/building.js";
 import { hall } from "./hall.js";
 import { visitors } from "./neighbors.js";
 import { detached } from "../shared/houses.js";
 import {
-  address,
   residence,
   doorPositions,
   radius,
   doorstep,
 } from "../shared/building.js";
-import { studio, flat, contains } from "../shared/flat.js";
+import { flat, contains } from "../shared/flat.js";
 import { things, approach } from "../shared/actions.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -168,7 +168,7 @@ export function view(
     model.pool.visible = lift === 1;
     old.fill.visible = lift < 0.5;
     model.fill.visible = lift >= 0.5;
-    const home = address(current.unit!).floor;
+    const home = residence(current).floor;
     const owner =
       home === old.floor ? old : home === model.floor ? model : null;
     layers.room.root.visible = !!owner?.root.visible;
@@ -338,7 +338,7 @@ export function view(
       return;
     }
     if (overview) {
-      if (id === studio) {
+      if (isStudio(id)) {
         frameStudio(0);
         draw();
         return;
@@ -399,6 +399,7 @@ export function view(
         shift = layers.shift,
         plan = current.plan ?? 0;
       if (
+        !current.upstairs &&
         !current.hall &&
         Math.abs(hit.x - shift.x) < span + 0.1 &&
         Math.abs(hit.z - shift.z) < 2.61
@@ -563,7 +564,13 @@ export function view(
         !!p?.unit;
       const next = p?.hall ? -10 - p.hall.floor : (p?.plan ?? 0),
         changed = next !== id;
-      const version = [p?.unit, p?.plan, JSON.stringify(p?.decor ?? {})].join();
+      const version = [
+        p?.upstairs,
+        JSON.stringify(p?.lease),
+        p?.unit,
+        p?.plan,
+        JSON.stringify(p?.decor ?? {}),
+      ].join();
       if (changed || signature !== version) {
         signature = version;
         if (
@@ -647,7 +654,7 @@ export function view(
         reset();
         if (journey) arrived(false);
         if (
-          id === studio &&
+          isStudio(id) &&
           overview &&
           !matchMedia("(prefers-reduced-motion: reduce)").matches
         )

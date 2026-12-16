@@ -1,263 +1,381 @@
-import React, { useState } from "react";
-import { studio, flat, colors, names, order, encode } from "../shared/flat.js";
-import { houses, project, projectId, detached } from "../shared/houses.js";
-import { area, doorstep } from "../shared/building.js";
+import React, { useState, useEffect } from "react";
+import { houses, project, detached, blockPlan } from "../shared/houses.js";
+import { designs, upgrade, slot, type Estate } from "../shared/estate.js";
+import { flat, colors, names } from "../shared/flat.js";
+import { area } from "../shared/building.js";
+import type { Player } from "../shared/layout.js";
 import { Exterior } from "./exterior.js";
 import "./estate.css";
-
 export function Editor({
   lang,
-  initial,
+  player: p,
+  now,
   apply,
   close,
 }: {
   lang: "ru" | "en";
-  initial: number;
-  apply: (plan: number, index: number) => void;
+  player: Player;
+  now: number;
+  apply: (cmd: Estate) => void;
   close: () => void;
 }) {
-  const [plan, set] = useState(initial),
-    [index, select] = useState(0),
-    [cut, show] = useState(false);
   const t = (ru: string, en: string) => (lang === "ru" ? ru : en);
-  const { base, kind, form, tier, improved, expanded, house } = project(plan);
-  const cells = flat(plan),
-    starter = plan === studio,
-    solo = detached(plan);
-  const peak = Math.max(...cells.flatMap((c) => [c.left, c.right])),
-    entry = doorstep(plan);
-  const num = (v: number) =>
-    v.toLocaleString(lang, { maximumFractionDigits: 1 }) + t(" м²", " m²");
-  const seq = starter ? 0 : base % 720;
-  function withEntrance(k: number, f: number) {
-    const id = projectId(k, f, seq, tier),
-      point = doorstep(id);
-    const a = order(seq),
-      i = flat(id).findIndex((c) => c.x === point.x && c.z + 2.5 === point.z),
-      j = a.indexOf(5);
-    [a[i], a[j]] = [a[j], a[i]];
-    return projectId(k, f, encode(a), tier);
+  const [catalog, setCatalog] = useState(!p.site),
+    [draft, choose] = useState(designs(0)[0]),
+    [cut, show] = useState(false),
+    [code, setCode] = useState("");
+  const current = p.lease?.site === p.site?.id ? p.lease : undefined;
+  const [section, S] = useState(current?.section ?? 1),
+    [floor, F] = useState(current?.floor ?? 1),
+    [door, D] = useState(current?.door ?? 0);
+  const [error, warn] = useState(false);
+  const [pending, wait] = useState<{
+    action: Estate["action"];
+    time: number;
+    id: number;
+    before: Player;
+  }>();
+  useEffect(() => {
+    if (!pending || p === pending.before) return;
+    if (
+      (JSON.stringify(p.site) === JSON.stringify(pending.before.site) &&
+        pending.action !== "stairs" &&
+        pending.action !== "open") ||
+      (pending.action === "open" && p.site?.id !== pending.id)
+    ) {
+      warn(true);
+      wait(undefined);
+      return;
+    }
+    if ((pending.action === "build" || pending.action === "open") && p.site) {
+      setCatalog(false);
+      const home = p.lease?.site === p.site.id ? p.lease : undefined;
+      S(home?.section ?? 1);
+      F(home?.floor ?? 1);
+      D(home?.door ?? 0);
+    }
+    if (
+      (pending.action === "move" &&
+        p.lease?.site === p.site?.id &&
+        p.lease?.door === door &&
+        p.lease?.floor === floor &&
+        p.lease?.section === section) ||
+      (pending.action === "stairs" && p.upstairs !== pending.before.upstairs)
+    )
+      close();
+    wait(undefined);
+  }, [p, pending]);
+  const site = catalog ? undefined : p.site,
+    plan = site?.plan ?? draft,
+    solo = detached(plan),
+    { house, kind } = project(plan);
+  const floors = site?.floors ?? (solo ? 1 : 4),
+    sections = site?.sections ?? 1;
+  const selected = solo ? plan : blockPlan(kind, door),
+    address = slot(section, floor, door);
+  const home =
+    p.lease &&
+    p.lease.site === site?.id &&
+    p.lease.section === section &&
+    p.lease.floor === floor &&
+    p.lease.door === door;
+  const taken = site?.taken.includes(address),
+    full = (p.owned?.length ?? 0) >= 8;
+  const run = (action: Estate["action"], value = 0, id = site?.id ?? 0) => {
+    warn(false);
+    wait({ action, time: now, id, before: p });
+    apply({ type: "estate", action, site: id, value });
+  };
+  function pick(k: number) {
+    choose(designs(k)[0]);
+    setCatalog(true);
+    D(0);
+    S(1);
+    F(1);
   }
-  function choose(k: number) {
-    select(0);
-    set(withEntrance(k, houses[k].forms[0]));
-  }
+  const rooms = [
+    t("Студия", "Studio"),
+    t("2 комн.", "2 rooms"),
+    t("3 комн.", "3 rooms"),
+    t("2 комн.", "2 rooms"),
+  ];
+  const options = [
+    ["facade", t("Фасад", "Facade")],
+    ["extend", t("Пристройка", "Extension")],
+    ["raise", t("+ Этаж", "+ Floor")],
+    ["annex", t("+ Подъезд", "+ Entrance")],
+  ] as const;
+  const seconds = Math.max(0, Math.ceil(((site?.ready ?? 0) - now) / 1000));
   return (
     <div className="veil">
       <section className="editor estate" role="dialog" aria-modal="true">
         <div className="estate-title">
           <div>
-            <small>{t("АРХИТЕКТУРА", "ARCHITECTURE")}</small>
-            <h2>{starter ? t("Студия", "Studio") : house[lang]}</h2>
+            <small>
+              {site
+                ? t("УЧАСТОК", "SITE") + " №" + site.id
+                : t("АРХИТЕКТУРА", "ARCHITECTURE")}
+            </small>
+            <h2>{site ? house[lang] : t("Проекты домов", "House plans")}</h2>
           </div>
           <button className="close" onClick={close}>
             ×
           </button>
         </div>
         <div className="house-tabs">
-          <button aria-pressed={solo} onClick={() => choose(0)}>
+          <button aria-pressed={catalog && solo} onClick={() => pick(0)}>
             {t("Частные дома", "Houses")}
           </button>
-          <button aria-pressed={!solo} onClick={() => choose(5)}>
+          <button aria-pressed={catalog && !solo} onClick={() => pick(5)}>
             {t("Квартиры", "Apartments")}
           </button>
         </div>
-        <div className="house-list">
-          {!solo && (
-            <button
-              aria-pressed={starter}
-              onClick={() => {
-                set(studio);
-                select(0);
-              }}
-            >
-              {t("Студия", "Studio")}
-            </button>
-          )}
-          {houses.map(
-            (h, k) =>
-              k < 5 === solo && (
-                <button
-                  key={k}
-                  aria-pressed={k === kind && !starter}
-                  onClick={() => choose(k)}
-                >
-                  {h[lang]}
-                </button>
-              ),
-          )}
-        </div>
+        {catalog && (
+          <div className="house-list">
+            {houses.map(
+              (h, k) =>
+                k < 5 === solo && (
+                  <button
+                    key={k}
+                    aria-pressed={k === kind}
+                    onClick={() => pick(k)}
+                  >
+                    {h[lang]}
+                  </button>
+                ),
+            )}
+          </div>
+        )}
         <div className="maquette">
-          <Exterior plan={plan} cut={cut} />
+          <Exterior
+            plan={selected}
+            cut={cut}
+            levels={floors}
+            sections={sections}
+            building={!!site?.ready}
+          />
+          <small>
+            {site?.ready
+              ? t("Строительство", "Construction")
+              : t("↔ Вращайте", "↔ Rotate")}
+          </small>
           <button onClick={() => show(!cut)}>
             {cut ? t("Фасад", "Exterior") : t("Разрез", "Cutaway")}
           </button>
-          <small>↔ {t("Вращать", "Rotate")}</small>
         </div>
         <div className="spec">
-          <b>{num(area(plan))}</b>
+          <b>
+            {solo ? house[lang] : rooms[door]} ·{" "}
+            {Math.round(area(selected) * (solo ? floors : 1))} {t("м²", "m²")}
+          </b>
           <span>
-            {solo
-              ? t("1 этаж · свой сад", "1 floor · garden")
-              : t("4 этажа · 16 квартир", "4 floors · 16 flats")}
+            {floors} {t("эт.", "fl.")}
+            {!solo && " · " + sections + t(" под.", " ent.")}
           </span>
         </div>
-        {!starter ? (
+        {cut && (solo || door !== 0) && (
+          <div className="room-key">
+            {flat(selected).map((c) => (
+              <span key={c.id}>
+                <i style={{ background: colors[c.id] }} />
+                {names[lang][c.id]}
+              </span>
+            ))}
+          </div>
+        )}
+        {solo && catalog && (
+          <div className="outlines">
+            {designs(kind).map((id, i) => (
+              <button
+                key={id}
+                aria-pressed={id === plan}
+                onClick={() => choose(id)}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="-4 -10 26 26"
+                  width="32"
+                  height="32"
+                >
+                  {flat(id).map((c) => (
+                    <path
+                      key={c.id}
+                      d={`M${c.x - 2.85} ${c.z - 2.85 - c.left} L${c.x + 2.85} ${c.z - 2.85 - c.right} V${c.z + 2.85} H${c.x - 2.85} Z`}
+                    />
+                  ))}
+                </svg>
+                {t("План ", "Plan ") + String.fromCharCode(65 + i)}
+              </button>
+            ))}
+          </div>
+        )}
+        {!solo && (
           <>
-            <strong>{t("Контур", "Footprint")}</strong>
-            <div className="outlines">
-              {house.forms.map((f) => {
-                const value = projectId(kind, f, seq, tier),
-                  tiles = flat(value);
-                return (
+            {site && (
+              <div className="house-list">
+                {Array.from({ length: sections }, (_, i) => (
                   <button
-                    key={f}
-                    aria-pressed={form === f}
-                    aria-label={t("Контур ", "Footprint ") + (f + 1)}
-                    onClick={() => {
-                      if (form !== f) set(withEntrance(kind, f));
-                    }}
+                    key={i}
+                    aria-pressed={section === i + 1}
+                    onClick={() => S(i + 1)}
                   >
-                    <svg viewBox="-3 -13 24 29" width="42" height="42">
-                      {tiles.map(({ x, z, left, right }, k) => (
-                        <polygon
-                          key={k}
-                          points={[
-                            [x - 3, z + 3],
-                            [x + 3, z + 3],
-                            [x + 3, z - 3 - right],
-                            [x - 3, z - 3 - left],
-                          ]
-                            .map((p) => p.join(","))
-                            .join(" ")}
-                        />
-                      ))}
-                    </svg>
+                    {t("Подъезд ", "Entry ")}
+                    {i + 1}
                   </button>
-                );
-              })}
-            </div>
+                ))}
+                {Array.from({ length: floors }, (_, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={floor === i + 1}
+                    onClick={() => F(i + 1)}
+                  >
+                    {i + 1}
+                    {t(" эт.", "F")}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="upgrades">
-              <button
-                aria-pressed={improved}
-                onClick={() => set(projectId(kind, form, seq, tier ^ 1))}
-              >
-                {improved ? "✓ " : ""}
-                {t("Отделка", "Finishes")}
-                <small>
-                  {solo
-                    ? t("Навесы и фонари", "Awnings & lights")
-                    : t("Навесы и зелень", "Awnings & plants")}
-                </small>
-              </button>
-              <button
-                aria-pressed={expanded}
-                onClick={() => set(projectId(kind, form, seq, tier ^ 2))}
-              >
-                {expanded ? "✓ " : ""}
-                {t("Расширение", "Extension")}
-                <small>
-                  +
-                  {num(
-                    Math.abs(
-                      area(plan) - area(projectId(kind, form, seq, tier ^ 2)),
-                    ),
-                  )}
-                </small>
-              </button>
-            </div>
-            <div className="spec">
-              <strong>{t("Планировка", "Layout")}</strong>
-              <button
-                onClick={() =>
-                  set(
-                    projectId(
-                      kind,
-                      form,
-                      Math.floor(Math.random() * 720),
-                      tier,
-                    ),
-                  )
-                }
-              >
-                ↻ {t("Перемешать", "Shuffle")}
-              </button>
-            </div>
-            <div
-              className="blueprint"
-              style={{
-                gridTemplateColumns:
-                  "repeat(" +
-                  (Math.max(...cells.map((c) => c.x)) / 6 + 1) +
-                  ",1fr)",
-              }}
-            >
-              {cells.map(({ x, z, id, left, right }, i) => (
+              {rooms.map((r, i) => (
                 <button
                   key={i}
-                  aria-pressed={i === index}
-                  onClick={() => select(i)}
-                  style={{
-                    gridColumn: x / 6 + 1,
-                    gridRow: z / 6 + 1,
-                    backgroundColor: colors[id],
-                    ...(peak && z === 0
-                      ? {
-                          height: (44 * (6 + peak)) / 6,
-                          paddingTop: (44 * peak) / 6,
-                          clipPath:
-                            "polygon(0 " +
-                            (100 * (peak - left)) / (6 + peak) +
-                            "%,100% " +
-                            (100 * (peak - right)) / (6 + peak) +
-                            "%,100% 100%,0 100%)",
-                        }
-                      : {}),
+                  aria-pressed={door === i}
+                  onClick={() => {
+                    D(i);
+                    show(true);
                   }}
                 >
-                  {index === i ? "● " : ""}
-                  {names[lang][id]}
-                  {entry.x === x && entry.z === z + 2.5 ? " ↑" : ""}
+                  {r}
+                  <small>
+                    {floor * 100 + i + 1}
+                    {site?.taken.includes(slot(section, floor, i)) ? " •" : ""}
+                  </small>
                 </button>
               ))}
             </div>
-            <label>
-              {t("Назначение", "Room type")}
-              <select
-                value={cells[index].id}
-                onChange={(e) => {
-                  const a = order(seq),
-                    j = a.indexOf(+e.target.value);
-                  [a[index], a[j]] = [a[j], a[index]];
-                  set(projectId(kind, form, encode(a), tier));
-                }}
-              >
-                {names[lang].map((n, i) => (
-                  <option value={i} key={i}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
+          </>
+        )}
+        {catalog ? (
+          <p>
+            {solo
+              ? t(
+                  "По проекту доступны пристройка, отделка и второй этаж.",
+                  "Approved options include an extension, facade and upper floor.",
+                )
+              : t(
+                  "По 4 квартиры на этаже. Расширение до 6 этажей и 2 подъездов.",
+                  "Four homes per floor. Up to 6 floors and 2 entrances.",
+                )}
+          </p>
+        ) : site?.ready ? (
+          <progress value={Math.max(0, 4000 - site.ready + now)} max={4000} />
+        ) : site?.mine ? (
+          <>
             <p>
-              {t(
-                "Герой начнёт в отмеченной комнате. Меняй её назначение списком. Стрелка отмечает вход.",
-                "Start in the selected room. Use the menu to change its role. The arrow marks the entrance.",
-              )}
+              {options.some(([a]) => upgrade(site, a))
+                ? t("Разрешённые улучшения", "Approved upgrades")
+                : t("Все улучшения выполнены", "All upgrades completed")}
             </p>
+            <div className="upgrades">
+              {options.map(
+                ([a, label]) =>
+                  upgrade(site, a) && (
+                    <button key={a} onClick={() => run(a)}>
+                      {label}
+                    </button>
+                  ),
+              )}
+            </div>
           </>
         ) : (
           <p>
             {t(
-              "Стартовая квартира. Выбери другой проект выше, чтобы расширить жильё и поменять планировку.",
-              "Starter home. Select a different design above for extensions and room layouts.",
+              "Только застройщик может менять дом.",
+              "Only the developer can upgrade this building.",
+            )}
+          </p>
+        )}
+        <div className="house-list">
+          {Array.from(
+            new Set([...(p.owned ?? []), p.lease?.site, p.site?.id]),
+          ).map(
+            (id) =>
+              id && (
+                <button
+                  key={id}
+                  aria-pressed={id === site?.id}
+                  onClick={() => run("open", 0, id)}
+                >
+                  №{id}
+                  {id === p.lease?.site ? " ⌂" : ""}
+                </button>
+              ),
+          )}
+          <input
+            inputMode="numeric"
+            placeholder={t("№ дома", "Site ID")}
+            value={code}
+            onChange={(e) =>
+              setCode(e.target.value.replace(/\D/g, "").slice(0, 9))
+            }
+          />
+          <button
+            onClick={() => run("open", 0, Number(code) || site?.id)}
+            disabled={!Number(code) && !site}
+          >
+            {code ? t("Найти", "Find") : t("Обновить", "Refresh")}
+          </button>
+        </div>
+        {(error || (pending && now - pending.time > 1800)) && (
+          <p>
+            {t(
+              "Изменение не подтверждено. Проверьте номер и доступность.",
+              "No confirmation. Check the number and availability.",
             )}
           </p>
         )}
         <div className="move">
-          <button className="action" onClick={() => apply(plan, index)}>
-            {t("Заселиться", "Move in")} · {num(area(plan))}
-          </button>
+          {catalog ? (
+            <button
+              className="action"
+              disabled={full}
+              onClick={() => run("build", draft)}
+            >
+              {full
+                ? t("Лимит участков", "Site limit")
+                : t("Начать стройку · 4 с", "Start building · 4 s")}
+            </button>
+          ) : site?.ready ? (
+            <button
+              className="action"
+              disabled={seconds > 0 || !site.mine}
+              onClick={() => run("finish")}
+            >
+              {seconds
+                ? t("Строится · ", "Building · ") + seconds
+                : t("Сдать дом", "Commission building")}
+            </button>
+          ) : home && solo && floors === 2 ? (
+            <button className="action" onClick={() => run("stairs")}>
+              {p.upstairs
+                ? t("На первый этаж", "Go downstairs")
+                : t("На второй этаж", "Go upstairs")}
+            </button>
+          ) : (
+            <button
+              className="action"
+              disabled={!!taken || p.upstairs}
+              onClick={() => run("move", address)}
+            >
+              {home
+                ? t("Вы дома", "Your home")
+                : taken
+                  ? t("Занято", "Occupied")
+                  : p.upstairs
+                    ? t("Сначала спуститесь", "Go downstairs first")
+                    : t("Заселиться", "Move in")}
+            </button>
+          )}
         </div>
       </section>
     </div>

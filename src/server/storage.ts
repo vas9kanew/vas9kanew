@@ -7,6 +7,7 @@ import { Pool } from "pg";
 import { atDoor } from "../shared/building.js";
 import { room, decide, type State, type Command } from "../shared/world.js";
 
+import { manage } from "./estate.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -17,6 +18,9 @@ const migrations = [
     CREATE TABLE logins (token text PRIMARY KEY,owner text NOT NULL REFERENCES accounts(owner),expires timestamptz NOT NULL);
     CREATE INDEX login_expiry ON logins(expires)`,
   "CREATE SEQUENCE apartment_unit AS integer",
+  `CREATE TABLE sites(id serial PRIMARY KEY,builder integer NOT NULL,plan integer NOT NULL,floors integer NOT NULL,sections integer NOT NULL DEFAULT 1,ready bigint NOT NULL);
+ CREATE TABLE leases(tenant integer PRIMARY KEY,site integer NOT NULL REFERENCES sites(id),slot integer NOT NULL, UNIQUE(site,slot))`,
+  "CREATE TABLE storeys(site integer PRIMARY KEY REFERENCES sites(id), contents jsonb NOT NULL)",
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -219,14 +223,28 @@ export function storage(connectionString: string) {
           )
         ).rows[0];
         if (!state) throw Error("Session expired");
+        // Recheck the commissioned height on departure, including after another owner has built up.
+        if (c.type === "exit" && state.player?.lease) {
+          const lease = state.player.lease;
+          const result = await db.query(
+            "SELECT floors FROM sites WHERE id=$1",
+            [lease.site],
+          );
+          lease.floors = result.rows[0].floors;
+        }
         // Reserve an address on approach so the doorway can stream the public landing.
         const first = c.type === "exit" && !state.player?.unit;
-        const event = decide(
-          first && state.player
-            ? { ...state, player: { ...state.player, unit: 1 } }
-            : state,
-          c,
-        );
+        const event =
+          c.type === "plan"
+            ? null
+            : c.type === "estate"
+              ? await manage(db, state, c)
+              : decide(
+                  first && state.player
+                    ? { ...state, player: { ...state.player, unit: 1 } }
+                    : state,
+                  c,
+                );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))

@@ -9,7 +9,12 @@ import {
   numberOf,
 } from "../shared/building.js";
 
-export function hall(unit: number, floor: number, plan = studio) {
+export function hall(
+  unit: number,
+  floor: number,
+  plan = studio,
+  lease?: import("../shared/layout.js").Player["lease"],
+) {
   const span = radius(plan),
     doors = doorPositions(plan),
     solo = detached(plan),
@@ -18,7 +23,7 @@ export function hall(unit: number, floor: number, plan = studio) {
     rear = new T.Group(),
     front = new T.Group();
   root.add(rear, front);
-  const home = residence({ unit, plan });
+  const home = residence({ unit, plan, lease });
   const palette = [0x326e65, 0x587490, 0xb65d44, 0x74638d];
   const trim = improved ? house.roof : palette[floor - 1],
     dark = 0x473433,

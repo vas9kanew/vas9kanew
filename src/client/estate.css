@@ -133,3 +133,45 @@ canvas.house-preview {
 .estate .move .action {
   width: 100%;
 }
+.estate input {
+  width: 82px;
+  min-width: 0;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid #c6a873;
+  background: #fff9ed;
+  font-size: 16px;
+  color: #463328;
+}
+.estate progress {
+  width: 100%;
+  accent-color: #256b60;
+}
+.estate button:disabled {
+  opacity: 0.58;
+}
+.estate .upgrades button {
+  padding: 5px;
+  font-size: 12px;
+}
+.estate .outlines svg {
+  display: block;
+  margin: auto;
+}
+.estate .outlines button {
+  flex: 1;
+  white-space: nowrap;
+}
+.room-key {
+  display: flex;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.room-key i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 4px;
+}

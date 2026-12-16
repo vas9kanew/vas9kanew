@@ -1,9 +1,10 @@
+import { isStudio } from "../shared/houses.js";
 import { transit, hallRoute, type Neighbor } from "./building.js";
 import { progress } from "./intro.js";
 import { parts, gear, gearCommand, equip } from "./gear.js";
 import { isFood, meal } from "./food.js";
 import { reserve, lifeAt, sleepDuration } from "./life.js";
-import { studio, starterFinish, flat, fits, rect } from "./flat.js";
+import { starterFinish, flat, fits, rect } from "./flat.js";
 import { things } from "./actions.js";
 import { validProject } from "./houses.js";
 import { entry, route, problem, validFinish } from "./flat.js";
@@ -45,11 +46,31 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (
+      fields === 5 &&
+      c.type === "estate" &&
+      typeof c.action === "string" &&
+      [
+        "build",
+        "open",
+        "finish",
+        "facade",
+        "extend",
+        "raise",
+        "annex",
+        "move",
+        "stairs",
+      ].includes(c.action) &&
+      [c.site, c.value].every(
+        (n) => Number.isSafeInteger(n) && n >= 0 && n <= 2147483647,
+      )
+    )
+      return c;
     if (fields === 2 && (c.type === "exit" || c.type === "wave")) return c;
     if (
       fields === 3 &&
       (c.type === "lift" || c.type === "selectFloor") &&
-      [1, 2, 3, 4].includes(c.floor)
+      [1, 2, 3, 4, 5, 6].includes(c.floor)
     )
       return c;
     if (fields === 3 && c.type === "enter" && [0, 1, 2, 3].includes(c.door))
@@ -71,18 +92,6 @@ export function parseCommand(raw: string): Command | null {
       c.room >= 0 &&
       c.room < 6 &&
       validFinish(c.finish)
-    )
-      return c;
-    if (
-      c.type === "plan" &&
-      Object.keys(c).length === 4 &&
-      Number.isInteger(c.plan) &&
-      c.plan >= 0 &&
-      validProject(c.plan) &&
-      (c.plan !== studio || c.index === 0) &&
-      Number.isInteger(c.index) &&
-      c.index >= 0 &&
-      c.index < 6
     )
       return c;
     if (
@@ -132,7 +141,7 @@ export function decide(
   | LightChanged
   | { type: "playerChanged"; revision: number; player: Player }
   | null {
-  if (c.revision !== state.revision) return null;
+  if (c.type === "estate" || c.revision !== state.revision) return null;
   if (c.type !== "setLamp") {
     const current: Player =
       state.player?.plan === undefined
@@ -197,16 +206,15 @@ export function decide(
       const decor = { ...p.decor },
         storage = { ...p.storage },
         used = { ...p.used };
-      if (c.plan === studio || p.plan === studio) {
-        if (p.plan === studio && decor[0]) storage.studio = decor[0];
-        if (p.plan !== studio) {
+      if (isStudio(c.plan) || isStudio(p.plan)) {
+        if (isStudio(p.plan) && decor[0]) storage.studio = decor[0];
+        if (!isStudio(p.plan)) {
           if (decor[0]) storage.lounge = decor[0];
           else delete storage.lounge;
         }
-        const first =
-          c.plan === studio
-            ? (storage.studio ?? starterFinish)
-            : storage.lounge;
+        const first = isStudio(c.plan)
+          ? (storage.studio ?? starterFinish)
+          : storage.lounge;
         if (first) decor[0] = first;
         else delete decor[0];
         for (const key of Object.keys(used))
@@ -215,7 +223,7 @@ export function decide(
       const slot = (c: import("./flat.js").Cell) =>
         [c.id, c.left, c.right].join("/");
       const previous = flat(
-        p.plan === studio ? (p.previousPlan ?? 0) : (p.plan ?? 0),
+        isStudio(p.plan) ? (p.previousPlan ?? 0) : (p.plan ?? 0),
       );
       for (const cell of flat(c.plan)) {
         const old = previous.find((q) => q.id === cell.id) ?? {
@@ -226,7 +234,7 @@ export function decide(
             right: 0,
           },
           f = decor[cell.id];
-        if (c.plan === studio) continue;
+        if (isStudio(c.plan)) continue;
         const saved = storage[slot(cell)];
         if (!saved && (!f || f.items.every((item) => fits(cell, rect(item)))))
           continue;
@@ -246,12 +254,11 @@ export function decide(
         shirt: p.shirt,
         life,
         plan: c.plan,
-        previousPlan:
-          c.plan === studio
-            ? p.plan === studio
-              ? p.previousPlan
-              : p.plan
-            : undefined,
+        previousPlan: isStudio(c.plan)
+          ? isStudio(p.plan)
+            ? p.previousPlan
+            : p.plan
+          : undefined,
         decor,
         storage,
         used,

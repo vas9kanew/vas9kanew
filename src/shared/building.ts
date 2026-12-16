@@ -1,10 +1,12 @@
-import { detached, studio } from "./houses.js";
+import { mixed, detached, studio } from "./houses.js";
 import { flat } from "./flat.js";
 import type { Player } from "./layout.js";
 import type { Look } from "./gear.js";
 
 export const levels = [1, 2, 3, 4];
 
+export const available = (p: Player) =>
+  Array.from({ length: p.lease?.floors ?? 4 }, (_, i) => i + 1);
 export function address(unit: number) {
   const index = unit - 1;
   return {
@@ -46,7 +48,7 @@ export function transit(
   const stationary = { ...p, path: undefined, until: 0 };
   if (c.type === "exit") {
     const dest = doorstep(p.plan ?? 0);
-    if (p.hall || !near(p, dest.x, dest.z)) return;
+    if (p.upstairs || p.hall || !near(p, dest.x, dest.z)) return;
     return {
       ...stationary,
       hall: { floor: home.floor, x: p.x, z: p.z },
@@ -61,7 +63,11 @@ export function transit(
     return { ...stationary, wave: now };
   }
   if (c.type === "lift" || c.type === "selectFloor") {
-    if (!near(p, 0) || !levels.includes(c.floor) || p.hall.floor === c.floor)
+    if (
+      !near(p, 0) ||
+      !available(p).includes(c.floor) ||
+      p.hall.floor === c.floor
+    )
       return;
     if (c.type === "selectFloor")
       return { ...stationary, hall: { ...p.hall, selected: c.floor } };
@@ -102,33 +108,39 @@ export function atDoor(p: Player) {
 }
 export function ahead(p?: Player) {
   if (!p?.unit || detached(p.plan)) return;
-  if (!p.hall) return address(p.unit).floor;
+  if (!p.hall) return residence(p).floor;
   if (near(p, 0))
     return (
       p.hall.selected ??
-      (p.hall.floor === levels.length ? levels.length - 1 : p.hall.floor + 1)
+      (p.hall.floor === available(p).length
+        ? available(p).length - 1
+        : p.hall.floor + 1)
     );
 }
 
 /** Match the apartment south edge with the north edge of the landing. */
-export function joinPoint(plan: number, unit: number) {
+export function joinPoint(plan: number, unit: number, lease?: Player["lease"]) {
   const entry = doorstep(plan);
   return {
-    x: entry.x - doorPositions(plan)[residence({ plan, unit }).door],
+    x: entry.x - doorPositions(plan)[residence({ plan, unit, lease }).door],
     z: entry.z + 0.5 + 2.625,
   };
 }
 
-export function residence(p: Pick<Player, "unit" | "plan">) {
+export function residence(p: Pick<Player, "unit" | "plan" | "lease">) {
+  if (p.lease)
+    return { block: p.lease.site, door: p.lease.door, floor: p.lease.floor };
   return detached(p.plan)
     ? { block: p.unit!, door: 0, floor: 1 }
     : address(p.unit!);
 }
 export function radius(plan = studio) {
+  if (mixed(plan)) return 32;
   if (detached(plan)) return 6;
   return 2 * (Math.max(...flat(plan).map((c) => c.x)) + 6) + 3;
 }
 export function doorPositions(plan = studio) {
+  if (mixed(plan)) return [-16.5, -10.5, 4.5, 22.5];
   if (detached(plan)) return [0];
 
   const width = (radius(plan) - 3) / 2;

@@ -1,3 +1,4 @@
+import { isStudio } from "../shared/houses.js";
 // Extra facade depth at each column boundary, in metres.
 export const profiles = [
   [2, 2, 2, 2],
@@ -110,7 +111,7 @@ export function contains(c: Cell, x: number, z: number, pad = 0) {
   );
 }
 export { studio } from "./houses.js";
-import { project, studio } from "./houses.js";
+import { mixed, detached, project } from "./houses.js";
 export const starterFinish: Finish = {
   paint: 0,
   floor: 0,
@@ -133,10 +134,42 @@ export const partitions = [
   { x: -1.9, z: 1.86, w: 2.2, d: 0.1 },
 ];
 export function flat(plan: number) {
-  if (plan === studio) return [{ id: 0, x: 0, z: 0, left: 0, right: 0 }];
+  if (isStudio(plan)) return [{ id: 0, x: 0, z: 0, left: 0, right: 0 }];
   const { form, base, house, expanded } = project(plan);
+  if (mixed(plan)) {
+    const door = plan % 100;
+    const ids =
+      door === 2
+        ? [1, 2, 4, 5, 0, 3]
+        : door === 1
+          ? [1, 4, 0, 3]
+          : [4, 1, 3, 0];
+    const columns = ids.length / 2;
+    const edge = [
+      [0, 0, 0, 0],
+      [0, 2, 2, 0],
+      [3, 0, 0, 3],
+    ][project(plan).kind - 5];
+    return ids.map((id, i) => ({
+      id,
+      x: 6 * (i % columns),
+      z: i < columns ? 0 : 6,
+      left: i < columns ? edge[i] : 0,
+      right: i < columns ? edge[i + 1] : 0,
+    }));
+  }
   const add = expanded ? house.extra : 0,
-    face = profiles[form - (shapes.length - profiles.length)];
+    face =
+      profiles[form - (shapes.length - profiles.length)] ??
+      (detached(plan)
+        ? [
+            [0, 2, 2, 0],
+            [0, 0, 3, 3, 0],
+            [3, 0, 0, 3],
+            [0, 3.46, 0, 1.5],
+            [1, 2, 3, 4],
+          ][project(plan).kind]
+        : undefined);
   const seq = order(base % 720),
     cells: Cell[] = [];
   shapes[form].split("/").forEach((row, z) =>
@@ -169,7 +202,7 @@ function grid(plan: number, decor?: Decor) {
   for (const cell of cells) {
     const { x, z, id } = cell;
     const boxes = (decor?.[id] ?? original(id)).items.map(rect);
-    if (plan === studio) boxes.push(...walls);
+    if (isStudio(plan)) boxes.push(...walls);
     for (let i = -5; i <= 5; i++)
       for (let j = Math.ceil(2 * (north(cell, i / 2) + 0.4)); j <= 5; j++) {
         const a = i / 2,
@@ -341,7 +374,7 @@ export function problem(
   const boxes = finish.items.map(rect);
   for (const [i, o] of boxes.entries()) {
     if (
-      plan === studio &&
+      isStudio(plan) &&
       walls.some((w) => !separated(w, o) && !separated(o, w))
     )
       return "overlap";
@@ -359,7 +392,7 @@ export function problem(
       if (open.has(n)) seen.add(n);
   if (
     !open.has(origin) ||
-    !(plan === studio ? [5, 3, 403, 603] : [5, -5, 1000, -1000]).every((n) =>
+    !(isStudio(plan) ? [5, 3, 403, 603] : [5, -5, 1000, -1000]).every((n) =>
       seen.has(origin + n),
     )
   )

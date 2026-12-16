@@ -7,7 +7,7 @@ import {
   doorPositions,
   numberOf,
   near,
-  levels,
+  available,
   type Neighbor,
 } from "../shared/building.js";
 import type { Player, Intent } from "../shared/layout.js";
@@ -33,13 +33,35 @@ export function Landing({
     doors = doorPositions(p.plan);
   if (!p.hall || !home) {
     return (
-      <button
-        className="exit-flat"
-        disabled={disabled}
-        onClick={() => send({ type: "exit" })}
-      >
-        {solo ? t("В сад →", "Garden →") : t("В подъезд →", "Exit →")}
-      </button>
+      <>
+        {solo && p.lease?.floors === 2 && (
+          <button
+            className="exit-flat stairs"
+            disabled={disabled}
+            onClick={() =>
+              send({
+                type: "estate",
+                action: "stairs",
+                site: p.lease!.site,
+                value: 0,
+              })
+            }
+          >
+            {p.upstairs
+              ? t("↓ Первый этаж", "↓ Downstairs")
+              : t("↑ Второй этаж", "↑ Upstairs")}
+          </button>
+        )}
+        {!p.upstairs && (
+          <button
+            className="exit-flat"
+            disabled={disabled}
+            onClick={() => send({ type: "exit" })}
+          >
+            {solo ? t("В сад →", "Garden →") : t("В подъезд →", "Exit →")}
+          </button>
+        )}
+      </>
     );
   }
   if (solo)
@@ -89,7 +111,9 @@ export function Landing({
     <section className="landing">
       <div className="landing-info">
         <b>
-          {t("Дом", "Block")} {home.block} · {t("Этаж", "Floor")} {level}
+          {t("Дом", "Block")} {home.block}{" "}
+          {p.lease && t("· Подъезд ", "· Entry ") + p.lease.section} ·{" "}
+          {t("Этаж", "Floor")} {level}
         </b>
         <span>
           {t("Моя квартира", "My home")} №{numberOf(home.floor, home.door)} ·{" "}
@@ -118,7 +142,7 @@ export function Landing({
         {elevator ? (
           <div className="levels">
             <b>{t("Лифт", "Lift")}</b>
-            {levels.map((f) => (
+            {available(p).map((f) => (
               <button
                 key={f}
                 aria-pressed={f === level}

@@ -67,7 +67,24 @@ export const houses = [
 ];
 export const studio = 20000;
 export const detached = (plan = studio) => plan >= 100000 && plan < 600000;
+export const mixed = (plan = 0) =>
+  plan >= 900500 && plan <= 900703 && plan % 100 < 4;
+export const isStudio = (plan?: number) =>
+  plan === studio || (mixed(plan) && plan! % 100 === 0);
+export const blockPlan = (kind: number, door = 0) => 900000 + kind * 100 + door;
 export function project(plan: number) {
+  if (mixed(plan)) {
+    const kind = Math.floor((plan - 900000) / 100);
+    return {
+      kind,
+      base: plan,
+      form: -2,
+      tier: 0,
+      improved: false,
+      expanded: false,
+      house: houses[kind],
+    };
+  }
   const code = Math.floor(plan / 100000),
     base = code ? plan % 20000 : plan;
   const form = base === studio ? -1 : Math.floor(base / 720);
@@ -100,7 +117,7 @@ export function projectId(
 }
 export function validProject(plan: number) {
   if (!Number.isSafeInteger(plan) || plan < 0) return false;
-  if (plan === studio) return true;
+  if (mixed(plan) || plan === studio) return true;
   const { kind, form, base, tier, house } = project(plan);
   return (
     !!house &&

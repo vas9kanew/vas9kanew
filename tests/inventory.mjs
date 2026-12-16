@@ -1,3 +1,4 @@
+import { designs } from "../build/shared/estate.js";
 import { chromium } from "playwright-core";
 import { things, approach } from "../build/shared/actions.js";
 import assert from "node:assert/strict";
@@ -58,7 +59,16 @@ try {
     console.log(name);
     await page.getByRole("button", { name, exact: true }).tap();
   };
-  await send({ type: "plan", plan: 0, index: 0 });
+  const built = await send({
+    type: "estate",
+    action: "build",
+    site: 0,
+    value: designs(0)[0],
+  });
+  const site = built.player.site.id;
+  await page.waitForTimeout(4200);
+  await send({ type: "estate", action: "finish", site, value: 0 });
+  await send({ type: "estate", action: "move", site, value: 1101 });
   await page.locator(".tool-toggle").tap();
   await near("sofa");
   const take = page.locator(".near .take", { hasText: "Диван" });

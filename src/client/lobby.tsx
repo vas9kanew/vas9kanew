@@ -1,3 +1,4 @@
+import { isStudio } from "../shared/houses.js";
 import React, { useState, useEffect, useRef } from "react";
 import { Portrait } from "./inventory.js";
 import {
@@ -11,7 +12,6 @@ import {
 import { spawn, type Player } from "../shared/layout.js";
 import { area } from "../shared/building.js";
 import { project } from "../shared/houses.js";
-import { studio } from "../shared/flat.js";
 import { gear, wardrobe } from "../shared/gear.js";
 import { language } from "./locale.js";
 import "./lobby.css";
@@ -245,7 +245,7 @@ export function Lobby({
           </div>
           <progress max={jobs.length} value={profile?.count ?? 0} />
           <p>
-            {!profile || profile.plan === studio
+            {!profile || isStudio(profile.plan)
               ? t("Студия · 36 м²", "Studio · 36 m²")
               : project(profile.plan).house[ru ? "ru" : "en"] +
                 " · " +

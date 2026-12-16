@@ -1,9 +1,9 @@
+import { isStudio } from "../shared/houses.js";
 import { doorstep } from "../shared/building.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  studio,
   partitions,
   flat,
   north,
@@ -32,7 +32,7 @@ export function apartment(plan: number, decor?: Decor) {
   const doors: { g: T.Group; x: number; z: number }[] = [];
   const bathroom = new T.Group(),
     panel = new T.Group();
-  if (plan === studio) {
+  if (isStudio(plan)) {
     const warmFill = new T.DirectionalLight(0xffe2c5, 0.64);
     warmFill.position.set(-1, 4, 5);
     root.add(warmFill, bathroom);
@@ -43,7 +43,7 @@ export function apartment(plan: number, decor?: Decor) {
   const village = new T.Group();
   root.add(village);
   let backdrop: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial> | undefined;
-  if (plan === studio) {
+  if (isStudio(plan)) {
     const sheet = document.createElement("canvas");
     sheet.width = sheet.height = 512;
     const ctx = sheet.getContext("2d")!;
@@ -244,7 +244,7 @@ export function apartment(plan: number, decor?: Decor) {
           box(0.42 * s, 1, -0.81, 0.78, 0.26, 0.54, white, 0.13);
         box(0, 0.88, 0.36, w + 0.08, 0.31, 1.72, green, 0.14);
         box(0, 1.04, 0.85, w + 0.1, 0.1, 0.54, gold, 0.05);
-        if (plan === studio) {
+        if (isStudio(plan)) {
           for (const z of [0.68, 0.74, 1.0])
             box(0, 1.092, z, w + 0.02, 0.012, 0.023, white);
           box(0, 1.09, -0.5, 0.56, 0.27, 0.39, red, 0.11);
@@ -365,7 +365,7 @@ export function apartment(plan: number, decor?: Decor) {
           box(0, 1.49, 0, 1.72, 1.05, 0.095, 0x282735, 0.04);
           box(0, 1.49, -0.055, 1.61, 0.94, 0.02, 0x34435a);
         }
-        if (plan === studio && kind === "fridge") {
+        if (isStudio(plan) && kind === "fridge") {
           box(
             -0.18,
             1.44,
@@ -390,7 +390,7 @@ export function apartment(plan: number, decor?: Decor) {
           box(0.27, 1.16, 0.54, 0.07, 0.07, 0.03, green, -1);
         }
         if (kind === "counter") {
-          if (plan === studio) {
+          if (isStudio(plan)) {
             box(0.49, 0.99, 0.06, 0.73, 0.06, 0.52, honey, 0.025);
             for (let j = 0; j < 3; j++)
               box(
@@ -518,7 +518,7 @@ export function apartment(plan: number, decor?: Decor) {
         }
       }
     }
-    if (plan === studio) {
+    if (isStudio(plan)) {
       X = Z = 0;
       group = furniture;
       shape(0, -0.28, 0, 6.24, 0.32, 6.24, wood, 0.085);
@@ -669,7 +669,7 @@ export function apartment(plan: number, decor?: Decor) {
           batch(group);
           continue;
         }
-        if (plan === studio && nz === -1) {
+        if (isStudio(plan) && nz === -1) {
           // Sunrise print over the headboard and a pair of linen curtains.
           shape(-1.93, 1.97, 0.12, 1.25, 0.9, 0.09, wood, 0.03);
           shape(-1.93, 1.97, 0.17, 1.14, 0.8, 0.04, white);
@@ -800,7 +800,7 @@ export function apartment(plan: number, decor?: Decor) {
             0.1,
             0.85,
           );
-      if (plan === studio)
+      if (isStudio(plan))
         panel.position.z =
           -1.1 *
           T.MathUtils.clamp(
@@ -890,7 +890,7 @@ export function apartment(plan: number, decor?: Decor) {
       lit.sort((a, b) => dist(a) - dist(b));
       bulbs.forEach((b, i) => {
         b.intensity = lit[i]
-          ? (plan === studio ? 2.6 : 6) * lit[i].material.emissiveIntensity
+          ? (isStudio(plan) ? 2.6 : 6) * lit[i].material.emissiveIntensity
           : 0;
         if (lit[i]) b.position.copy(lit[i].position);
       });

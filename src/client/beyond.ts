@@ -2,13 +2,15 @@ import * as T from "three";
 import { hall } from "./hall.js";
 import { apartment } from "./flat.js";
 import { detached, shellId, studio } from "../shared/houses.js";
-import { residence, levels, joinPoint } from "../shared/building.js";
+import { residence, available, joinPoint } from "../shared/building.js";
 import type { Player } from "../shared/layout.js";
 
 // The building stays resident. Only the local player's apartment ever exists here.
 export function building(scene: T.Scene) {
   const floors = new Map<number, ReturnType<typeof hall>>();
-  let unit = 0,
+  let lease: Player["lease"],
+    levels: number[] = [],
+    unit = 0,
     active = studio,
     signature = "",
     room: ReturnType<typeof apartment> | undefined,
@@ -16,7 +18,7 @@ export function building(scene: T.Scene) {
   function get(f: number) {
     let layer = floors.get(f);
     if (!layer) {
-      layer = hall(unit, f, active);
+      layer = hall(unit, f, active, lease);
       layer.root.visible = false;
       scene.add(layer.root);
       floors.set(f, layer);
@@ -31,11 +33,17 @@ export function building(scene: T.Scene) {
     }
   }
   function mount(p: Player) {
-    if (unit !== (p.unit ?? 0) || shellId(active) !== shellId(p.plan)) {
+    if (
+      JSON.stringify(lease) !== JSON.stringify(p.lease) ||
+      unit !== (p.unit ?? 0) ||
+      shellId(active) !== shellId(p.plan)
+    ) {
       cancelAnimationFrame(queued);
       for (const floor of floors.values()) floor.dispose();
       floors.clear();
       unit = p.unit ?? 0;
+      lease = p.lease;
+      levels = available(p);
       active = p.plan ?? 0;
       if (unit && !detached(active)) queued = requestAnimationFrame(warm);
     }
@@ -50,13 +58,13 @@ export function building(scene: T.Scene) {
     for (const layer of floors.values()) layer.root.visible = false;
     const home = unit ? residence(p).floor : 0,
       level = p.hall?.floor ?? home;
-    const shift = unit ? joinPoint(plan, unit) : { x: 0, z: 0 };
+    const shift = unit ? joinPoint(plan, unit, lease) : { x: 0, z: 0 };
     const landing = level ? get(level) : undefined;
     room.root.visible = level === home;
     room.root.position.set(p.hall ? -shift.x : 0, 0, p.hall ? -shift.z : 0);
     if (landing) {
       landing.root.position.set(p.hall ? 0 : shift.x, 0, p.hall ? 0 : shift.z);
-      landing.root.visible = true;
+      landing.root.visible = !p.upstairs;
     }
     return { room, landing, shift };
   }

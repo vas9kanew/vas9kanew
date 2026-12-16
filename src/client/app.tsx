@@ -1,5 +1,6 @@
+import { isStudio } from "../shared/houses.js";
 import { project, detached } from "../shared/houses.js";
-import { address, numberOf } from "../shared/building.js";
+import { residence, numberOf } from "../shared/building.js";
 import { Landing } from "./landing.js";
 import type { Neighbor } from "../shared/building.js";
 import { Lobby, Guide } from "./lobby.js";
@@ -18,7 +19,7 @@ import { capacity, gameTime, lifeAt } from "../shared/life.js";
 import { actions, things, approach } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
 import { type Player } from "../shared/layout.js";
-import { studio, type Furnish } from "../shared/flat.js";
+import { type Furnish } from "../shared/flat.js";
 import { Editor } from "./editor.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -310,7 +311,7 @@ function App({
                 ? ru
                   ? "За дверью"
                   : "Beyond the door"
-                : plan === studio
+                : isStudio(plan)
                   ? ru
                     ? "Студия"
                     : "Studio"
@@ -318,8 +319,8 @@ function App({
                     ? project(plan).house[lang] +
                       " №" +
                       numberOf(
-                        address(resident.unit).floor,
-                        address(resident.unit).door,
+                        residence(resident).floor,
+                        residence(resident).door,
                       )
                     : t.place}
           </small>
@@ -548,16 +549,10 @@ function App({
       {editing && (
         <Editor
           lang={lang}
-          initial={plan}
+          now={now}
+          player={resident}
           close={() => edit(false)}
-          apply={(plan, index) => {
-            act.current({ type: "plan", plan, index });
-            edit(false);
-            if (!top) {
-              mode(true);
-              scene.current?.toggle();
-            }
-          }}
+          apply={(cmd) => act.current(cmd)}
         />
       )}
       <button
@@ -713,7 +708,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.6c</h2>
+        <h2>{t.settings} · 0.0.6d</h2>
         <label>
           {t.language}
           <select

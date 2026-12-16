@@ -1,5 +1,5 @@
+import { isStudio } from "../shared/houses.js";
 import {
-  studio,
   partitions,
   flat,
   rect,
@@ -92,7 +92,7 @@ function clearReach(
   toX: number,
   toZ: number,
 ) {
-  if (plan !== studio) return true;
+  if (!isStudio(plan)) return true;
   return !partitions.some((w) => {
     const vertical = w.w < w.d;
     const delta = vertical ? toX - x : toZ - z;
