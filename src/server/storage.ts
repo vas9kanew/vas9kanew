@@ -4,6 +4,7 @@ import { gear } from "../shared/gear.js";
 import { spawn, type Player } from "../shared/layout.js";
 import { lifeAt } from "../shared/life.js";
 import { Pool } from "pg";
+import { atDoor } from "../shared/building.js";
 import { room, decide, type State, type Command } from "../shared/world.js";
 
 const migrations = [
@@ -212,7 +213,7 @@ export function storage(connectionString: string) {
           )
         ).rows[0];
         if (!state) throw Error("Session expired");
-        // Only allocate an address after an accepted first crossing.
+        // Reserve an address on approach so the doorway can stream the public landing.
         const first = c.type === "exit" && !state.player?.unit;
         const event = decide(
           first && state.player
@@ -220,17 +221,23 @@ export function storage(connectionString: string) {
             : state,
           c,
         );
-        if (first && event?.type === "playerChanged") {
+        if (
+          event?.type === "playerChanged" &&
+          (first || (!event.player.unit && atDoor(event.player)))
+        ) {
           const unit = (
             await db.query("SELECT nextval('apartment_unit')::int AS unit")
           ).rows[0].unit;
-          const crossing = decide(
-            { ...state, player: { ...state.player!, unit } },
-            c,
-          );
-          if (crossing?.type !== "playerChanged")
-            throw Error("Invalid crossing");
-          event.player = crossing.player;
+          if (!first) event.player.unit = unit;
+          else {
+            const crossing = decide(
+              { ...state, player: { ...state.player!, unit } },
+              c,
+            );
+            if (crossing?.type !== "playerChanged")
+              throw Error("Invalid crossing");
+            event.player = crossing.player;
+          }
         }
         if (!event) return { state, event };
         const next = {

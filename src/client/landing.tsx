@@ -1,5 +1,7 @@
 import React from "react";
 import {
+  rideMs,
+  ahead,
   address,
   doors,
   numberOf,
@@ -43,6 +45,18 @@ export function Landing({
     );
   }
   const level = p.hall.floor;
+  if (!p.path && p.until > now)
+    return (
+      <section className="landing">
+        <div className="hall-panel riding" role="status">
+          <b>{t("В пути…", "In transit…")}</b>
+          <span>
+            {t("Лифт на этаж", "Lift to floor")} {level}
+          </span>
+          <progress max={rideMs} value={rideMs - (p.until - now)} />
+        </div>
+      </section>
+    );
   const walk = (x: number) => send({ type: "walk", x, z: -1 });
   const at = doors.findIndex((x) => near(p, x));
   const elevator = near(p, 0);
@@ -86,7 +100,8 @@ export function Landing({
                 key={f}
                 aria-pressed={f === level}
                 disabled={disabled || f === level}
-                onClick={() => send({ type: "lift", floor: f })}
+                data-destination={f === ahead(p)}
+                onClick={() => send({ type: "selectFloor", floor: f })}
               >
                 {f}
                 {f === home.floor ? " •" : ""}
@@ -111,15 +126,27 @@ export function Landing({
             ) : null}
           </div>
         )}
-        <button
-          className="hello"
-          disabled={disabled || now - (p.wave ?? 0) < 3000}
-          onClick={() => send({ type: "wave" })}
-        >
-          {now - (p.wave ?? 0) < 3000
-            ? t("Привет отправлен", "Sent!")
-            : t("Поздороваться", "Say hello")}
-        </button>
+        {elevator ? (
+          <button
+            className="home"
+            disabled={disabled}
+            onClick={() => send({ type: "lift", floor: ahead(p)! })}
+          >
+            {!p.path && p.until > now
+              ? t("В пути…", "In transit…")
+              : t("Войти в лифт → ", "Take lift → ") + ahead(p)}
+          </button>
+        ) : (
+          <button
+            className="hello"
+            disabled={disabled || now - (p.wave ?? 0) < 3000}
+            onClick={() => send({ type: "wave" })}
+          >
+            {now - (p.wave ?? 0) < 3000
+              ? t("Привет отправлен", "Sent!")
+              : t("Поздороваться", "Say hello")}
+          </button>
+        )}
       </div>
     </section>
   );

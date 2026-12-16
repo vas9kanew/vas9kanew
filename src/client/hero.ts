@@ -7,6 +7,9 @@ export function hero(
   scene: T.Object3D,
   draw: (x: number, z: number) => void,
   arrived: (ready: boolean) => void,
+  register?: (
+    pose: (depth: number, stride: number, heading: number) => void,
+  ) => void,
 ) {
   const root = new T.Group();
   scene.add(root);
@@ -14,6 +17,15 @@ export function hero(
   root.add(figure);
   const legs: T.Mesh[] = [],
     arms: T.Mesh[] = [];
+  register?.((depth, stride, heading) => {
+    root.position.set(0, 0, -1 - depth * 0.94);
+    root.rotation.y = heading;
+    legs.forEach((m, i) => {
+      m.position.z = (i ? -1 : 1) * stride * 0.14;
+      m.position.y = 0.35 + Math.abs(stride) * 0.04;
+      arms[i].position.z = -m.position.z;
+    });
+  });
   let appearance = "";
   function dress(g: Gear) {
     const l = g.look;

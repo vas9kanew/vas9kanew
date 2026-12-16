@@ -1,8 +1,10 @@
+import { ahead } from "../shared/building.js";
 import { room, type State, type Reply, type Command } from "../shared/world.js";
 export function connect(
   slot: number,
   scope: string,
   neighbors: (list: import("../shared/building.js").Neighbor[]) => void,
+  beyond: (list: import("../shared/building.js").Neighbor[]) => void,
   update: (state: State | null, busy: boolean) => void,
 ) {
   let socket: WebSocket,
@@ -15,6 +17,7 @@ export function connect(
     busy = true;
     state = null;
     neighbors([]);
+    beyond([]);
     update(null, true);
     window.setTimeout(open, delay);
     delay = Math.min(delay * 2, 10000);
@@ -44,12 +47,14 @@ export function connect(
         const msg: Reply = JSON.parse(e.data);
         if (msg.type === "neighbors") {
           if (state?.player?.hall?.floor === msg.floor) neighbors(msg.list);
+          else if (ahead(state?.player) === msg.floor) beyond(msg.list);
           return;
         }
         if (msg.type !== "snapshot") return socket.close();
         if (state && msg.state.revision < state.revision) return;
         clearTimeout(timer);
         delay = 800;
+        if (ahead(state?.player) !== ahead(msg.state.player)) beyond([]);
         state = msg.state;
         busy = false;
         update(state, false);

@@ -1,3 +1,5 @@
+import { beyond } from "./beyond.js";
+import { rideMs } from "../shared/building.js";
 import { hall } from "./hall.js";
 import { visitors } from "./neighbors.js";
 import { doors } from "../shared/building.js";
@@ -98,6 +100,47 @@ export function view(
     on = true,
     x = 0,
     z = 0;
+  const stream = beyond(renderer, draw);
+  let pose: (depth: number, stride: number, heading: number) => void;
+  let pending: import("../shared/building.js").Neighbor[] = [];
+  let journey:
+    | { start: number; old: ReturnType<typeof hall>; direction: number }
+    | undefined;
+  function ride(now: number) {
+    if (!journey || !("open" in model)) return;
+    const { old, start, direction } = journey;
+    const t = Math.max(0, (now - start) / rideMs),
+      ease = (a: number, b: number) => T.MathUtils.smoothstep(t, a, b);
+    const entry = ease(0.13, 0.31),
+      exit = ease(0.69, 0.87);
+    old.open(ease(0, 0.13) - ease(0.31, 0.43));
+    model.open(ease(0.57, 0.69) - ease(0.87, 1));
+    old.root.visible = t < 0.5;
+    model.root.visible = t >= 0.5;
+    const offset =
+      direction * 6 * (t < 0.5 ? ease(0.43, 0.5) : ease(0.5, 0.57) - 1);
+    old.root.position.y = model.root.position.y = -offset;
+    pose(
+      entry - exit,
+      Math.sin((entry + exit) * Math.PI * 4),
+      Math.PI * (1 - ease(0.4, 0.6)),
+    );
+    actor.visible = t < 0.41 || t > 0.59;
+    crowd.visible = t > 0.58;
+    const zoom = ease(0, 0.18) - ease(0.82, 1);
+    camera.zoom = 1 + zoom * 0.49;
+    camera.updateProjectionMatrix();
+    if (t >= 1) {
+      old.dispose();
+      journey = undefined;
+      stream.prepare(current);
+      stream.people(pending);
+      pending = [];
+      controls.enabled = true;
+      arrived(true);
+      renderer.shadowMap.needsUpdate = true;
+    } else draw();
+  }
   let reveal = 0;
   function frameStudio(t: number) {
     const dist = Math.max(12.35, 10.08 / camera.aspect + 2.45) * (1 + 0.09 * t);
@@ -157,6 +200,8 @@ export function view(
             scene.fog.near = camera.position.distanceTo(controls.target) + 12;
             scene.fog.far = scene.fog.near + 50;
           }
+          ride(now);
+          if (stream.paint() && "refreshDoor" in model) model.refreshDoor();
           renderer.render(scene, camera);
         }
       });
@@ -169,7 +214,10 @@ export function view(
     controls.update();
     draw();
   }
-  const visitorsHere = visitors(scene, draw);
+  const actor = new T.Group(),
+    crowd = new T.Group();
+  scene.add(actor, crowd);
+  const visitorsHere = visitors(crowd, draw);
   function hallwayTarget(a: number) {
     return overview
       ? T.MathUtils.clamp(a, -3.35, 3.35) *
@@ -177,15 +225,16 @@ export function view(
       : a;
   }
   const person = hero(
-    scene,
+    actor,
     (a, b) => {
       x = a;
       z = b;
-      if (current.hall) focus(hallwayTarget(a), 0.88, overview ? -0.18 : b);
+      if (current.hall) focus(hallwayTarget(a), overview ? -0.18 : b, 0.88);
       else if (!trial && !overview) focus(x, z, 0.66);
       draw();
     },
     arrived,
+    (fn) => (pose = fn),
   );
   function reset() {
     reveal = 0;
@@ -244,6 +293,7 @@ export function view(
   };
   canvas.onpointerup = (e) => {
     if (
+      journey ||
       trial ||
       !model ||
       !start.length ||
@@ -321,6 +371,10 @@ export function view(
   return {
     reset,
     visitorsHere,
+    beyond(list: import("../shared/building.js").Neighbor[]) {
+      if (journey) pending = list;
+      else stream.people(list);
+    },
     time,
     preview(room?: number) {
       reveal = 0;
@@ -359,16 +413,44 @@ export function view(
       draw();
     },
     player(p?: Player, serverNow?: number) {
+      if (journey) {
+        if (
+          p?.hall?.floor === current.hall?.floor &&
+          p?.until === current.until
+        )
+          return;
+        ride(journey.start + rideMs + 1);
+      }
       const next = p?.hall ? -10 - p.hall.floor : (p?.plan ?? 0),
         changed = next !== id;
       const version = p?.hall ? String(p.unit) : JSON.stringify(p?.decor ?? {});
       if (changed || signature !== version) {
         signature = version;
-        model?.dispose();
+        if (
+          model &&
+          "open" in model &&
+          current.hall &&
+          p?.hall &&
+          changed &&
+          p.until > (serverNow ?? Date.now()) &&
+          !p.path &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          journey = {
+            old: model,
+            start: performance.now(),
+            direction: Math.sign(p.hall.floor - current.hall.floor),
+          };
+          controls.enabled = false;
+        } else model?.dispose();
         if (changed) visitorsHere([]);
         model = p?.hall
-          ? hall(p.unit!, p.hall.floor)
-          : apartment(next, p?.decor);
+          ? stream.take(p.unit!, p.hall.floor)
+          : apartment(
+              next,
+              p?.decor,
+              document.querySelector<HTMLCanvasElement>(".beyond canvas"),
+            );
         scene.add(model.root);
         model.skyline(windows);
         id = next;
@@ -376,6 +458,7 @@ export function view(
         renderer.shadowMap.needsUpdate = true;
       }
       current = p?.plan === undefined ? { ...spawn, x: 0, z: 0, plan: 0 } : p;
+      if (!journey) stream.prepare(p);
       model.apply(current.used ?? {}, on, current.x, current.z);
       draw();
       person(
@@ -387,6 +470,7 @@ export function view(
       );
       if (changed) {
         reset();
+        if (journey) arrived(false);
         if (
           id === studio &&
           overview &&

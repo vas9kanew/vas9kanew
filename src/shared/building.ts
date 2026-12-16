@@ -23,6 +23,7 @@ export function doorstep(plan: number) {
 }
 export type HallAction =
   | { type: "exit" }
+  | { type: "selectFloor"; floor: number }
   | { type: "lift"; floor: number }
   | { type: "enter"; door: number }
   | { type: "wave" };
@@ -59,14 +60,17 @@ export function transit(
     if ((p.wave ?? 0) + 3000 > now) return;
     return { ...stationary, wave: now };
   }
-  if (c.type === "lift") {
+  if (c.type === "lift" || c.type === "selectFloor") {
     if (!near(p, 0) || !levels.includes(c.floor) || p.hall.floor === c.floor)
       return;
+    if (c.type === "selectFloor")
+      return { ...stationary, hall: { ...p.hall, selected: c.floor } };
     return {
       ...stationary,
+      until: now + rideMs,
       x: 0,
       z: -1,
-      hall: { ...p.hall, floor: c.floor },
+      hall: { ...p.hall, selected: undefined, floor: c.floor },
       wave: undefined,
     };
   }
@@ -89,4 +93,19 @@ export function hallRoute(p: Player, to: { x: number; z: number }) {
   const x = Math.round(to.x * 2) / 2,
     z = Math.round(to.z * 2) / 2;
   return x === p.x && z === p.z ? [] : [{ x, z }];
+}
+
+export const rideMs = 3400;
+export function atDoor(p: Player) {
+  const point = doorstep(p.plan ?? 0);
+  return !p.hall && near(p, point.x, point.z);
+}
+export function ahead(p?: Player) {
+  if (!p?.unit) return;
+  if (!p.hall) return atDoor(p) ? address(p.unit).floor : undefined;
+  if (near(p, 0))
+    return (
+      p.hall.selected ??
+      (p.hall.floor === levels.length ? levels.length - 1 : p.hall.floor + 1)
+    );
 }

@@ -4,7 +4,7 @@ import { spawn } from "../shared/layout.js";
 import { gear } from "../shared/gear.js";
 import type { Neighbor } from "../shared/building.js";
 
-export function visitors(scene: T.Scene, draw: () => void) {
+export function visitors(scene: T.Object3D, draw: () => void) {
   function make() {
     const group = new T.Group();
     scene.add(group);

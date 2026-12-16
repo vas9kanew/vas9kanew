@@ -28,7 +28,7 @@ export const layout = template(base.id, {});
 export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
   unit?: number;
-  hall?: { floor: number; x: number; z: number };
+  hall?: { selected?: number; floor: number; x: number; z: number };
   wave?: number;
   name?: string;
   completed?: import("./intro.js").Job[];

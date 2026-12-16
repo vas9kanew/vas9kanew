@@ -45,7 +45,11 @@ export function parseCommand(raw: string): Command | null {
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
     if (fields === 2 && (c.type === "exit" || c.type === "wave")) return c;
-    if (fields === 3 && c.type === "lift" && [1, 2, 3, 4].includes(c.floor))
+    if (
+      fields === 3 &&
+      (c.type === "lift" || c.type === "selectFloor") &&
+      [1, 2, 3, 4].includes(c.floor)
+    )
       return c;
     if (fields === 3 && c.type === "enter" && [0, 1, 2, 3].includes(c.door))
       return c;
@@ -139,6 +143,7 @@ export function decide(
       c.type === "exit" ||
       c.type === "enter" ||
       c.type === "lift" ||
+      c.type === "selectFloor" ||
       c.type === "wave"
     ) {
       const moved = transit(p, c, now);

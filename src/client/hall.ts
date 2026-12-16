@@ -177,7 +177,13 @@ export function hall(unit: number, floor: number) {
         Math.PI / 4;
   }
   wall(0, 1.47, -2.12, 2.02, 2.94, 0.33, dark, 0.04);
+  const panels = [new T.Group(), new T.Group()];
+  rear.add(...panels);
+  wall(0, 1.23, -1.948, 1.65, 2.46, 0.02, 0x25353a);
+  for (const y of [0.21, 1.04, 2.27])
+    wall(0, y, -1.925, 1.59, 0.058, 0.025, y === 2.27 ? 0xffde82 : gold);
   for (const s of [-1, 1]) {
+    const wall = box.bind(null, panels[s === 1 ? 1 : 0]);
     wall(s * 0.425, 1.26, -1.91, 0.83, 2.52, 0.14, 0x637b7a, 0.025);
     for (const u of [0.09, 0.74])
       wall(s * u, 1.26, -1.82, 0.036, 2.44, 0.04, gold);
@@ -306,6 +312,12 @@ export function hall(unit: number, floor: number) {
   return {
     root,
     cells: [{ id: 0, x: 0, z: 0, left: 0, right: 0 }],
+    open(t: number) {
+      for (const [i, panel] of panels.entries()) {
+        panel.scale.x = 1 - 0.95 * t;
+        panel.position.x = (i ? 1 : -1) * 0.8 * t;
+      }
+    },
     apply() {},
     slide() {},
     skyline() {},

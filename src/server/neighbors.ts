@@ -1,4 +1,4 @@
-import { address, type Neighbor } from "../shared/building.js";
+import { ahead, address, type Neighbor } from "../shared/building.js";
 import { gear } from "../shared/gear.js";
 import type { Player } from "../shared/layout.js";
 
@@ -12,28 +12,76 @@ export function presence(
     Array.from(floors.get(zone) ?? [])
       .filter(([key]) => key !== owner)
       .map(([, entry]) => entry.public);
+  const watching = new Map<string, string>(),
+    audiences = new Map<string, Set<string>>();
+  function unwatch(owner: string) {
+    const key = watching.get(owner);
+    if (!key) return;
+    watching.delete(owner);
+    const set = audiences.get(key)!;
+    set.delete(owner);
+    if (!set.size) audiences.delete(key);
+  }
+  function preview(owner: string) {
+    const key = watching.get(owner);
+    return key
+      ? { floor: Number(key.split("/")[1]), list: list(key, owner) }
+      : undefined;
+  }
+  function watch(owner: string, p?: Player) {
+    const floor = ahead(p),
+      key = floor && p?.unit ? address(p.unit).block + "/" + floor : undefined;
+    if (key === watching.get(owner)) return;
+    unwatch(owner);
+    if (!key || !floor) return;
+    watching.set(owner, key);
+    if (!audiences.has(key)) audiences.set(key, new Set());
+    audiences.get(key)!.add(owner);
+    publish(owner, floor, list(key, owner));
+  }
   function notify(zone: string) {
+    for (const owner of audiences.get(zone) ?? [])
+      publish(owner, Number(zone.split("/")[1]), list(zone, owner));
     for (const [owner, entry] of floors.get(zone) ?? [])
       publish(owner, entry.floor, list(zone, owner));
   }
+  const arriving = new Map<string, ReturnType<typeof setTimeout>>();
   function leave(owner: string) {
+    clearTimeout(arriving.get(owner));
+    arriving.delete(owner);
+    unwatch(owner);
     const old = current.get(owner);
     if (!old) return;
     current.delete(owner);
     const group = floors.get(old.zone)!;
     group.delete(owner);
     if (!group.size) floors.delete(old.zone);
-    else notify(old.zone);
+    notify(old.zone);
   }
   function update(owner: string, p?: Player) {
     if (!p?.hall || !p.unit) {
-      leave(owner);
+      if (current.has(owner)) leave(owner);
+      watch(owner, p);
       return [];
+    }
+    // Do not announce passengers to the destination until the cabin arrives.
+    if (!p.path && p.until > Date.now()) {
+      leave(owner);
+      const key = address(p.unit).block + "/" + p.hall.floor;
+      arriving.set(
+        owner,
+        setTimeout(() => {
+          arriving.delete(owner);
+          update(owner, p);
+        }, p.until - Date.now()),
+      );
+      return list(key, owner);
     }
     const { floor } = p.hall,
       zone = address(p.unit).block + "/" + floor;
     const previous = current.get(owner);
     if (previous?.zone !== zone) leave(owner);
+    watch(owner, p);
     const entry = {
       zone,
       floor,
@@ -57,5 +105,5 @@ export function presence(
       notify(zone);
     return list(zone, owner);
   }
-  return { update, leave };
+  return { update, leave, preview };
 }

@@ -135,6 +135,8 @@ export async function launch(
               rooms.get(owner)!.add(ws);
               send(ws, { type: "snapshot", state });
               const list = neighbors.update(owner, state.player);
+              const extra = neighbors.preview(owner);
+              if (extra) send(ws, { type: "neighbors", ...extra });
               if (state.player?.hall)
                 send(ws, {
                   type: "neighbors",

@@ -15,7 +15,11 @@ import {
   type Decor,
 } from "../shared/flat.js";
 import { city } from "./city.js";
-export function apartment(plan: number, decor?: Decor) {
+export function apartment(
+  plan: number,
+  decor?: Decor,
+  doorView?: HTMLCanvasElement | null,
+) {
   const root = new T.Group(),
     cells = flat(plan),
     entrance = doorstep(plan);
@@ -28,6 +32,7 @@ export function apartment(plan: number, decor?: Decor) {
     gold = 0xffbb37,
     blue = 0x40768a;
   const mats = new Map<number, T.MeshStandardMaterial>();
+  let leaf: T.Group | undefined, portal: T.CanvasTexture | undefined;
   const doors: { g: T.Group; x: number; z: number }[] = [];
   const bathroom = new T.Group(),
     panel = new T.Group();
@@ -655,6 +660,23 @@ export function apartment(plan: number, decor?: Decor) {
         outside.push({ g: group, x: delta / 6 || nx, z: nz });
         if (nz === 1 && x === entrance.x && z + 2.5 === entrance.z) {
           shape(0, 1.42, 0, 1.64, 2.84, 0.16, paint);
+          batch(group);
+          if (doorView) {
+            portal = new T.CanvasTexture(doorView);
+            portal.colorSpace = T.SRGBColorSpace;
+            portal.repeat.x = 0.27;
+            portal.offset.x = 0.365;
+            const window = new T.Mesh(
+              new T.PlaneGeometry(1.35, 2.28),
+              new T.MeshBasicMaterial({ map: portal }),
+            );
+            window.position.set(0, 1.15, 0.09);
+            group.add(window);
+          }
+          leaf = new T.Group();
+          group.add(leaf);
+          group = leaf;
+          leaf.position.z = 0.07;
           shape(0, 1.15, 0.1, 1.36, 2.3, 0.1, green, 0.04);
           for (const y of [0.59, 1.66])
             shape(0, y, 0.17, 1.1, 0.91, 0.055, 0x286860, 0.035);
@@ -785,7 +807,18 @@ export function apartment(plan: number, decor?: Decor) {
 
     cells,
     skyline,
+    refreshDoor() {
+      if (portal) portal.needsUpdate = true;
+    },
     slide(x: number, z: number) {
+      if (leaf)
+        leaf.position.x =
+          -1.44 *
+          T.MathUtils.smoothstep(
+            1.1 - Math.hypot(x - entrance.x, z - entrance.z),
+            0.1,
+            0.85,
+          );
       if (plan === studio)
         panel.position.z =
           -1.1 *
@@ -883,6 +916,7 @@ export function apartment(plan: number, decor?: Decor) {
       return moving;
     },
     dispose() {
+      portal?.dispose();
       backdrop?.material.map?.dispose();
       root.traverse((m) => {
         if (m instanceof T.Mesh) {

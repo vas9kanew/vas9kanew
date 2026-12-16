@@ -1,4 +1,4 @@
-import { address, numberOf } from "../shared/building.js";
+import { ahead, address, numberOf } from "../shared/building.js";
 import { Landing } from "./landing.js";
 import type { Neighbor } from "../shared/building.js";
 import { Lobby, Guide } from "./lobby.js";
@@ -198,6 +198,7 @@ function App({
       : ["Morning", "Day", "Evening", "Night"]
   )[phase];
   const t = locales[lang];
+  const [watchers, showWatchers] = useState<Neighbor[]>([]);
   const [neighbors, showNeighbors] = useState<Neighbor[]>([]);
   const [ready, arrived] = useState(false);
   const available = ready
@@ -242,6 +243,10 @@ function App({
       (list) => {
         showNeighbors(list);
         scene.current?.visitorsHere(list);
+      },
+      (list) => {
+        showWatchers(list);
+        scene.current?.beyond(list);
       },
       (state, b) => {
         lock(b);
@@ -292,6 +297,32 @@ function App({
       className={resident.hall ? "in-hall" : sleeping ? "sleeping" : undefined}
     >
       <canvas ref={canvas} aria-label={t.place} />
+      <aside
+        className="beyond"
+        hidden={
+          !ahead(resident) ||
+          !!status ||
+          sleeping ||
+          editing ||
+          decorating ||
+          !!panel ||
+          !!fridge ||
+          tools ||
+          !!(resident.hall && !resident.path && resident.until > now)
+        }
+      >
+        <canvas width={768} height={324} />
+        <b>
+          {resident.hall
+            ? ru
+              ? "Этаж"
+              : "Floor"
+            : ru
+              ? "За дверью · этаж"
+              : "Outside · floor"}{" "}
+          {ahead(resident)} <span>● {watchers.length}</span>
+        </b>
+      </aside>
       <header>
         <div className="mark" aria-label={label}>
           <span aria-hidden="true">{["◒", "☀", "◓", "☾"][phase]}</span>
@@ -615,7 +646,9 @@ function App({
         <Landing
           ru={ru}
           p={resident}
-          disabled={effectiveBusy || !ready}
+          disabled={
+            effectiveBusy || !ready || !!(resident.hall && resident.until > now)
+          }
           now={now}
           neighbors={neighbors}
           send={(c) => interact.current(c)}
@@ -702,7 +735,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.6</h2>
+        <h2>{t.settings} · 0.0.6a</h2>
         <label>
           {t.language}
           <select

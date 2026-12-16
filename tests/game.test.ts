@@ -740,3 +740,36 @@ test("private doors, lift proximity and floor-scoped neighbors", () => {
   expect(near.update("a", other)).toEqual([]);
   expect(near.update("b", { ...hall, unit: 2 })).toEqual([]);
 });
+import { ahead, rideMs } from "../src/shared/building.js";
+test("a doorway watches one public floor without revealing its occupant", () => {
+  const events: { owner: string; floor: number; names: string[] }[] = [];
+  const pool = presence((owner, floor, list) =>
+    events.push({ owner, floor, names: list.map((a) => a.name) }),
+  );
+  const p = { ...spawn, name: "Аня", x: 0, z: 2.5, unit: 1, plan: studio };
+  const hall = transit({ ...p, unit: 2, name: "Боря" }, { type: "exit" }, 100)!;
+  pool.update("private", p);
+  expect(pool.update("b", hall)).toEqual([]);
+  expect(events).toContainEqual({
+    owner: "private",
+    floor: 1,
+    names: ["Боря"],
+  });
+  expect(pool.preview("private")?.list).toHaveLength(1);
+  pool.leave("b");
+  expect(events.at(-1)).toEqual({ owner: "private", floor: 1, names: [] });
+  pool.update("private", { ...p, z: 0 });
+  expect(pool.preview("private")).toBeUndefined();
+  expect(transit(hall, { type: "selectFloor", floor: 3 }, 100)).toBeUndefined();
+  const lift = { ...hall, x: 0 };
+  expect(ahead(lift)).toBe(2);
+  const chosen = transit(lift, { type: "selectFloor", floor: 3 }, 100)!;
+  pool.update("b", chosen);
+  expect(pool.preview("b")?.floor).toBe(3);
+  const ride = transit(chosen, { type: "lift", floor: 3 }, 100)!;
+  expect(ride.until).toBe(100 + rideMs);
+  expect(transit(ride, { type: "lift", floor: 2 }, 200)).toBeUndefined();
+  expect(
+    parseCommand('{"type":"selectFloor","floor":5,"revision":1}'),
+  ).toBeNull();
+});
