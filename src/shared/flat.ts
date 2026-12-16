@@ -109,7 +109,30 @@ export function contains(c: Cell, x: number, z: number, pad = 0) {
     z >= north(c, x) + pad * Math.hypot(1, (c.right - c.left) / 6)
   );
 }
+export const studio = 20000;
+export const starterFinish: Finish = {
+  paint: 0,
+  floor: 0,
+  items: [
+    ["bed", -1.99, -1.57, 0],
+    ["lamp", -0.72, -2.45, 0],
+    ["counter", 0.78, -2.43, 0],
+    ["fridge", 2.4, -2.37, 0],
+    ["chest", -2.52, 0.75, 3],
+    ["bench", -1.72, 2.45, 0],
+    ["wc", 2.36, 1.26, 0],
+    ["sink", 2, 2.45, 2],
+  ],
+};
+// Local wall runs, shared by geometry, paths and furniture validation.
+export const partitions = [
+  { x: 1.9, z: 0.55, w: 2.2, d: 0.12 },
+  { x: 0.8, z: 0.75, w: 0.12, d: 0.4 },
+  { x: 0.8, z: 2.55, w: 0.12, d: 0.9 },
+  { x: -1.9, z: 1.86, w: 2.2, d: 0.1 },
+];
 export function flat(plan: number) {
+  if (plan === studio) return [{ id: 0, x: 0, z: 0, left: 0, right: 0 }];
   const face =
     profiles[Math.floor(plan / 720) - (shapes.length - profiles.length)];
   const seq = order(plan % 720),
@@ -144,6 +167,7 @@ function grid(plan: number, decor?: Decor) {
   for (const cell of cells) {
     const { x, z, id } = cell;
     const boxes = (decor?.[id] ?? original(id)).items.map(rect);
+    if (plan === studio) boxes.push(...walls);
     for (let i = -5; i <= 5; i++)
       for (let j = Math.ceil(2 * (north(cell, i / 2) + 0.4)); j <= 5; j++) {
         const a = i / 2,
@@ -255,6 +279,13 @@ export function rect([k, x, z, r]: Piece) {
   return { k, x, z, w, d, angle, c: Math.cos(angle), s: Math.sin(angle) };
 }
 type Rect = ReturnType<typeof rect>;
+const walls = partitions.map((o) => ({
+  ...o,
+  k: "wall",
+  angle: 0,
+  c: 1,
+  s: 0,
+}));
 function blocked(o: Rect, x: number, z: number) {
   const a = x - o.x,
     b = z - o.z;
@@ -303,9 +334,15 @@ export function problem(
   decor?: Decor,
 ) {
   if (!validFinish(finish)) return "limit";
-  const center = flat(plan).find((c) => c.id === room)!;
+  const center = flat(plan).find((c) => c.id === room);
+  if (!center) return "edge";
   const boxes = finish.items.map(rect);
   for (const [i, o] of boxes.entries()) {
+    if (
+      plan === studio &&
+      walls.some((w) => !separated(w, o) && !separated(o, w))
+    )
+      return "overlap";
     if (!fits(center, o)) return "edge";
     if (boxes.slice(i + 1).some((b) => !separated(o, b) && !separated(b, o)))
       return "overlap";
@@ -320,7 +357,9 @@ export function problem(
       if (open.has(n)) seen.add(n);
   if (
     !open.has(origin) ||
-    ![5, -5, 1000, -1000].every((n) => seen.has(origin + n))
+    !(plan === studio ? [5, 3, 403, 603] : [5, -5, 1000, -1000]).every((n) =>
+      seen.has(origin + n),
+    )
   )
     return "door";
   if (!seen.has(key(player.x * 2, player.z * 2))) return "hero";

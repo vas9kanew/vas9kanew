@@ -1,6 +1,8 @@
 import { currentRoom, suggestSpot } from "../shared/gear.js";
 import React, { useRef, useState } from "react";
 import {
+  studio,
+  partitions,
   catalogue,
   flat,
   rect,
@@ -281,8 +283,8 @@ export function Decorator({
               ? t("Куда поставить?", "Choose a spot")
               : t("Обстановка", "Decor")}
           </strong>
-          {placing ? (
-            <b>{names[lang][room]}</b>
+          {placing || plan === studio ? (
+            <b>{plan === studio ? t("Студия", "Studio") : names[lang][room]}</b>
           ) : (
             <select
               aria-label={t("Комната", "Room")}
@@ -374,6 +376,17 @@ export function Decorator({
                     fill: "none",
                   }}
                 />
+                {plan === studio &&
+                  partitions.map((w, i) => (
+                    <rect
+                      key={i}
+                      x={3 + w.x - w.w / 2}
+                      y={3 + w.z - w.d / 2}
+                      width={w.w}
+                      height={w.d}
+                      style={{ fill: "#644331", stroke: "none" }}
+                    />
+                  ))}
                 {cells
                   .filter((c) => Math.hypot(cell.x - c.x, cell.z - c.z) === 6)
                   .map((c) => {

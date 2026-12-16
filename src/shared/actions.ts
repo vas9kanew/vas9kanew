@@ -1,4 +1,6 @@
 import {
+  studio,
+  partitions,
   flat,
   rect,
   contains,
@@ -82,6 +84,26 @@ export const actions: Record<string, [number, string, string, string, string]> =
       "Close drawer",
     ],
   };
+// A nearby fixture across a solid partition still requires walking through the doorway.
+function clearReach(
+  plan: number | undefined,
+  x: number,
+  z: number,
+  toX: number,
+  toZ: number,
+) {
+  if (plan !== studio) return true;
+  return !partitions.some((w) => {
+    const vertical = w.w < w.d;
+    const delta = vertical ? toX - x : toZ - z;
+    if (!delta) return false;
+    const t = (vertical ? w.x - x : w.z - z) / delta;
+    if (t <= 0 || t >= 1) return false;
+    return vertical
+      ? Math.abs(z + (toZ - z) * t - w.z) < w.d / 2
+      : Math.abs(x + (toX - x) * t - w.x) < w.w / 2;
+  });
+}
 export function things(p: Player) {
   return flat(p.plan ?? 0).flatMap((c) =>
     (p.decor?.[c.id] ?? original(c.id)).items.map((item, i) => {
@@ -92,7 +114,9 @@ export function things(p: Player) {
         key = c.id + ":" + i;
       const distance = gap(box, p.x - c.x, p.z - c.z);
       const near =
-        contains(c, p.x - c.x, p.z - c.z, 0.01) && distance <= actions[kind][0];
+        contains(c, p.x - c.x, p.z - c.z, 0.01) &&
+        distance <= actions[kind][0] &&
+        clearReach(p.plan, p.x, p.z, x, z);
       return { box, angle, key, kind, x, z, w, d, near, distance, c };
     }),
   );
@@ -107,7 +131,11 @@ export function approach(p: Player, key: string) {
         z = o.c.z + j / 2;
       if (!contains(o.c, i / 2, j / 2, 0.4)) continue;
       const edge = gap(o.box, i / 2, j / 2);
-      if (edge >= 0.32 && edge <= actions[o.kind][0])
+      if (
+        edge >= 0.32 &&
+        edge <= actions[o.kind][0] &&
+        clearReach(p.plan, x, z, o.x, o.z)
+      )
         candidates.push({
           x,
           z,

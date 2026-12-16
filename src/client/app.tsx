@@ -1,5 +1,5 @@
 import { Lobby, Guide } from "./lobby.js";
-import { residents, type Job } from "../shared/intro.js";
+import { jobs, progress, type Job } from "../shared/intro.js";
 import { Inventory, TakeButton } from "./inventory.js";
 import { gear, bonus } from "../shared/gear.js";
 import { Fridge } from "./fridge.js";
@@ -14,7 +14,7 @@ import { capacity, gameTime, lifeAt } from "../shared/life.js";
 import { actions, things, approach } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
 import { type Player } from "../shared/layout.js";
-import { type Furnish } from "../shared/flat.js";
+import { studio, type Furnish } from "../shared/flat.js";
 import { Editor } from "./editor.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,7 +38,23 @@ function Icon({ name }: { name: keyof typeof paths }) {
     </svg>
   );
 }
-function App({ slot, scope }: { slot: number; scope: string }) {
+function App({
+  slot,
+  scope,
+  guest,
+}: {
+  slot: number;
+  scope: string;
+  guest: boolean;
+}) {
+  const [expanded, expand] = useState(false),
+    [tools, openTools] = useState(false);
+  const [declined, later] = useState(false);
+  const offer = useRef<HTMLDialogElement>(null);
+  function register() {
+    location.hash = "register";
+    location.reload();
+  }
   const [lang, choose] = useState(
     language(localStorage.lang, navigator.language),
   );
@@ -117,6 +133,37 @@ function App({ slot, scope }: { slot: number; scope: string }) {
   }, [notice]);
   const [fridge, openFridge] = useState<string | null>(null);
   const [moodHelp, showMoodHelp] = useState(false);
+  const done = progress({ ...resident, life });
+  const complete = done.size === jobs.length;
+  const next = jobs.find((j) => !done.has(j[0]));
+  useEffect(() => {
+    if (
+      guest &&
+      complete &&
+      !declined &&
+      !panel &&
+      !fridge &&
+      !status &&
+      !sleeping &&
+      !busy &&
+      !editing &&
+      !decorating &&
+      !document.querySelector("dialog[open]")
+    )
+      offer.current?.showModal();
+  }, [
+    guest,
+    complete,
+    declined,
+    panel,
+    fridge,
+    status,
+    sleeping,
+    busy,
+    editing,
+    decorating,
+    now,
+  ]);
   const equipment = gear(resident);
   const styleBonus = bonus(equipment.look);
   const feeling = mood(life.nutrition, life.hunger, life.energy, styleBonus);
@@ -220,7 +267,7 @@ function App({ slot, scope }: { slot: number; scope: string }) {
     scene.current?.quality(high);
   }, [high]);
   return (
-    <main className={sleeping ? "sleeping" : undefined}>
+    <main data-tools={tools} className={sleeping ? "sleeping" : undefined}>
       <canvas ref={canvas} aria-label={t.place} />
       <header>
         <div className="mark" aria-label={label}>
@@ -229,85 +276,153 @@ function App({ slot, scope }: { slot: number; scope: string }) {
         </div>
         <div>
           <small>
-            {t.place} №{plan + 1} · 0.0.5
+            {plan === studio
+              ? ru
+                ? "Студия"
+                : "Studio"
+              : t.place + " №" + (plan + 1)}
           </small>
-          <h1>{residents[slot].name[ru ? 0 : 1]}</h1>
+          <h1>{resident.name}</h1>
         </div>
       </header>
+      <button
+        className="tool-toggle"
+        aria-expanded={tools}
+        aria-label={ru ? "Меню квартиры" : "Home menu"}
+        onClick={() => openTools(!tools)}
+      >
+        {tools ? "×" : "☰"}
+      </button>
+      <dialog className="join" ref={offer} onClose={() => later(true)}>
+        <small>{ru ? "Первый день" : "First day"} · 6/6</small>
+        <h2>{ru ? "С новосельем!" : "Welcome home!"}</h2>
+        <p>
+          {ru
+            ? "Создай аккаунт, чтобы сохранить героя, квартиру и все вещи и продолжить с другого устройства."
+            : "Create an account to keep your character, home and items across devices."}
+        </p>
+        <button className="action" onClick={register}>
+          {ru ? "Зарегистрироваться" : "Register"}
+        </button>
+        <button onClick={() => offer.current?.close()}>
+          {ru ? "Позже" : "Later"}
+        </button>
+      </dialog>
       {!status && (
         <aside
           className="life"
+          data-open={expanded}
           aria-label={ru ? "Состояние героя" : "Character status"}
         >
-          {(
-            [
-              [100 - life.hunger, ru ? "Сытость" : "Satiety"],
-              [life.energy, ru ? "Энергия" : "Energy"],
-              [life.health, ru ? "Здоровье" : "Health"],
-            ] as const
-          ).map(([value, title]) => (
-            <label key={title}>
-              {title} <b>{Math.round(value)}%</b>
-              <meter min={0} max={100} value={value} />
-            </label>
-          ))}
-          <div className="mood-line">
-            <span id="mood-label">{ru ? "Настроение" : "Mood"}</span>
-            <button
-              type="button"
-              aria-label={
-                ru ? "Почему такое настроение?" : "What affects mood?"
-              }
-              aria-expanded={moodHelp}
-              aria-controls={moodHelp ? "mood-help" : undefined}
-              onClick={() => showMoodHelp(!moodHelp)}
-            >
-              ?
-            </button>
-            <b>{feeling.value}%</b>
-            <meter
-              aria-labelledby="mood-label"
-              min={0}
-              max={100}
-              value={feeling.value}
-            />
-          </div>
-          {moodHelp && (
-            <ul id="mood-help">
-              {styleBonus > 0 && (
-                <li>
-                  {ru ? "Одежда" : "Outfit"} +{styleBonus}%
-                </li>
-              )}
-              {feeling.deficit.map((v) => {
-                const products = Object.values(foods)
-                  .filter((f) => (f.vitamins as readonly string[]).includes(v))
-                  .map((f) => (ru ? f.ru : f.en));
-                return (
-                  <li key={v}>
-                    {ru ? "Не хватает витамина" : "Low vitamin"}{" "}
-                    {ru ? vitaminNames[v] : v}. {products.join(", ")}.
+          <button
+            className="vitals"
+            aria-label={ru ? "Показатели" : "Vitals"}
+            aria-expanded={expanded}
+            onClick={() => expand(!expanded)}
+          >
+            {expanded ? (
+              ru ? (
+                "Свернуть  ⌃"
+              ) : (
+                "Collapse  ⌃"
+              )
+            ) : (
+              <>
+                <span>♥</span>
+                {Math.round(life.health)}% ⌄
+              </>
+            )}
+          </button>
+          {expanded && (
+            <>
+              {" "}
+              {(
+                [
+                  [100 - life.hunger, ru ? "Сытость" : "Satiety"],
+                  [life.energy, ru ? "Энергия" : "Energy"],
+                  [life.health, ru ? "Здоровье" : "Health"],
+                ] as const
+              ).map(([value, title]) => (
+                <label key={title}>
+                  {title} <b>{Math.round(value)}%</b>
+                  <meter min={0} max={100} value={value} />
+                </label>
+              ))}
+              <div className="mood-line">
+                <span id="mood-label">{ru ? "Настроение" : "Mood"}</span>
+                <button
+                  type="button"
+                  aria-label={
+                    ru ? "Почему такое настроение?" : "What affects mood?"
+                  }
+                  aria-expanded={moodHelp}
+                  aria-controls={moodHelp ? "mood-help" : undefined}
+                  onClick={() => showMoodHelp(!moodHelp)}
+                >
+                  ?
+                </button>
+                <b>{feeling.value}%</b>
+                <meter
+                  aria-labelledby="mood-label"
+                  min={0}
+                  max={100}
+                  value={feeling.value}
+                />
+              </div>
+              {moodHelp && (
+                <ul id="mood-help">
+                  {styleBonus > 0 && (
+                    <li>
+                      {ru ? "Одежда" : "Outfit"} +{styleBonus}%
+                    </li>
+                  )}
+                  {feeling.deficit.map((v) => {
+                    const products = Object.values(foods)
+                      .filter((f) =>
+                        (f.vitamins as readonly string[]).includes(v),
+                      )
+                      .map((f) => (ru ? f.ru : f.en));
+                    return (
+                      <li key={v}>
+                        {ru ? "Не хватает витамина" : "Low vitamin"}{" "}
+                        {ru ? vitaminNames[v] : v}. {products.join(", ")}.
+                      </li>
+                    );
+                  })}
+                  {feeling.repeats && (
+                    <li>
+                      {ru
+                        ? "Герою надоело одно и то же блюдо."
+                        : "Your character is tired of eating the same dish."}
+                    </li>
+                  )}
+                  <li>
+                    {ru
+                      ? `Для хорошего настроения достаточно сытости от ${comfort.satiety}% и энергии от ${comfort.energy}%.`
+                      : `Aim for at least ${comfort.satiety}% satiety and ${comfort.energy}% energy.`}
                   </li>
-                );
-              })}
-              {feeling.repeats && (
-                <li>
-                  {ru
-                    ? "Герою надоело одно и то же блюдо."
-                    : "Your character is tired of eating the same dish."}
-                </li>
+                </ul>
               )}
-              <li>
-                {ru
-                  ? `Для хорошего настроения достаточно сытости от ${comfort.satiety}% и энергии от ${comfort.energy}%.`
-                  : `Aim for at least ${comfort.satiety}% satiety and ${comfort.energy}% energy.`}
-              </li>
-            </ul>
+            </>
           )}
           {sleeping ? (
             <p>{ru ? "Герой спит…" : "Sleeping…"}</p>
           ) : (
-            <Guide ru={ru} player={{ ...resident, life }} go={guide} />
+            <Guide
+              compact={!expanded}
+              ru={ru}
+              player={{ ...resident, life }}
+              go={guide}
+            />
+          )}
+          {!expanded && next && !sleeping && !panel && !fridge && (
+            <p key={next[0]} className="first-hint">
+              {next[0] === "walk"
+                ? ru
+                  ? "Нажми на пол, чтобы пройти"
+                  : "Tap the floor to walk"
+                : (ru ? "↑ Задание · " : "↑ Task · ") + next[ru ? 1 : 2]}
+            </p>
           )}
           {notice && <p role="status">{notice}</p>}
         </aside>
@@ -397,8 +512,8 @@ function App({ slot, scope }: { slot: number; scope: string }) {
           apply={(plan, index) => {
             act.current({ type: "plan", plan, index });
             edit(false);
-            if (top) {
-              mode(false);
+            if (top !== (plan === studio)) {
+              mode(plan === studio);
               scene.current?.toggle();
             }
           }}
@@ -567,8 +682,13 @@ function App({ slot, scope }: { slot: number; scope: string }) {
           </select>
         </label>
         <p>{t.help}</p>
+        {guest && (
+          <button onClick={register}>
+            {ru ? "Зарегистрироваться" : "Register"}
+          </button>
+        )}
         <button className="action" onClick={() => location.reload()}>
-          {ru ? "Сменить героя" : "Switch character"}
+          {ru ? "В главное меню" : "Main menu"}
         </button>
       </dialog>
     </main>
@@ -577,6 +697,8 @@ function App({ slot, scope }: { slot: number; scope: string }) {
 const root = createRoot(document.getElementById("root")!);
 root.render(
   <Lobby
-    enter={(slot, scope) => root.render(<App slot={slot} scope={scope} />)}
+    enter={(slot, scope, guest) =>
+      root.render(<App guest={guest} slot={slot} scope={scope} />)
+    }
   />,
 );

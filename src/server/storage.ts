@@ -1,4 +1,5 @@
-import { residents } from "../shared/intro.js";
+import { initialLook } from "../shared/intro.js";
+import { studio, starterFinish } from "../shared/flat.js";
 import { gear } from "../shared/gear.js";
 import { spawn, type Player } from "../shared/layout.js";
 import { lifeAt } from "../shared/life.js";
@@ -72,7 +73,8 @@ export function storage(connectionString: string) {
             z: 0,
             shirt: 0,
             until: 0,
-            plan: 0,
+            plan: studio,
+            decor: { 0: starterFinish },
             life: lifeAt(undefined, Date.now()),
           },
         ],
@@ -85,14 +87,58 @@ export function storage(connectionString: string) {
         )
       ).rows[0];
     },
-    async register(login: string, owner: string, salt: string, secret: string) {
-      return (
-        await pool.query(
-          "INSERT INTO accounts VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+    register: (
+      login: string,
+      owner: string,
+      salt: string,
+      secret: string,
+      guest?: string,
+    ) =>
+      transaction(async (db) => {
+        const inserted = await db.query(
+          "INSERT INTO accounts VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
           [login, owner, salt, secret],
+        );
+        if (!inserted.rowCount) return false;
+        if (guest) {
+          const moved = await db.query(
+            "UPDATE rooms SET owner_hash=$2 WHERE owner_hash=$1",
+            [guest, owner],
+          );
+          if (!moved.rowCount) throw Error("Guest session expired");
+        }
+        return true;
+      }),
+    customize: (owner: string, name: string, face: number) =>
+      transaction(async (db) => {
+        const row = (
+          await db.query<{ player: Player; revision: number }>(
+            "SELECT player,revision FROM rooms WHERE owner_hash=$1 FOR UPDATE",
+            [owner],
+          )
+        ).rows[0];
+        if (!row) return false;
+        const player = row.player ?? spawn;
+        const equipment = gear(player);
+        if (player.name === name && equipment.look.face === face) return true;
+        const next = {
+          ...player,
+          name,
+          gear: { ...equipment, look: { ...equipment.look, face } },
+        };
+        if (
+          row.revision === 0 &&
+          !player.name &&
+          player.plan === 0 &&
+          !player.decor
         )
-      ).rowCount;
-    },
+          Object.assign(next, { plan: studio, decor: { 0: starterFinish } });
+        await db.query(
+          "UPDATE rooms SET player=$2,revision=revision+1 WHERE owner_hash=$1",
+          [owner, next],
+        );
+        return true;
+      }),
     async signIn(token: string, owner: string) {
       await pool.query("DELETE FROM logins WHERE expires<=now()");
       await pool.query(
@@ -109,6 +155,19 @@ export function storage(connectionString: string) {
           [token],
         )
       ).rows[0];
+    },
+    async restoreLegacy(owner: string, oldKeys: string[]) {
+      // If only an older secondary character exists, retain its full save.
+      await transaction(async (db) => {
+        await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [owner]);
+        await db.query(
+          `UPDATE rooms SET owner_hash=$1
+           WHERE owner_hash=(SELECT owner_hash FROM rooms WHERE owner_hash=ANY($2)
+             ORDER BY revision DESC,owner_hash LIMIT 1)
+           AND NOT EXISTS(SELECT 1 FROM rooms WHERE owner_hash=$1)`,
+          [owner, oldKeys],
+        );
+      });
     },
     async profiles(keys: string[]) {
       return (
@@ -128,9 +187,10 @@ export function storage(connectionString: string) {
             ...spawn,
             x: 0,
             z: 0,
-            plan: 0,
+            plan: studio,
+            decor: { 0: starterFinish },
             life: lifeAt(undefined, Date.now()),
-            gear: { ...gear(spawn), look: residents[slot].look },
+            gear: { ...gear(spawn), look: initialLook },
           },
         ],
       ),

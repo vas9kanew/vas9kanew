@@ -638,3 +638,142 @@ main.sleeping:after {
   font-size: 12px;
   white-space: nowrap;
 }
+.name-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.name-field input {
+  min-width: 0;
+  flex: 1;
+  font: 16px system-ui;
+  border: 1px solid #dbc6a7;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #453221;
+  padding: 9px 12px;
+}
+.avatar span,
+header h1 {
+  max-width: min(44vw, 220px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tool-toggle {
+  position: absolute;
+  z-index: 3;
+  right: var(--gap);
+  top: max(env(safe-area-inset-top), var(--gap));
+  font-size: 23px;
+}
+main[data-tools="false"] :is(.perspective, .settings, .edit, .pack-open),
+main:has(.returnStudio) .tool-toggle {
+  display: none;
+}
+main[data-tools="true"] .settings {
+  right: calc(var(--gap) + 60px);
+}
+.life[data-open="false"] {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  max-width: 50vw;
+}
+.life .vitals,
+.life[data-open="false"] .guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  font-size: 12px;
+  height: 37px;
+  line-height: 1;
+  gap: 4px;
+  padding: 0 10px;
+  border-radius: 18px;
+  margin: 0;
+}
+.life .vitals span {
+  color: #ffa086;
+  font-size: 16px;
+}
+.life[data-open="true"] .vitals {
+  height: 28px;
+  width: 100%;
+  margin-bottom: 6px;
+  background: #ffffff18;
+}
+.life[data-open="false"] p {
+  background: #33261dda;
+  padding: 7px 10px;
+  border-radius: 12px;
+  margin: 0;
+  color: #fff1cf;
+}
+.life[data-open="false"] .first-hint {
+  animation: fadeHint 1s 7s forwards;
+}
+@keyframes fadeHint {
+  to {
+    opacity: 0;
+  }
+}
+.join button {
+  width: 100%;
+  margin: 4px auto;
+}
+.join h2 {
+  margin-top: 12px;
+}
+@media (max-width: 500px) {
+  .lobby .roster button {
+    font-size: 12px;
+  }
+  .selection h1 {
+    font-size: 26px;
+  }
+  .life[data-open="false"] {
+    width: 50vw;
+  }
+  .tool-toggle {
+    height: 44px;
+    min-width: 44px;
+  }
+  .near .object-actions .action {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .near .object-actions .take {
+    height: 32px;
+  }
+}
+
+.life[data-open="false"] .guide {
+  width: auto;
+}
+.life[data-open="false"] .first-hint {
+  font-size: 12px;
+}
+.life[data-open="false"] {
+  max-width: calc(100vw - 95px);
+  width: 175px;
+}
+main[data-tools="true"] .life[data-open="false"] {
+  width: 155px;
+}
+@media (max-height: 530px) {
+  .life[data-open="true"] {
+    max-height: 55dvh;
+    overflow: auto;
+    pointer-events: auto;
+    touch-action: pan-y;
+  }
+}

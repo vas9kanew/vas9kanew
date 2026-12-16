@@ -2,7 +2,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { Express, Request } from "express";
 import express from "express";
 import type { storage } from "./storage.js";
-import { residents, progress, type Profile } from "../shared/intro.js";
+import { validName, progress, type Profile } from "../shared/intro.js";
 import { gear } from "../shared/gear.js";
 import { lifeAt } from "../shared/life.js";
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -10,7 +10,7 @@ export const character = (owner: string, slot: number) =>
   slot === 0 ? owner : hash("character/" + slot + "/" + owner);
 export function slotOf(url: string) {
   if (url === "/play") return 0;
-  const match = /^\/play\?slot=([012])&scope=[a-f0-9]{64}$/.exec(url);
+  const match = /^\/play\?slot=(0)&scope=[a-f0-9]{64}$/.exec(url);
   return match ? Number(match[1]) : -1;
 }
 const derive = (password: string, salt: string) =>
@@ -93,9 +93,22 @@ export function accounts(
         const secret = await derive(password, salt);
         const owner = user?.owner ?? randomBytes(32).toString("hex");
         if (action === "register") {
+          const guestIdentity = await identity(req);
+          if (guestIdentity?.account) return res.sendStatus(403);
+          if (
+            guestIdentity &&
+            req.body.scope !== hash("scope/" + guestIdentity.owner)
+          )
+            return res.sendStatus(403);
           if (
             user ||
-            !(await db.register(name, owner, salt, secret.toString("hex")))
+            !(await db.register(
+              name,
+              owner,
+              salt,
+              secret.toString("hex"),
+              guestIdentity?.owner,
+            ))
           )
             return res.sendStatus(409);
         } else if (
@@ -117,20 +130,35 @@ export function accounts(
     if (action === "check" || action === "choose") {
       if (req.body.scope !== scope) return res.sendStatus(403);
       if (action === "check") return res.sendStatus(204);
-      if (!Number.isInteger(slot) || slot < 0 || slot >= residents.length)
+      if (
+        slot !== 0 ||
+        !validName(req.body.name) ||
+        ![0, 1, 2].includes(req.body.face)
+      )
         return res.sendStatus(400);
       if (!id.account && !(await db.read(id.owner))) return res.sendStatus(401);
       await db.ensure(character(id.owner, slot), slot);
+      if (!(await db.customize(id.owner, req.body.name, req.body.face)))
+        return res.sendStatus(401);
       return res.sendStatus(204);
     }
     if (action !== "list") return res.sendStatus(400);
     const profiles: Profile[] = [];
-    const keys = residents.map((_, i) => character(id.owner, i));
-    for (const { owner_hash, player } of await db.profiles(keys)) {
+    const keys = [id.owner];
+    let rows = await db.profiles(keys);
+    if (id.account && !rows.length) {
+      await db.restoreLegacy(id.owner, [
+        character(id.owner, 1),
+        character(id.owner, 2),
+      ]);
+      rows = await db.profiles(keys);
+    }
+    for (const { owner_hash, player } of rows) {
       if (!player) continue;
       const slot = keys.indexOf(owner_hash);
       profiles.push({
         slot,
+        name: player.name,
         look: gear(player).look,
         count: progress({ ...player, life: lifeAt(player.life, Date.now()) })
           .size,

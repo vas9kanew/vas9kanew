@@ -591,7 +591,7 @@ test("mirror and cooler require proximity, snack is portable and single use", ()
 });
 
 test.skipIf(!database)(
-  "accounts share a hero across sessions, isolate slots and revoke logout",
+  "a single hero syncs across account sessions and logout revokes one",
   async () => {
     const origin = "http://localhost:3000";
     const server = await launch(database!, origin, 0);
@@ -623,43 +623,75 @@ test.skipIf(!database)(
       expect(
         (await post("choose", one, { slot: 1, scope: "invalid" })).status,
       ).toBe(403);
-      for (const slot of [0, 1])
-        expect((await post("choose", one, { scope, slot })).status).toBe(204);
+      expect(
+        (await post("choose", one, { slot: 1, scope, name: "Test", face: 1 }))
+          .status,
+      ).toBe(400);
+      expect(
+        (await post("choose", one, { slot: 0, scope, name: "", face: 1 }))
+          .status,
+      ).toBe(400);
+      expect(
+        (await post("choose", one, { slot: 0, scope, name: "Ира", face: 1 }))
+          .status,
+      ).toBe(204);
       const join = async (cookie: string, slot: number) => {
         const ws = new WebSocket(
           base.replace("http", "ws") + "/play?slot=" + slot + "&scope=" + scope,
           { origin, headers: { cookie } },
         );
         const [raw] = await once(ws, "message");
-        expect(JSON.parse(raw.toString()).state.revision).toBe(0);
+        expect(JSON.parse(raw.toString()).state).toMatchObject({
+          revision: 1,
+          player: { name: "Ира", gear: { look: { face: 1 } } },
+        });
         return ws;
       };
-      const a = await join(one, 1),
-        b = await join(two, 1),
-        c = await join(two, 0);
+      const a = await join(one, 0),
+        b = await join(two, 0);
       const updates = Promise.all([once(a, "message"), once(b, "message")]);
-      a.send(JSON.stringify({ type: "walk", x: 0.5, z: 0, revision: 0 }));
+      a.send(JSON.stringify({ type: "walk", x: 0.5, z: 0, revision: 1 }));
       for (const [raw] of await updates)
         expect(JSON.parse(raw.toString()).state.player.completed).toEqual([
           "walk",
         ]);
       const list = await (await post("list", two)).json();
-      expect(
-        list.profiles.find((p: { slot: number }) => p.slot === 1).count,
-      ).toBe(1);
-      expect(
-        list.profiles.find((p: { slot: number }) => p.slot === 0).count,
-      ).toBe(0);
+      expect(list.profiles).toHaveLength(1);
+      expect(list.profiles[0].count).toBe(1);
       const closed = once(a, "close");
       await post("logout", one);
       await closed;
       expect((await post("list", one)).status).toBe(401);
       expect((await post("list", two)).status).toBe(200);
       b.close();
-      c.close();
     } finally {
       await server.stop();
     }
   },
   20000,
 );
+
+import { studio, starterFinish } from "../src/shared/flat.js";
+test("studio routes reach every furnishing and respect the WC walls", () => {
+  const p = { ...spawn, x: 0, z: 0, plan: studio, decor: { 0: starterFinish } };
+  expect(problem(studio, 0, starterFinish, p, p.decor)).toBeUndefined();
+  for (const item of things(p))
+    expect(item.near || approach(p, item.key)).toBeTruthy();
+  expect(route(studio, p, { x: 2, z: 0.5 }, p.decor)).toEqual([]);
+  expect(problem(studio, 2, starterFinish, p, p.decor)).toBe("edge");
+  expect(
+    problem(studio, 0, { ...starterFinish, items: [["seat", 2, 0.5, 0]] }, p),
+  ).toBe("overlap");
+  const moved = decide(
+    { player: p, revision: 0, light: true },
+    { type: "plan", plan: 0, index: 0, revision: 0 },
+  );
+  if (moved?.type !== "playerChanged") throw Error();
+  const back = decide(
+    { player: moved.player, revision: 1, light: true },
+    { type: "plan", plan: studio, index: 0, revision: 1 },
+  );
+  expect(back).toMatchObject({
+    player: { plan: studio, decor: { 0: starterFinish } },
+  });
+});

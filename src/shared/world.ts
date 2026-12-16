@@ -2,7 +2,7 @@ import { progress } from "./intro.js";
 import { parts, gear, gearCommand, equip } from "./gear.js";
 import { isFood, meal } from "./food.js";
 import { reserve, lifeAt, sleepDuration } from "./life.js";
-import { flat, fits, rect } from "./flat.js";
+import { studio, starterFinish, flat, fits, rect } from "./flat.js";
 import { things } from "./actions.js";
 import { count, entry, route, problem, validFinish } from "./flat.js";
 import { layout, walk, spawn, type Intent, type Player } from "./layout.js";
@@ -63,7 +63,7 @@ export function parseCommand(raw: string): Command | null {
       Object.keys(c).length === 4 &&
       Number.isInteger(c.plan) &&
       c.plan >= 0 &&
-      c.plan < count &&
+      (c.plan < count || (c.plan === studio && c.index === 0)) &&
       Number.isInteger(c.index) &&
       c.index >= 0 &&
       c.index < 6
@@ -163,12 +163,34 @@ export function decide(
       const decor = { ...p.decor },
         storage = { ...p.storage },
         used = { ...p.used };
+      if (c.plan === studio || p.plan === studio) {
+        if (p.plan === studio && decor[0]) storage.studio = decor[0];
+        if (p.plan !== studio) {
+          if (decor[0]) storage.lounge = decor[0];
+          else delete storage.lounge;
+        }
+        const first =
+          c.plan === studio
+            ? (storage.studio ?? starterFinish)
+            : storage.lounge;
+        if (first) decor[0] = first;
+        else delete decor[0];
+        for (const key of Object.keys(used))
+          if (key.startsWith("0:")) delete used[key];
+      }
       const slot = (c: import("./flat.js").Cell) =>
         [c.id, c.left, c.right].join("/");
       const previous = flat(p.plan ?? 0);
       for (const cell of flat(c.plan)) {
-        const old = previous.find((q) => q.id === cell.id)!,
+        const old = previous.find((q) => q.id === cell.id) ?? {
+            id: cell.id,
+            x: 0,
+            z: 0,
+            left: 0,
+            right: 0,
+          },
           f = decor[cell.id];
+        if (c.plan === studio || (cell.id === 0 && p.plan === studio)) continue;
         const saved = storage[slot(cell)];
         if (!saved && (!f || f.items.every((item) => fits(cell, rect(item)))))
           continue;
@@ -182,6 +204,7 @@ export function decide(
       player = {
         ...spawn,
         ...entry(c.plan, c.index),
+        name: p.name,
         gear: p.gear,
         shirt: p.shirt,
         life,

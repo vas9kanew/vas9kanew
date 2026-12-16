@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Portrait } from "./inventory.js";
 import {
-  residents,
+  initialLook,
+  validName,
   jobs,
   progress,
   type LobbyData,
   type Job,
 } from "../shared/intro.js";
 import { spawn, type Player } from "../shared/layout.js";
-import { gear } from "../shared/gear.js";
+import { studio } from "../shared/flat.js";
+import { gear, wardrobe } from "../shared/gear.js";
 import { language } from "./locale.js";
 import "./lobby.css";
 
@@ -69,21 +71,22 @@ function Village() {
 export function Lobby({
   enter,
 }: {
-  enter: (slot: number, scope: string) => void;
+  enter: (slot: number, scope: string, guest: boolean) => void;
 }) {
   const [ru, setRu] = useState(
     language(localStorage.lang, navigator.language) === "ru",
   );
   const t = (a: string, b: string) => (ru ? a : b);
   const [data, show] = useState<LobbyData | null>(null),
-    [slot, pick] = useState(0),
+    [face, pick] = useState(0),
+    [name, rename] = useState(""),
     [busy, lock] = useState(true),
     [error, warn] = useState("");
   const [mode, form] = useState<"login" | "register" | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
-  const profile = data?.profiles.find((v) => v.slot === slot);
-  const person = residents[slot];
-  const label = person.name[ru ? 0 : 1];
+  const slot = 0,
+    profile = data?.profiles[0];
+  const label = name.trim() || t("Саша", "Alex");
   async function run(action: string, fields: object = {}) {
     lock(true);
     warn("");
@@ -95,9 +98,9 @@ export function Lobby({
           signal: AbortSignal.timeout(12000),
         });
         if (!session.ok) throw session.status;
-      } else await request(action, fields);
+      } else await request(action, { ...fields, scope: data?.scope });
       if (action === "choose") {
-        enter(slot, data!.scope);
+        enter(slot, data!.scope, !data!.account);
         return;
       }
       const list = await request("list");
@@ -105,9 +108,20 @@ export function Lobby({
       if ((action === "login" || action === "register") && !current.account)
         throw "cookies";
       show(current);
-      pick(0);
+      const saved = current.profiles[0];
+      if (action !== "register" || saved?.name) {
+        pick(saved?.look.face ?? 0);
+        rename(saved?.name ?? "");
+      }
       modal.current?.close();
       form(null);
+      if (action === "start" && location.hash === "#register") {
+        history.replaceState(null, "", location.pathname + location.search);
+        if (!current.account) {
+          form("register");
+          modal.current?.showModal();
+        }
+      }
     } catch (code) {
       warn(
         code === "cookies"
@@ -176,7 +190,10 @@ export function Lobby({
           <Portrait
             player={{
               ...spawn,
-              gear: { ...gear(spawn), look: profile?.look ?? person.look },
+              gear: {
+                ...gear(spawn),
+                look: { ...(profile?.look ?? initialLook), face },
+              },
             }}
           />
           <span>{label}</span>
@@ -187,16 +204,34 @@ export function Lobby({
               ? (account ?? t("Гостевой вход", "Guest session"))
               : t("Соединение…", "Connecting…")}
           </small>
-          <h1>{t("Выбери героя", "Choose a character")}</h1>
+          <h1>{t("Твой герой", "Your character")}</h1>
+          <label className="name-field">
+            {t("Имя", "Name")}
+            <input
+              maxLength={18}
+              disabled={busy}
+              value={name}
+              placeholder={label}
+              onChange={(e) => rename(e.target.value)}
+            />
+          </label>
+          {!validName(label) && (
+            <p role="alert">
+              {t(
+                "Используй буквы, пробел или дефис.",
+                "Use letters, spaces or a hyphen.",
+              )}
+            </p>
+          )}
           <div className="roster">
-            {residents.map((r, i) => (
+            {wardrobe.face.map((f, i) => (
               <button
                 key={i}
-                aria-pressed={slot === i}
                 disabled={busy}
+                aria-pressed={face === i}
                 onClick={() => pick(i)}
               >
-                {r.name[ru ? 0 : 1]}
+                {f[ru ? 0 : 1]}
               </button>
             ))}
           </div>
@@ -208,19 +243,16 @@ export function Lobby({
           </div>
           <progress max={jobs.length} value={profile?.count ?? 0} />
           <p>
-            {profile
-              ? t("Квартира", "Apartment") + " №" + (profile.plan + 1)
-              : t(
-                  "Новая квартира и свой рюкзак",
-                  "A new apartment and backpack",
-                )}
+            {!profile || profile.plan === studio
+              ? t("Студия · 36 м²", "Studio · 36 m²")
+              : t("Квартира", "Apartment") + " №" + (profile.plan + 1)}
           </p>
           {error && !mode && <p role="alert">{error}</p>}
           <button
             className="begin"
-            disabled={busy}
+            disabled={busy || !validName(label)}
             onClick={() =>
-              data ? run("choose", { slot, scope: data.scope }) : run("logout")
+              data ? run("choose", { slot, name: label, face }) : run("logout")
             }
           >
             {busy
@@ -292,8 +324,8 @@ export function Lobby({
             </h2>
             <p>
               {t(
-                "У аккаунта свои герои. Чтобы вернуться к гостевым, выйди из аккаунта.",
-                "Accounts have separate characters. Sign out to return to your guest saves.",
+                "При регистрации твоя квартира, вещи и задания сохранятся в новом аккаунте.",
+                "Register to keep your home, items and tasks in your new account.",
               )}
             </p>
             <label>
@@ -352,12 +384,14 @@ export function Lobby({
 }
 
 export function Guide({
+  compact,
   player,
   ru,
   go,
 }: {
   player: Player;
   ru: boolean;
+  compact: boolean;
   go: (job: Job) => void;
 }) {
   const done = progress(player),
@@ -366,17 +400,23 @@ export function Guide({
   const title = ru ? "Первый день" : "First day";
   return (
     <>
-      <button className="guide" onClick={() => modal.current?.showModal()}>
+      <button
+        aria-label={title}
+        className="guide"
+        onClick={() => modal.current?.showModal()}
+      >
         <b>
-          {title} · {done.size}/{jobs.length}
+          {compact ? "✓" : title + " ·"} {done.size}/{jobs.length}
         </b>
-        <span>
-          {next
-            ? next[ru ? 1 : 2] + " ›"
-            : ru
-              ? "Всё выполнено ✓"
-              : "Complete ✓"}
-        </span>
+        {!compact && (
+          <span>
+            {next
+              ? next[ru ? 1 : 2] + " ›"
+              : ru
+                ? "Всё выполнено ✓"
+                : "Complete ✓"}
+          </span>
+        )}
       </button>
       <dialog className="journal" ref={modal}>
         <button className="dismiss" onClick={() => modal.current?.close()}>

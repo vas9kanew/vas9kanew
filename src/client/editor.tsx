@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  studio,
   flat,
   count,
   colors,
@@ -20,7 +21,7 @@ export function Editor({
   apply: (plan: number, index: number) => void;
   close: () => void;
 }) {
-  const [plan, set] = useState(initial),
+  const [plan, set] = useState(initial === studio ? 0 : initial),
     [index, select] = useState(0);
   const ru = lang === "ru",
     cells = flat(plan),
@@ -55,6 +56,9 @@ export function Editor({
           {ru ? "ПЛАНИРОВКА" : "LAYOUT"} · {plan + 1} / {count}
         </small>
         <h2>{ru ? "Мой дом" : "My home"}</h2>
+        <button className="action" onClick={() => apply(studio, 0)}>
+          {ru ? "Студия · 36 м²" : "Studio · 36 m²"}
+        </button>
         <div className="plans">
           {shapes.map((s, i) => (
             <button

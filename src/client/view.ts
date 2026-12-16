@@ -1,3 +1,4 @@
+import { studio } from "../shared/flat.js";
 import { things, approach } from "../shared/actions.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -94,10 +95,33 @@ export function view(
     on = true,
     x = 0,
     z = 0;
+  let reveal = 0;
+  function frameStudio(t: number) {
+    const dist = Math.max(12.35, 10.08 / camera.aspect + 2.45) * (1 + 0.09 * t);
+    controls.target.set(-0.13, 0.68, -0.12);
+    controls.maxDistance = dist * 2;
+    camera.position
+      .copy(controls.target)
+      .add(
+        new T.Vector3(0.13 + 0.14 * t, 0.81 + 0.09 * t, 0.65)
+          .normalize()
+          .multiplyScalar(dist),
+      );
+    controls.update();
+  }
+  controls.addEventListener("start", () => {
+    reveal = 0;
+  });
   function draw() {
     if (!frame)
       frame = requestAnimationFrame((now) => {
         frame = 0;
+        if (reveal) {
+          const t = 1 - T.MathUtils.smoothstep(now - reveal, 0, 1900);
+          frameStudio(t);
+          if (!t) reveal = 0;
+          else draw();
+        }
         if (fadeStart) {
           // Interpolate the remaining distance along a smoothstep curve.
           const progress = (ms: number) =>
@@ -153,6 +177,7 @@ export function view(
     arrived,
   );
   function reset() {
+    reveal = 0;
     if (!model) return;
     const xs = model.cells.map((c) => c.x),
       zs = model.cells.flatMap((c) => [c.z, c.z - Math.max(c.left, c.right)]);
@@ -163,6 +188,11 @@ export function view(
     sun.position.copy(center).add(offset);
     renderer.shadowMap.needsUpdate = true;
     if (overview) {
+      if (id === studio) {
+        frameStudio(0);
+        draw();
+        return;
+      }
       const dist = Math.max(span(xs) / camera.aspect, span(zs)) * 1.65 + 2;
       controls.maxDistance = Math.max(66, dist * 1.2);
       controls.target.copy(center);
@@ -255,6 +285,7 @@ export function view(
     reset,
     time,
     preview(room?: number) {
+      reveal = 0;
       if (room === undefined) {
         if (trial) {
           camera.position.copy(trial.eye);
@@ -313,7 +344,15 @@ export function view(
         changed,
         serverNow,
       );
-      if (changed) reset();
+      if (changed) {
+        reset();
+        if (
+          id === studio &&
+          overview &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+          reveal = performance.now();
+      }
     },
   };
 }

@@ -1,20 +1,21 @@
 import type { Player } from "./layout.js";
 import type { Look } from "./gear.js";
 
-export const residents: { name: string[]; look: Look }[] = [
-  {
-    name: ["Саша", "Alex"],
-    look: { face: 0, hair: 0, skin: 0, top: 0, bottom: 0, hat: 0 },
-  },
-  {
-    name: ["Мира", "Mira"],
-    look: { face: 1, hair: 3, skin: 1, top: 1, bottom: 1, hat: 0 },
-  },
-  {
-    name: ["Лев", "Leo"],
-    look: { face: 2, hair: 2, skin: 2, top: 2, bottom: 0, hat: 0 },
-  },
-];
+export const initialLook: Look = {
+  face: 0,
+  hair: 0,
+  skin: 0,
+  top: 0,
+  bottom: 0,
+  hat: 0,
+};
+export function validName(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[\p{L}][\p{L}\p{M} '-]{0,17}$/u.test(value) &&
+    value.trim() === value
+  );
+}
 export const jobs = [
   [
     "walk",
@@ -48,8 +49,8 @@ export const jobs = [
     "dress",
     "Новый образ",
     "New look",
-    "Подойди к комоду в спальне. Выбери «Переодеться», измени образ и нажми «Надеть».",
-    "At the bedroom dresser, choose Change outfit, change your look and apply it.",
+    "Подойди к комоду с зеркалом. Выбери «Переодеться», измени образ и нажми «Надеть».",
+    "At the dresser mirror, choose Change outfit, change your look and apply it.",
   ],
   [
     "sleep",
@@ -66,7 +67,13 @@ export function progress(p: Player) {
   if (p.life?.slept) done.add("sleep");
   return done;
 }
-export type Profile = { slot: number; look: Look; count: number; plan: number };
+export type Profile = {
+  name?: string;
+  slot: number;
+  look: Look;
+  count: number;
+  plan: number;
+};
 export type LobbyData = {
   scope: string;
   account: string | null;

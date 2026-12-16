@@ -58,6 +58,8 @@ try {
     console.log(name);
     await page.getByRole("button", { name, exact: true }).tap();
   };
+  await send({ type: "plan", plan: 0, index: 0 });
+  await page.locator(".tool-toggle").tap();
   await near("sofa");
   const take = page.locator(".near .take", { hasText: "Диван" });
   await take.waitFor();

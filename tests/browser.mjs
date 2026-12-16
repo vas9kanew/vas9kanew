@@ -28,6 +28,7 @@ try {
     p.setDefaultTimeout(60000);
     await p.goto(process.env.ORIGIN || "http://localhost:3000");
     await p.locator(".begin:enabled").first().tap();
+    await p.locator(".tool-toggle").tap();
     const action = p.locator(".furnish:enabled");
     await action.waitFor();
     await p.waitForTimeout(1200);
@@ -39,6 +40,7 @@ try {
     await p.getByText(/№2881/).waitFor();
     await p.reload();
     await p.locator(".begin:enabled").first().tap();
+    await p.locator(".tool-toggle").tap();
     await p.locator(".settings").tap();
     await p.locator("select").first().selectOption("en");
     await p.locator("select").nth(1).selectOption("low");
