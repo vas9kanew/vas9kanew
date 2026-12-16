@@ -27,6 +27,7 @@ export function template(
 export const layout = template(base.id, {});
 export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
+  gear?: import("./gear.js").Gear;
   life?: import("./life.js").Life;
   plan?: number;
   used?: Record<string, boolean>;
@@ -35,7 +36,9 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
-  | { type: "use" | "sleep"; key: string }
+  | import("./gear.js").EquipmentAction
+  | { type: "use"; key: string }
+  | { type: "sleep"; key: string }
   | { type: "eat"; key: string; food: import("./food.js").Food }
   | import("./flat.js").Furnish
   | { type: "plan"; plan: number; index: number }

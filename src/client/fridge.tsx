@@ -1,3 +1,4 @@
+import { coolerLimit } from "../shared/gear.js";
 import { dailyCalories } from "../shared/life.js";
 import { Dish } from "./dish.js";
 import React, { useEffect, useRef } from "react";
@@ -20,6 +21,8 @@ export function Fridge({
   limit,
   busy,
   eat,
+  provision,
+  provisions,
   close,
 }: {
   ru: boolean;
@@ -28,8 +31,11 @@ export function Fridge({
   limit: number;
   busy: boolean;
   eat: (food: Food) => void;
+  provision: (food: Food) => void;
+  provisions: Food[];
   close: () => void;
 }) {
+  const [away, choose] = React.useState(false);
   const needs = vitaminNeeds(nutrition.activity);
   const missing = missingVitamins(nutrition);
   const satiety = Math.round((100 * calories) / limit);
@@ -109,16 +115,32 @@ export function Fridge({
           {ru ? "Запас / норма витаминов" : "Vitamin reserve / target"}
         </div>
       </section>
+      <div className="mode">
+        <button aria-pressed={!away} onClick={() => choose(false)}>
+          {ru ? "Поесть" : "Eat"}
+        </button>
+        <button aria-pressed={away} onClick={() => choose(true)}>
+          {ru ? "С собой" : "Take away"} · {provisions.length}/{coolerLimit}
+        </button>
+      </div>
       <div className="dish-heading">
         <h3>{ru ? "Блюда" : "Meals"}</h3>
         <span>
-          {satiety === 100
-            ? ru
-              ? "Можно пополнить витамины"
-              : "You can top up vitamins"
-            : ru
-              ? "Ккал за порцию"
-              : "Kcal per serving"}
+          {away
+            ? provisions.length >= coolerLimit
+              ? ru
+                ? "Нет места"
+                : "Full"
+              : ru
+                ? "В мини-холодильник"
+                : "Pack in cooler"
+            : satiety === 100
+              ? ru
+                ? "Можно пополнить витамины"
+                : "You can top up vitamins"
+              : ru
+                ? "Ккал за порцию"
+                : "Kcal per serving"}
         </span>
       </div>
       <div className="fridge-products">
@@ -129,8 +151,8 @@ export function Fridge({
             <button
               key={id}
               type="button"
-              disabled={busy}
-              onClick={() => eat(id)}
+              disabled={busy || (away && provisions.length >= coolerLimit)}
+              onClick={() => (away ? provision(id) : eat(id))}
             >
               <Dish id={id} />
               <div className="dish-info">

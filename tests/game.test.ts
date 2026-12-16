@@ -479,3 +479,87 @@ test("full heroes can keep eating for vitamins without exceeding the cap", () =>
     );
   }
 });
+
+import {
+  gear,
+  pack,
+  bonus,
+  cells,
+  weight,
+  equip,
+  coolerLimit,
+} from "../src/shared/gear.js";
+test("backpack respects weight, footprint, hands and furniture transfer", () => {
+  const p = { ...spawn, plan: 0, x: 0, z: 0 };
+  const sofa = things(p).find((o) => o.kind === "sofa")!;
+  const nearby = { ...p, ...approach(p, sofa.key)! };
+  const action = { type: "take", key: sofa.key } as const;
+  expect(equip(p, action)).toBeUndefined();
+  const carrying = equip(nearby, action)!;
+  expect(things(carrying).some((o) => o.kind === "sofa")).toBe(false);
+  expect(weight(gear(carrying))).toBe(62);
+  expect(cells(gear(carrying).bag[0])).toEqual([0, 1, 2, 4, 5, 6]);
+  expect(pack(gear(carrying), "sofa")).toBeUndefined();
+  expect(
+    equip(carrying, { type: "arrange", index: 0, at: 3, turned: false }),
+  ).toBeUndefined();
+  const withBook = equip(carrying, { type: "store", hand: "left" })!;
+  expect(
+    equip(withBook, { type: "arrange", index: 1, at: 1, turned: false }),
+  ).toBeUndefined();
+  expect(
+    gear(equip(withBook, { type: "carry", index: 1, hand: "left" })!).left,
+  ).toBe("book");
+  const placed = equip(carrying, { type: "place", index: 0 })!;
+  expect(things(placed).filter((o) => o.kind === "sofa")).toHaveLength(1);
+  expect(gear(placed).bag).toHaveLength(0);
+});
+test("mirror and cooler require proximity, snack is portable and single use", () => {
+  const now = 100,
+    p = { ...spawn, plan: 0, x: 0, z: 0 };
+  const mirror = things(p).find((o) => o.kind === "chest")!;
+  const fridge = things(p).find((o) => o.kind === "fridge")!;
+  const command = {
+    type: "dress",
+    look: { ...gear(p).look, hat: 2, top: 3, bottom: 2 },
+  } as const;
+  expect(equip(p, command)).toBeUndefined();
+  const dressed = equip({ ...p, ...approach(p, mirror.key) }, command)!;
+  expect(bonus(gear(dressed).look)).toBe(8);
+  expect(
+    parseCommand(
+      JSON.stringify({
+        ...command,
+        revision: 0,
+        look: { ...command.look, face: 99 },
+      }),
+    ),
+  ).toBeNull();
+  const fill = { type: "provision", key: fridge.key, food: "berries" } as const;
+  expect(equip(p, fill)).toBeUndefined();
+  let player: import("../src/shared/layout.js").Player = {
+    ...dressed,
+    ...approach(p, fridge.key),
+  };
+  for (let i = 0; i < coolerLimit; i++) player = equip(player, fill)!;
+  expect(equip(player, fill)).toBeUndefined();
+  const moved = decide(
+    { revision: 0, light: true, player },
+    { type: "plan", plan: 1, index: 0, revision: 0 },
+    now,
+  );
+  if (moved?.type !== "playerChanged") throw Error();
+  expect(gear(moved.player).look).toEqual(command.look);
+  const cmd = { type: "snack", index: 0, revision: 1 } as const;
+  const eaten = decide(
+    { revision: 1, light: true, player: moved.player },
+    cmd,
+    now,
+  );
+  if (eaten?.type !== "playerChanged") throw Error();
+  expect(gear(eaten.player).cooler.length).toBe(coolerLimit - 1);
+  expect(eaten.player.life?.ate).toBe(true);
+  expect(
+    decide({ revision: 2, light: true, player: eaten.player }, cmd, now),
+  ).toBeNull();
+});

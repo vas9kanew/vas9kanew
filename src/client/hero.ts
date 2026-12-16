@@ -1,3 +1,5 @@
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { gear, type Gear } from "../shared/gear.js";
 import { sleepDuration } from "../shared/life.js";
 import * as T from "three";
 import { spawn, type Player } from "../shared/layout.js";
@@ -8,47 +10,220 @@ export function hero(
 ) {
   const root = new T.Group();
   scene.add(root);
-  function part(
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    color: number,
-  ) {
-    const mesh = new T.Mesh(
-      new T.SphereGeometry(1, 18, 14),
-      new T.MeshStandardMaterial({ color }),
-    );
-    mesh.position.set(x, y, z);
-    mesh.scale.set(w, h, d);
-    mesh.castShadow = false;
-    root.add(mesh);
-    return mesh;
-  }
-  const skin = 0xffbf86,
-    hair = 0x482822;
-  const body = part(0, 0.84, 0, 0.26, 0.35, 0.19, 0);
-  part(0, 1.27, 0, 0.293, 0.31, 0.276, skin);
-  part(0, 1.433, -0.043, 0.323, 0.226, 0.31, hair);
-  part(-0.105, 1.46, 0.185, 0.204, 0.11, 0.11, hair).rotation.z = 0.29;
-  part(0, 1.205, 0.274, 0.034, 0.03, 0.026, skin);
+  const figure = new T.Group();
+  root.add(figure);
   const legs: T.Mesh[] = [],
     arms: T.Mesh[] = [];
-  for (const s of [-1, 1]) {
-    part(s * 0.284, 1.24, 0, 0.047, 0.07, 0.052, skin);
-    part(s * 0.109, 1.26, 0.254, 0.026, 0.042, 0.02, 0x221a22);
-    part(s * 0.138, 1.19, 0.235, 0.049, 0.022, 0.012, 0xe38762);
-    const leg = part(s * 0.115, 0.35, 0, 0.105, 0.292, 0.115, 0x214163);
-    legs.push(leg);
-    const shoe = part(s * 0.115, 0.117, 0.048, 0.116, 0.098, 0.166, hair);
-    leg.attach(shoe);
-    const arm = part(s * 0.278, 0.852, 0, 0.093, 0.216, 0.104, 0);
-    arms.push(arm);
-    arm.attach(part(s * 0.28, 0.62, 0, 0.088, 0.114, 0.085, skin));
+  let appearance = "";
+  function dress(g: Gear) {
+    const l = g.look;
+    const signature = JSON.stringify([l, g.left, g.right]);
+    if (signature === appearance) return;
+    appearance = signature;
+    figure.traverse((m) => {
+      if (m instanceof T.Mesh) {
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+    });
+    figure.clear();
+    legs.length = arms.length = 0;
+    function part(
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      color: number,
+      geometry: T.BufferGeometry = new T.SphereGeometry(1, 16, 12),
+    ) {
+      const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color }));
+      mesh.position.set(x, y, z);
+      mesh.scale.set(w, h, d);
+      mesh.castShadow = false;
+      figure.add(mesh);
+      return mesh;
+    }
+    const skin = [0xffc18d, 0xd8935f, 0xad6543, 0x75402f][l.skin];
+    const hair = [0x532c22, 0xf7bd56, 0x271f2a, 0xa44127][l.hair];
+    const top = [0xcc5026, 0x168784, 0x7552bf, 0x234354, 0xffefd0][l.top];
+    const bottom = [0x254368, 0xbc8849, 0x385748][l.bottom];
+    const ink = 0x362333,
+      cream = 0xffedce;
+    function block(
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      color: number,
+    ) {
+      return part(x, y, z, w, h, d, color, new T.BoxGeometry(2, 2, 2));
+    }
+    part(0, 0.805, 0, 0.25, 0.34, 0.193, top);
+    part(0, 0.59, 0, 0.226, 0.12, 0.169, bottom);
+    part(0, 1.018, 0, 0.21, 0.065, 0.185, l.top === 3 ? 0xdb994b : cream);
+    if (l.top === 3) {
+      block(0, 0.831, 0.186, 0.011, 0.142, 0.009, 0xf7c078);
+      block(0.104, 0.889, 0.178, 0.042, 0.024, 0.01, 0xd4853e);
+    }
+    if (l.top === 4)
+      for (const y of [0.74, 0.825, 0.91])
+        part(0, y, 0, 0.252, 0.023, 0.195, 0x265c83);
+    const face = part(0, 1.29, 0, 0.313, 0.314, 0.288, skin);
+    if (l.face === 1) face.scale.x = 0.331;
+    part(0, 1.485, -0.055, 0.35, 0.236, 0.329, hair);
+    for (let i = -3; i <= 3; i++) {
+      const curls = l.hair === 2;
+      part(
+        i * 0.084,
+        1.517 + 0.022 * Math.sin(i + 2),
+        0.202 - i * i * 0.011,
+        curls ? 0.114 : 0.105,
+        curls ? 0.116 : 0.075,
+        0.102,
+        hair,
+      ).rotation.z = i * 0.15 + 0.28;
+    }
+    if (l.hair === 3 && !l.hat) part(0, 1.7, -0.17, 0.17, 0.155, 0.16, hair);
+    if (l.hat) {
+      const c = [0, 0x266880, 0xb43739, 0xe0a044][l.hat];
+      part(0, 1.605, -0.015, 0.37, 0.199, 0.365, c);
+      part(
+        0,
+        1.55,
+        l.hat === 1 ? 0.24 : 0,
+        l.hat === 3 ? 0.46 : 0.38,
+        l.hat === 2 ? 0.088 : 0.033,
+        l.hat === 3 ? 0.45 : 0.37,
+        c,
+      );
+      if (l.hat === 2) part(0, 1.81, -0.015, 0.082, 0.08, 0.08, cream);
+    }
+    part(0, 1.227, 0.289, 0.03, 0.023, 0.025, skin);
+    for (let j = -3; j <= 3; j++)
+      part(
+        j * 0.019,
+        1.157 + j * j * (l.face === 1 ? 0.004 : 0.002),
+        0.261,
+        0.014,
+        0.009,
+        0.009,
+        ink,
+      );
+    for (const sign of [-1, 1]) {
+      part(sign * 0.302, 1.255, 0, 0.052, 0.074, 0.061, skin);
+      part(sign * 0.121, 1.285, 0.267, 0.041, 0.058, 0.025, ink);
+      part(sign * 0.121 - 0.011, 1.308, 0.289, 0.013, 0.014, 0.007, 0xffffff);
+      part(sign * 0.127, 1.375, 0.25, 0.061, 0.014, 0.014, hair).rotation.z =
+        -sign * 0.11;
+      part(sign * 0.171, 1.208, 0.232, 0.048, 0.021, 0.012, 0xdf795b);
+      if (l.face === 0)
+        for (let i = 0; i < 3; i++)
+          part(
+            sign * (0.145 + i * 0.023),
+            1.216 + 0.014 * (i % 2),
+            0.254 - i * 0.014,
+            0.007,
+            0.007,
+            0.007,
+            0x87422a,
+          );
+      if (l.face === 2) {
+        const rim = new T.Mesh(
+          new T.TorusGeometry(0.093, 0.01, 6, 24),
+          new T.MeshStandardMaterial({ color: ink }),
+        );
+        rim.position.set(sign * 0.121, 1.283, 0.293);
+        figure.add(rim);
+        block(0, 1.29, 0.294, 0.03, 0.008, 0.008, ink);
+      }
+      const leg = part(sign * 0.116, 0.355, 0, 0.109, 0.287, 0.12, bottom);
+      legs.push(leg);
+      if (l.bottom === 2)
+        leg.attach(block(sign * 0.204, 0.41, 0, 0.028, 0.061, 0.071, 0x57755e));
+      leg.attach(
+        part(
+          sign * 0.116,
+          0.12,
+          0.052,
+          0.123,
+          0.096,
+          0.166,
+          l.top === 3 ? 0x7b412b : ink,
+        ),
+      );
+      leg.attach(part(sign * 0.116, 0.074, 0.052, 0.126, 0.047, 0.17, cream));
+      const arm = part(sign * 0.278, 0.835, 0, 0.098, 0.221, 0.102, top);
+      arms.push(arm);
+      arm.attach(
+        part(
+          sign * 0.28,
+          0.667,
+          0,
+          0.093,
+          0.046,
+          0.102,
+          l.top === 3 ? 0xe1a254 : cream,
+        ),
+      );
+      arm.attach(part(sign * 0.28, 0.589, 0, 0.084, 0.095, 0.084, skin));
+      const held = sign === 1 ? g.left : g.right;
+      if (held === "book") {
+        arm.attach(
+          block(sign * 0.32, 0.61, 0.092, 0.09, 0.123, 0.03, 0x1a7366),
+        );
+        arm.attach(
+          block(sign * 0.32, 0.61, 0.125, 0.065, 0.03, 0.005, 0xfbd471),
+        );
+      }
+      if (held === "flask") {
+        arm.attach(
+          part(sign * 0.32, 0.624, 0.082, 0.065, 0.136, 0.065, 0x69b9c6),
+        );
+        arm.attach(
+          block(sign * 0.32, 0.757, 0.082, 0.038, 0.024, 0.038, 0xe49d4c),
+        );
+      }
+    }
+    // Bake the static face and outfit into one draw call. Limbs still animate.
+    const parts: T.BufferGeometry[] = [];
+    for (const child of [...figure.children]) {
+      if (
+        !(child instanceof T.Mesh) ||
+        legs.includes(child) ||
+        arms.includes(child)
+      )
+        continue;
+      child.updateMatrix();
+      const geometry = child.geometry as T.BufferGeometry;
+      geometry.applyMatrix4(child.matrix);
+      const colors = new T.BufferAttribute(
+        new Float32Array(3 * geometry.attributes.position.count),
+        3,
+      );
+      const { r, g, b } = child.material.color;
+      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, r, g, b);
+      geometry.setAttribute("color", colors);
+      parts.push(geometry);
+      child.material.dispose();
+      figure.remove(child);
+    }
+    const merged = mergeGeometries(parts);
+    figure.add(
+      new T.Mesh(merged, new T.MeshStandardMaterial({ vertexColors: true })),
+    );
+    for (const geom of parts) geom.dispose();
   }
-  const shadow = part(0, 0.036, 0, 0.38, 0.009, 0.23, 0x361c19);
+  const shadow = new T.Mesh(
+    new T.SphereGeometry(1, 16, 8),
+    new T.MeshStandardMaterial({ color: 0x361c19 }),
+  );
+  shadow.position.y = 0.036;
+  shadow.scale.set(0.38, 0.009, 0.23);
+  root.add(shadow);
   shadow.material.transparent = true;
   shadow.material.opacity = 0.35;
   let initialized = false,
@@ -62,10 +237,7 @@ export function hero(
   marker.visible = false;
   let last = "";
   return (p: Player = spawn, teleport = false, serverNow = Date.now()) => {
-    for (const m of [body, ...arms])
-      (m.material as T.MeshStandardMaterial).color.setHex(
-        [0xcc5026, 0x168784, 0x7552bf][p.shirt],
-      );
+    dress(gear(p));
     const key = [p.plan, p.x, p.z, p.until, p.life?.sleepUntil].join();
     if (key === last && !teleport) {
       draw(root.position.x, root.position.z);

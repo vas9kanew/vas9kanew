@@ -1,0 +1,191 @@
+.inventory {
+  width: min(510px, 96vw);
+  max-height: 94dvh;
+  padding: 0 18px 16px;
+  overflow: auto;
+  background: #fff5df;
+  color: #412f24;
+  font-size: 14px;
+  touch-action: pan-y;
+}
+.inventory button,
+.inventory select,
+.fridge-menu .mode button {
+  background: #f1dfc0;
+  color: #463226;
+  padding: 7px 11px;
+  height: auto;
+  min-height: 36px;
+  min-width: 0;
+  box-shadow: none;
+  border: 0;
+  font: 600 13px system-ui;
+  border-radius: 10px;
+  backdrop-filter: none;
+}
+.inventory button:disabled {
+  opacity: 0.68;
+}
+.kit-title,
+.kit-row,
+.outfit label,
+.mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.kit-row,
+.mode {
+  margin: 11px 0;
+}
+.kit-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff5df;
+  padding: 12px 0;
+}
+.kit-title h2 {
+  margin: 0;
+  font: bold 25px Georgia;
+}
+.kit-title button {
+  font-size: 20px;
+  min-width: 36px;
+}
+.kit-top {
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.inventory canvas.portrait {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4/5;
+  border-radius: 45% 45% 16px 16px;
+  background: radial-gradient(
+    ellipse at 50% 90%,
+    #cbbe93 0%,
+    #e6d8b0 14%,
+    #a6cec1 85%
+  );
+  touch-action: pan-y;
+}
+.inventory .outfit label {
+  font-size: 13px;
+  margin: 3px 0;
+  flex-wrap: wrap;
+}
+.inventory select {
+  width: 65%;
+  padding: 5px;
+}
+.inventory p {
+  font-size: 13px;
+  color: #6a503a;
+  margin: 8px 0;
+}
+.inventory .stylebonus {
+  display: block;
+  color: #236552;
+  margin: 6px 0;
+}
+.inventory .primary,
+.fridge-menu .mode button[aria-pressed="true"] {
+  background: #265e51;
+  color: #fff6da;
+}
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 50px);
+  gap: 4px;
+  background: #d1ba95;
+  padding: 5px;
+  border-radius: 14px;
+}
+.pack-grid button {
+  padding: 1px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pack-grid button.parcel {
+  background: #467269;
+  color: #fff7db;
+  z-index: 1;
+}
+.pack-grid button[aria-pressed="true"] {
+  background: #174f46;
+  outline: 2px solid #ffce69;
+}
+.inventory .take,
+.inventory .snack {
+  margin: 3px;
+  width: 100%;
+}
+.inventory .snack svg {
+  height: 30px;
+  width: 34px;
+}
+.mode button {
+  flex: 1;
+}
+button.pack-open {
+  position: absolute;
+  z-index: 2;
+  right: var(--gap);
+  top: calc(max(env(safe-area-inset-top), var(--gap)) + 210px);
+  height: 40px;
+  padding: 0 16px;
+  font-size: 13px;
+  background: #245d53;
+}
+main:has(.returnStudio) .pack-open {
+  display: none;
+}
+@media (max-width: 450px) {
+  .inventory {
+    padding: 0 12px 12px;
+  }
+  .kit-top {
+    grid-template-columns: 32% 1fr;
+    gap: 8px;
+  }
+  .inventory .outfit label {
+    font-size: 12px;
+  }
+  .inventory select {
+    font-size: 12px;
+    width: 66%;
+  }
+}
+
+.inventory .hand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.inventory:has(.outfit select) .kit-top {
+  grid-template-columns: 40% 1fr;
+  gap: 8px;
+}
+.inventory:has(.outfit select) .outfit label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  font-size: 11px;
+  font-weight: 600;
+  margin: 4px 0;
+}
+.inventory:has(.outfit select) select {
+  width: 100%;
+  font-size: 13px;
+  padding: 5px;
+}

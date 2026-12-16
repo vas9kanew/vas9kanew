@@ -294,6 +294,13 @@ export function apartment(plan: number, decor?: Decor) {
                 );
             else box(0, y, side * (d / 2 + 0.05), 0.24, 0.053, 0.05, dark);
           }
+        if (kind === "chest") {
+          box(0, 1.525, -0.22, 1.19, 1.39, 0.095, wood, 0.045);
+          box(0, 1.525, -0.16, 1.06, 1.25, 0.035, 0x98ced7, 0.025);
+          for (const u of [0.19, 0.31])
+            box(u, 1.75, -0.134, 0.045, 0.52, 0.015, 0xe9fbf7).rotation.z =
+              -0.39;
+        }
         if (kind === "tv") {
           box(0, 1.49, 0, 1.72, 1.05, 0.095, 0x282735, 0.04);
           box(0, 1.49, -0.055, 1.61, 0.94, 0.02, 0x34435a);

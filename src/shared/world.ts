@@ -1,3 +1,4 @@
+import { gear, gearCommand, equip } from "./gear.js";
 import { isFood, meal } from "./food.js";
 import { reserve, lifeAt, sleepDuration } from "./life.js";
 import { flat, fits, rect } from "./flat.js";
@@ -37,6 +38,7 @@ export function parseCommand(raw: string): Command | null {
     return null;
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
+    if (gearCommand(c)) return c;
     if (
       ["use", "eat", "sleep"].includes(c.type) &&
       typeof c.key === "string" &&
@@ -92,6 +94,19 @@ export function parseCommand(raw: string): Command | null {
     return null;
   return c;
 }
+function consume(
+  life: ReturnType<typeof lifeAt>,
+  food: import("./food.js").Food,
+) {
+  const dish = meal(life.nutrition, food);
+  return {
+    ...life,
+    nutrition: dish.nutrition,
+    ...reserve(life, life.calories + dish.calories),
+    health: Math.min(100, life.health + 8),
+    ate: true,
+  };
+}
 export function decide(
   state: State,
   c: Command,
@@ -110,7 +125,16 @@ export function decide(
     const p = { ...current, life };
     if (life.sleepUntil > now) return null;
     let player: Player;
-    if (c.type === "use" || c.type === "sleep" || c.type === "eat") {
+    if (c.type === "snack") {
+      const g = gear(p),
+        food = g.cooler[c.index];
+      if (!food || now < p.until) return null;
+      player = {
+        ...p,
+        gear: { ...g, cooler: g.cooler.filter((_, i) => i !== c.index) },
+        life: consume(life, food),
+      };
+    } else if (c.type === "use" || c.type === "sleep" || c.type === "eat") {
       if (now < p.until) return null;
       const target = things(p).find((o) => o.key === c.key && o.near);
       if (!target) return null;
@@ -128,17 +152,7 @@ export function decide(
       } else if (c.type === "eat") {
         if (target.kind !== "fridge") return null;
         if (!isFood(c.food)) return null;
-        const dish = meal(life.nutrition, c.food);
-        player = {
-          ...p,
-          life: {
-            ...life,
-            nutrition: dish.nutrition,
-            ...reserve(life, life.calories + dish.calories),
-            health: Math.min(100, life.health + 8),
-            ate: true,
-          },
-        };
+        player = { ...p, life: consume(life, c.food) };
       } else {
         const active =
           p.used?.[c.key] ?? (target.kind === "lamp" && state.light);
@@ -167,6 +181,7 @@ export function decide(
       player = {
         ...spawn,
         ...entry(c.plan, c.index),
+        gear: p.gear,
         shirt: p.shirt,
         life,
         plan: c.plan,
@@ -186,8 +201,20 @@ export function decide(
         )
           delete used[k];
       player = { ...p, used, decor: { ...p.decor, [c.room]: c.finish } };
-    } else if (c.type === "shirt") player = { ...p, shirt: c.shirt };
-    else {
+    } else if (c.type === "shirt") {
+      if (now < p.until) return null;
+      const next = equip(p, {
+        type: "dress",
+        look: { ...gear(p).look, top: c.shirt },
+      });
+      if (!next) return null;
+      player = { ...next, shirt: c.shirt };
+    } else if (c.type !== "walk") {
+      if (now < p.until) return null;
+      const next = equip(p, c);
+      if (!next) return null;
+      player = next;
+    } else {
       if (now < p.until) return null;
       if (c.type !== "walk") return null;
       const path = route(p.plan!, p, c, p.decor);

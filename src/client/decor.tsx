@@ -17,7 +17,7 @@ import {
 import { type Player } from "../shared/layout.js";
 import "./decor.css";
 
-const labels: Record<string, string[]> = {
+export const labels: Record<string, string[]> = {
   smallChest: ["Тумба", "Nightstand"],
   sofa: ["Диван", "Sofa"],
   coffee: ["Журнальный стол", "Coffee table"],

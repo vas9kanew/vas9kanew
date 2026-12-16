@@ -176,6 +176,7 @@ export function view(
         const h: Record<string, number> = {
           lamp: 1.8,
           fridge: 2,
+          chest: 2.2,
           books: 1.6,
           tv: 2,
           desk: 1.7,

@@ -87,21 +87,30 @@ export function meal(n: Nutrition, id: Food) {
   };
 }
 export const comfort = { satiety: 85, energy: 80 };
-export function mood(n: Nutrition, hunger: number, energy: number) {
+export function mood(
+  n: Nutrition,
+  hunger: number,
+  energy: number,
+  clothing = 0,
+) {
   const deficit = missingVitamins(n);
   const repeats = n.recent.length >= 3 && new Set(n.recent).size === 1;
   return {
     deficit,
     repeats,
-    value: Math.max(
-      0,
-      Math.round(
-        100 -
-          deficit.length * 12 -
-          (Math.max(0, comfort.satiety - (100 - hunger)) * 18) /
-            comfort.satiety -
-          (Math.max(0, comfort.energy - energy) * 12) / comfort.energy -
-          (repeats ? 12 : 0),
+    value: Math.min(
+      100,
+      Math.max(
+        0,
+        Math.round(
+          100 +
+            clothing -
+            deficit.length * 12 -
+            (Math.max(0, comfort.satiety - (100 - hunger)) * 18) /
+              comfort.satiety -
+            (Math.max(0, comfort.energy - energy) * 12) / comfort.energy -
+            (repeats ? 12 : 0),
+        ),
       ),
     ),
   };

@@ -1,3 +1,5 @@
+import { Inventory } from "./inventory.js";
+import { gear, bonus } from "../shared/gear.js";
 import { Fridge } from "./fridge.js";
 import {
   comfort,
@@ -62,7 +64,7 @@ function App() {
   });
   const saving = useRef<Furnish | null>(null);
   const [failed, fail] = useState(false);
-  const [shirt, wear] = useState(0);
+  const [panel, setPanel] = useState<"bag" | "mirror" | null>(null);
   const [top, mode] = useState(true);
   const clock = useRef({ server: Date.now(), local: performance.now() });
   const [now, setNow] = useState(Date.now);
@@ -81,7 +83,9 @@ function App() {
       : "";
   const [fridge, openFridge] = useState<string | null>(null);
   const [moodHelp, showMoodHelp] = useState(false);
-  const feeling = mood(life.nutrition, life.hunger, life.energy);
+  const equipment = gear(resident);
+  const styleBonus = bonus(equipment.look);
+  const feeling = mood(life.nutrition, life.hunger, life.energy, styleBonus);
   const interact = useRef<
     (intent?: import("../shared/layout.js").Intent) => void
   >(() => {});
@@ -166,7 +170,7 @@ function App() {
         saving.current = null;
       }
       choosePlan(state.player?.plan ?? 0);
-      wear(state.player?.shirt ?? 0);
+
       scene.current?.player(state.player ?? undefined, state.serverNow);
     });
   }, []);
@@ -234,6 +238,11 @@ function App() {
           </div>
           {moodHelp && (
             <ul id="mood-help">
+              {styleBonus > 0 && (
+                <li>
+                  {ru ? "Одежда" : "Outfit"} +{styleBonus}%
+                </li>
+              )}
               {feeling.deficit.map((v) => {
                 const products = Object.values(foods)
                   .filter((f) => (f.vitamins as readonly string[]).includes(v))
@@ -341,8 +350,29 @@ function App() {
           }}
         />
       )}
+      <button
+        className="pack-open"
+        disabled={effectiveBusy || !ready}
+        onClick={() => setPanel("bag")}
+      >
+        {ru ? "Рюкзак" : "Backpack"}
+      </button>
+      {panel && (
+        <Inventory
+          ru={ru}
+          player={resident}
+          busy={effectiveBusy}
+          mirror={panel === "mirror"}
+          send={(a) => interact.current(a)}
+          close={() => setPanel(null)}
+        />
+      )}
       {fridge && fridgeNearby && !sleeping && !status && (
         <Fridge
+          provisions={equipment.cooler}
+          provision={(food) =>
+            interact.current({ type: "provision", food, key: fridge })
+          }
           ru={ru}
           nutrition={life.nutrition}
           calories={life.calories}
@@ -370,6 +400,15 @@ function App() {
                     resident.used?.[o.key] ?? (o.kind === "lamp" && light);
                   return (
                     <React.Fragment key={o.key}>
+                      {o.kind === "chest" && (
+                        <button
+                          disabled={effectiveBusy}
+                          className="action"
+                          onClick={() => setPanel("mirror")}
+                        >
+                          {ru ? "Переодеться" : "Change outfit"}
+                        </button>
+                      )}
                       {o.kind === "bed" && (
                         <button
                           className="action life-action"
@@ -442,22 +481,6 @@ function App() {
           >
             <option value="high">{t.high}</option>
             <option value="low">{t.low}</option>
-          </select>
-        </label>
-        <label>
-          {t.shirt}
-          <select
-            value={shirt}
-            disabled={effectiveBusy}
-            onChange={(e) =>
-              act.current({ type: "shirt", shirt: Number(e.target.value) })
-            }
-          >
-            {t.colors.split("|").map((c, i) => (
-              <option key={i} value={i}>
-                {c}
-              </option>
-            ))}
           </select>
         </label>
         <p>{t.help}</p>
