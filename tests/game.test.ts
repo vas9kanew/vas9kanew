@@ -365,7 +365,12 @@ test("meals and sleep are checked by proximity and survive a snapshot", () => {
   const fridge = things(player).find((o) => o.kind === "fridge")!;
   const bed = things(player).find((o) => o.kind === "bed")!;
   const state = { revision: 0, light: true, player };
-  const eat = { type: "eat", key: fridge.key, revision: 0 } as const;
+  const eat = {
+    type: "eat",
+    key: fridge.key,
+    food: "omelette",
+    revision: 0,
+  } as const;
   expect(parseCommand(JSON.stringify(eat))).toEqual(eat);
   expect(decide(state, eat, now)).toBeNull();
   const kitchen = approach(player, fridge.key)!;
@@ -397,6 +402,35 @@ test("meals and sleep are checked by proximity and survive a snapshot", () => {
       { ...state, revision: 2, player: persisted },
       { type: "plan", index: 0, plan: 0, revision: 2 },
       now + 1,
+    ),
+  ).toBeNull();
+});
+
+import {
+  initialNutrition,
+  meal,
+  mood,
+  vitaminNeeds,
+} from "../src/shared/food.js";
+test("vitamin gaps reduce mood and the satiety gained from a meal", () => {
+  const nutrition = initialNutrition();
+  nutrition.nutrients.D = 0;
+  const first = meal(nutrition, "seaweed");
+  expect(first.satiety).toBeLessThan(25);
+  expect(mood(first.nutrition, 20, 80).deficit).toEqual(["D"]);
+  const balanced = meal(first.nutrition, "omelette");
+  expect(mood(balanced.nutrition, 20, 80).value).toBeGreaterThan(
+    mood(first.nutrition, 20, 80).value,
+  );
+  expect(vitaminNeeds(50).B).toBeGreaterThan(vitaminNeeds(0).B);
+  expect(
+    parseCommand(
+      JSON.stringify({
+        type: "eat",
+        food: "__proto__",
+        key: "3:1",
+        revision: 0,
+      }),
     ),
   ).toBeNull();
 });

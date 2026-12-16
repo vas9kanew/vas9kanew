@@ -1,4 +1,14 @@
+import {
+  initialNutrition,
+  vitamins,
+  missingVitamins,
+  type Nutrition,
+} from "./food.js";
+export type BedPose = { x: number; z: number; angle: number };
+
 export type Life = {
+  nutrition?: Nutrition;
+  bed?: BedPose;
   at: number;
   hunger: number;
   energy: number;
@@ -21,7 +31,10 @@ export function gameTime(now: number) {
 }
 
 const bound = (n: number) => Math.max(0, Math.min(100, n));
-export function lifeAt(saved: Life | undefined, now: number): Life {
+export function lifeAt(
+  saved: Life | undefined,
+  now: number,
+): Life & { nutrition: Nutrition } {
   const life = saved ?? {
     at: now,
     hunger: 45,
@@ -35,6 +48,17 @@ export function lifeAt(saved: Life | undefined, now: number): Life {
   const elapsed = (at - life.at) / minute;
   const resting =
     Math.max(0, Math.min(at, life.sleepUntil) - life.at) / sleepDuration;
+  const previous = life.nutrition ?? initialNutrition();
+  const nutrition = {
+    ...previous,
+    nutrients: { ...previous.nutrients },
+    activity: Math.max(0, previous.activity - elapsed * 0.08),
+  };
+  for (const v of vitamins)
+    nutrition.nutrients[v] = Math.max(
+      0,
+      previous.nutrients[v] - elapsed * 0.05,
+    );
   const hunger = bound(life.hunger + elapsed * 0.12);
   const energy = bound(
     bound(life.energy + resting * 65) -
@@ -47,6 +71,7 @@ export function lifeAt(saved: Life | undefined, now: number): Life {
   );
   return {
     ...life,
+    nutrition,
     at,
     hunger,
     energy,

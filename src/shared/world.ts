@@ -1,3 +1,4 @@
+import { isFood, meal } from "./food.js";
 import { lifeAt, sleepDuration } from "./life.js";
 import { flat, fits, rect } from "./flat.js";
 import { things } from "./actions.js";
@@ -40,7 +41,9 @@ export function parseCommand(raw: string): Command | null {
       ["use", "eat", "sleep"].includes(c.type) &&
       typeof c.key === "string" &&
       /^[0-5]:([0-9]|1[01])$/.test(c.key) &&
-      Object.keys(c).length === 3
+      (c.type === "eat"
+        ? Object.keys(c).length === 4 && isFood(c.food)
+        : Object.keys(c).length === 3)
     )
       return c;
     if (
@@ -115,16 +118,23 @@ export function decide(
         if (target.kind !== "bed") return null;
         player = {
           ...p,
-          life: { ...life, sleepUntil: now + sleepDuration },
+          life: {
+            ...life,
+            sleepUntil: now + sleepDuration,
+            bed: { x: target.x, z: target.z, angle: target.angle },
+          },
           path: undefined,
         };
       } else if (c.type === "eat") {
         if (target.kind !== "fridge" || life.hunger < 15) return null;
+        if (!isFood(c.food)) return null;
+        const dish = meal(life.nutrition, c.food);
         player = {
           ...p,
           life: {
             ...life,
-            hunger: Math.max(0, life.hunger - 36),
+            nutrition: dish.nutrition,
+            hunger: Math.max(0, life.hunger - dish.satiety),
             health: Math.min(100, life.health + 8),
             ate: true,
           },
@@ -188,7 +198,19 @@ export function decide(
         length += Math.hypot(pt.x - last.x, pt.z - last.z);
         last = pt;
       }
-      player = { ...p, ...last, path, until: now + length * 245 };
+      player = {
+        ...p,
+        ...last,
+        path,
+        until: now + length * 245,
+        life: {
+          ...life,
+          nutrition: {
+            ...life.nutrition,
+            activity: Math.min(60, life.nutrition.activity + length * 0.33),
+          },
+        },
+      };
     }
     return player
       ? { type: "playerChanged", revision: state.revision + 1, player }

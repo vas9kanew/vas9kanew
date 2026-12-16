@@ -35,7 +35,8 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
-  | { type: "use" | "eat" | "sleep"; key: string }
+  | { type: "use" | "sleep"; key: string }
+  | { type: "eat"; key: string; food: import("./food.js").Food }
   | import("./flat.js").Furnish
   | { type: "plan"; plan: number; index: number }
   | { type: "walk"; x: number; z: number }

@@ -1,3 +1,4 @@
+import { sleepDuration } from "../shared/life.js";
 import * as T from "three";
 import { spawn, type Player } from "../shared/layout.js";
 export function hero(
@@ -60,12 +61,12 @@ export function hero(
   scene.add(marker);
   marker.visible = false;
   let last = "";
-  return (p: Player = spawn, teleport = false) => {
+  return (p: Player = spawn, teleport = false, serverNow = Date.now()) => {
     for (const m of [body, ...arms])
       (m.material as T.MeshStandardMaterial).color.setHex(
         [0xcc5026, 0x168784, 0x7552bf][p.shirt],
       );
-    const key = [p.plan, p.x, p.z, p.until].join();
+    const key = [p.plan, p.x, p.z, p.until, p.life?.sleepUntil].join();
     if (key === last && !teleport) {
       draw(root.position.x, root.position.z);
       return;
@@ -73,6 +74,50 @@ export function hero(
     last = key;
     marker.visible = false;
     cancelAnimationFrame(frame);
+    const bed = p.life?.bed,
+      deadline = p.life?.sleepUntil ?? 0;
+    if (bed && deadline > serverNow) {
+      initialized = true;
+      arrived(false);
+      const started = performance.now(),
+        remaining = deadline - serverNow;
+      const heading = -bed.angle;
+      const footX = bed.x + Math.sin(heading) * 0.48,
+        footZ = bed.z + Math.cos(heading) * 0.48;
+      const smooth = (v: number) => {
+        const t = T.MathUtils.clamp(v, 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      for (const [i, leg] of legs.entries()) {
+        leg.position.y = 0.35;
+        leg.position.z = 0;
+        arms[i].position.z = 0;
+      }
+      shadow.visible = false;
+      function rest() {
+        const elapsed = performance.now() - started;
+        const down = smooth((sleepDuration - remaining + elapsed) / 850);
+        const rise = smooth((elapsed - remaining) / 650);
+        const blend = down * (1 - rise);
+        root.rotation.set(-Math.PI * 0.5 * blend, heading, 0, "YXZ");
+        root.position.set(
+          T.MathUtils.lerp(p.x, footX, blend),
+          1.32 * blend + 0.2 * Math.sin(Math.PI * blend),
+          T.MathUtils.lerp(p.z, footZ, blend),
+        );
+        draw(root.position.x, root.position.z);
+        if (rise < 1) frame = requestAnimationFrame(rest);
+        else {
+          shadow.visible = true;
+          arrived(true);
+          draw(p.x, p.z);
+        }
+      }
+      rest();
+      return;
+    }
+    root.rotation.x = 0;
+    shadow.visible = true;
     if (!initialized || teleport || !p.path?.length) {
       root.position.set(p.x, 0, p.z);
       initialized = true;

@@ -1,3 +1,5 @@
+import { Fridge } from "./fridge.js";
+import { mood, foods, vitaminNames, type Food } from "../shared/food.js";
 import { gameTime, lifeAt } from "../shared/life.js";
 import { actions, things } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
@@ -71,6 +73,12 @@ function App() {
         ? "Подойди к кровати и отдохни."
         : "Walk to the bed and rest."
       : "";
+  const [fridge, openFridge] = useState<string | null>(null);
+  const [moodHelp, showMoodHelp] = useState(false);
+  const feeling = mood(life.nutrition, life.hunger, life.energy);
+  const interact = useRef<
+    (intent?: import("../shared/layout.js").Intent) => void
+  >(() => {});
   const effectiveBusy = busy || sleeping;
   useEffect(() => {
     const timer = window.setInterval(
@@ -94,9 +102,31 @@ function App() {
         .filter((o) => o.near)
         .sort((a, b) => a.distance - b.distance)
     : [];
+  const fridgeNearby = available.some(
+    (o) => o.key === fridge && o.kind === "fridge",
+  );
+  useEffect(() => {
+    if (fridge && (!fridgeNearby || sleeping || status)) openFridge(null);
+  }, [fridge, fridgeNearby, sleeping, status]);
+  interact.current = (intent) => {
+    if (effectiveBusy || !intent) return;
+    if (
+      intent.type === "use" &&
+      available.some((o) => o.key === intent.key && o.kind === "fridge")
+    ) {
+      openFridge(intent.key);
+      if (!resident.used?.[intent.key]) act.current(intent);
+      return;
+    }
+    act.current(intent);
+  };
   useEffect(() => {
     try {
-      scene.current = view(canvas.current!, (i) => act.current(i), arrived);
+      scene.current = view(
+        canvas.current!,
+        (i) => interact.current(i),
+        arrived,
+      );
     } catch (e) {
       console.error(e);
       change("error");
@@ -131,7 +161,7 @@ function App() {
       }
       choosePlan(state.player?.plan ?? 0);
       wear(state.player?.shirt ?? 0);
-      scene.current?.player(state.player ?? undefined);
+      scene.current?.player(state.player ?? undefined, state.serverNow);
     });
   }, []);
   useEffect(() => {
@@ -165,16 +195,64 @@ function App() {
         >
           {(
             [
-              ["hunger", ru ? "Голод" : "Hunger"],
-              ["energy", ru ? "Энергия" : "Energy"],
-              ["health", ru ? "Здоровье" : "Health"],
+              [100 - life.hunger, ru ? "Сытость" : "Satiety"],
+              [life.energy, ru ? "Энергия" : "Energy"],
+              [life.health, ru ? "Здоровье" : "Health"],
             ] as const
-          ).map(([key, title]) => (
-            <label key={key}>
-              {title} <b>{Math.round(life[key])}%</b>
-              <meter min={0} max={100} value={life[key]} />
+          ).map(([value, title]) => (
+            <label key={title}>
+              {title} <b>{Math.round(value)}%</b>
+              <meter min={0} max={100} value={value} />
             </label>
           ))}
+          <div className="mood-line">
+            <span id="mood-label">{ru ? "Настроение" : "Mood"}</span>
+            <button
+              type="button"
+              aria-label={
+                ru ? "Почему такое настроение?" : "What affects mood?"
+              }
+              aria-expanded={moodHelp}
+              aria-controls={moodHelp ? "mood-help" : undefined}
+              onClick={() => showMoodHelp(!moodHelp)}
+            >
+              ?
+            </button>
+            <b>{feeling.value}%</b>
+            <meter
+              aria-labelledby="mood-label"
+              min={0}
+              max={100}
+              value={feeling.value}
+            />
+          </div>
+          {moodHelp && (
+            <ul id="mood-help">
+              {feeling.deficit.map((v) => {
+                const products = Object.values(foods)
+                  .filter((f) => (f.vitamins as readonly string[]).includes(v))
+                  .map((f) => (ru ? f.ru : f.en));
+                return (
+                  <li key={v}>
+                    {ru ? "Не хватает витамина" : "Low vitamin"}{" "}
+                    {ru ? vitaminNames[v] : v}. {products.join(", ")}.
+                  </li>
+                );
+              })}
+              {feeling.repeats && (
+                <li>
+                  {ru
+                    ? "Герою надоело одно и то же блюдо."
+                    : "Your character is tired of eating the same dish."}
+                </li>
+              )}
+              <li>
+                {ru
+                  ? "Сытость и энергия тоже влияют на настроение."
+                  : "Satiety and energy also affect mood."}
+              </li>
+            </ul>
+          )}
           {(sleeping || tutorial) && (
             <p>{sleeping ? (ru ? "Герой спит…" : "Sleeping…") : tutorial}</p>
           )}
@@ -257,6 +335,22 @@ function App() {
           }}
         />
       )}
+      {fridge && fridgeNearby && !sleeping && !status && (
+        <Fridge
+          ru={ru}
+          nutrition={life.nutrition}
+          hunger={life.hunger}
+          busy={effectiveBusy}
+          close={() => {
+            openFridge(null);
+            if (resident.used?.[fridge])
+              act.current({ type: "use", key: fridge });
+          }}
+          eat={(food: Food) =>
+            interact.current({ type: "eat", key: fridge, food })
+          }
+        />
+      )}
       <footer>
         {status ? (
           <span role="status">{t[status]}</span>
@@ -269,41 +363,33 @@ function App() {
                     resident.used?.[o.key] ?? (o.kind === "lamp" && light);
                   return (
                     <React.Fragment key={o.key}>
-                      {(o.kind === "fridge" || o.kind === "bed") && (
+                      {o.kind === "bed" && (
                         <button
                           className="action life-action"
-                          disabled={
-                            effectiveBusy ||
-                            (o.kind === "fridge" && life.hunger < 15)
-                          }
+                          disabled={effectiveBusy}
                           onClick={() =>
-                            act.current({
-                              type: o.kind === "fridge" ? "eat" : "sleep",
-                              key: o.key,
-                            })
+                            interact.current({ type: "sleep", key: o.key })
                           }
                         >
-                          {o.kind === "fridge"
-                            ? ru
-                              ? "Поесть"
-                              : "Eat"
-                            : ru
-                              ? "Лечь спать"
-                              : "Sleep"}
+                          {ru ? "Лечь спать" : "Sleep"}
                         </button>
                       )}
                       <button
                         className="action"
                         disabled={effectiveBusy}
                         aria-pressed={active}
-                        onClick={() => act.current({ type: "use", key: o.key })}
+                        onClick={() =>
+                          interact.current({ type: "use", key: o.key })
+                        }
                       >
                         {o.kind === "lamp" && <Icon name="lamp" />}
-                        {
-                          actions[o.kind][
-                            (lang === "ru" ? 1 : 3) + (active ? 1 : 0)
-                          ]
-                        }
+                        {o.kind === "fridge" && active
+                          ? ru
+                            ? "Продукты"
+                            : "Food"
+                          : actions[o.kind][
+                              (lang === "ru" ? 1 : 3) + (active ? 1 : 0)
+                            ]}
                       </button>
                     </React.Fragment>
                   );

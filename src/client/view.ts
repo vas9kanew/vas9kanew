@@ -253,7 +253,7 @@ export function view(
 
       draw();
     },
-    player(p?: Player) {
+    player(p?: Player, serverNow?: number) {
       const next = p?.plan ?? 0,
         changed = next !== id;
       const version = JSON.stringify(p?.decor ?? {});
@@ -274,6 +274,7 @@ export function view(
           ? { ...spawn, x: 0, z: 0, shirt: p?.shirt ?? 0 }
           : p,
         changed,
+        serverNow,
       );
       if (changed) reset();
     },
