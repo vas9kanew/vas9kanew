@@ -41,6 +41,12 @@ export function apartment(plan: number, decor?: Decor) {
     () => new T.PointLight(0xffac47, 6, 5),
   );
   root.add(...bulbs);
+  const lamps = new Map<
+    T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>,
+    { from: number; to: number; start: number; level: number }
+  >();
+  let lampX = 0,
+    lampZ = 0;
   function batch(g: T.Group) {
     const sets = new Map<T.Material, T.BufferGeometry[]>();
     g.updateMatrix();
@@ -198,6 +204,7 @@ export function apartment(plan: number, decor?: Decor) {
           new T.MeshStandardMaterial({ color: 0xffce70 }),
         );
         shade.position.set(X, 1.53, Z);
+        shade.material.emissive.setHex(0xffbd66);
         root.add(shade);
         effects.set(key, { g: effect, shade });
       } else if (kind === "sofa" || kind === "bench" || kind === "seat") {
@@ -633,21 +640,44 @@ export function apartment(plan: number, decor?: Decor) {
           0;
     },
     apply(used: Record<string, boolean>, on: boolean, x: number, z: number) {
-      const lit: T.Vector3[] = [];
+      lampX = x;
+      lampZ = z;
       for (const [key, { g, shade }] of effects) {
         const active = used[key] ?? (!!shade && on);
         g.visible = active;
         if (shade) {
-          shade.material.emissive.setHex(active ? 0xffbd66 : 0);
-          if (active) lit.push(shade.position);
+          const to = Number(active),
+            old = lamps.get(shade);
+          if (old?.to !== to) {
+            const level = old?.level ?? to;
+            lamps.set(shade, {
+              from: level,
+              level,
+              to,
+              start: performance.now(),
+            });
+          }
         }
       }
-      const dist = (p: T.Vector3) => Math.hypot(p.x - x, p.z - z);
+    },
+    fadeLamps(now: number) {
+      const lit: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = [];
+      let moving = false;
+      for (const [shade, state] of lamps) {
+        const t = T.MathUtils.smoothstep(now - state.start, 0, 550);
+        state.level = T.MathUtils.lerp(state.from, state.to, t);
+        shade.material.emissiveIntensity = state.level;
+        if (state.level > 0) lit.push(shade);
+        if (state.from !== state.to && t < 1) moving = true;
+      }
+      const dist = (m: T.Mesh) =>
+        Math.hypot(m.position.x - lampX, m.position.z - lampZ);
       lit.sort((a, b) => dist(a) - dist(b));
       bulbs.forEach((b, i) => {
-        b.intensity = lit[i] ? 6 : 0;
-        if (lit[i]) b.position.copy(lit[i]);
+        b.intensity = lit[i] ? 6 * lit[i].material.emissiveIntensity : 0;
+        if (lit[i]) b.position.copy(lit[i].position);
       });
+      return moving;
     },
     dispose() {
       root.traverse((m) => {

@@ -102,11 +102,17 @@
 .pack-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(3, 50px);
+  max-width: 346px;
+  margin: 0 auto;
   gap: 4px;
   background: #d1ba95;
   padding: 5px;
   border-radius: 14px;
+}
+.pack-grid button:not(.parcel) {
+  aspect-ratio: 1;
+  width: 100%;
+  align-self: start;
 }
 .pack-grid button {
   padding: 1px;
@@ -122,14 +128,29 @@
   background: #174f46;
   outline: 2px solid #ffce69;
 }
-.inventory .take,
-.inventory .snack {
-  margin: 3px;
+.inventory .take {
+  margin: 3px 0;
   width: 100%;
 }
-.inventory .snack svg {
-  height: 30px;
-  width: 34px;
+.inventory .cooler-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 12px;
+  background: #d8eee9;
+  color: #174f46;
+  border: 1px solid #91c5bb;
+  min-height: 46px;
+  width: 100%;
+}
+.cooler-open span {
+  white-space: nowrap;
+}
+.cooler-empty {
+  grid-column: 1/-1;
+  margin: 6px 0;
+  font-size: 14px;
 }
 .mode button {
   flex: 1;

@@ -140,6 +140,5 @@ export function city(root: T.Group, x: number, z: number) {
   yaw = 0;
   cx = cz = 0;
   for (const a of [-39, 0, 37]) box(a, -6.93, 0, 2, 0.02, 146, 0xc7b69d);
-  return (phase: number) =>
-    windows.color.setHex([0x8f9391, 0x687f92, 0xffd896, 0xffb55e][phase]);
+  return (color: T.Color) => windows.color.copy(color);
 }

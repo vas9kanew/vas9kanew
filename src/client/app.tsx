@@ -64,7 +64,7 @@ function App() {
   });
   const saving = useRef<Furnish | null>(null);
   const [failed, fail] = useState(false);
-  const [panel, setPanel] = useState<"bag" | "mirror" | null>(null);
+  const [panel, setPanel] = useState<"bag" | "cooler" | "mirror" | null>(null);
   const [top, mode] = useState(true);
   const clock = useRef({ server: Date.now(), local: performance.now() });
   const [now, setNow] = useState(Date.now);
@@ -142,6 +142,7 @@ function App() {
       change("error");
       return;
     }
+    scene.current.time(phase);
     act.current = connect((state, b) => {
       lock(b);
       if (state?.serverNow && !b) {
@@ -357,15 +358,29 @@ function App() {
       >
         {ru ? "Рюкзак" : "Backpack"}
       </button>
-      {panel && (
-        <Inventory
+      {panel === "cooler" ? (
+        <Fridge
           ru={ru}
-          player={resident}
+          nutrition={life.nutrition}
+          calories={life.calories}
+          limit={capacity(life)}
           busy={effectiveBusy}
-          mirror={panel === "mirror"}
-          send={(a) => interact.current(a)}
-          close={() => setPanel(null)}
+          provisions={equipment.cooler}
+          eat={(_, index) => interact.current({ type: "snack", index })}
+          close={() => setPanel("bag")}
         />
+      ) : (
+        panel && (
+          <Inventory
+            ru={ru}
+            player={resident}
+            busy={effectiveBusy}
+            openCooler={() => setPanel("cooler")}
+            mirror={panel === "mirror"}
+            send={(a) => interact.current(a)}
+            close={() => setPanel(null)}
+          />
+        )
       )}
       {fridge && fridgeNearby && !sleeping && !status && (
         <Fridge

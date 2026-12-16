@@ -30,12 +30,13 @@ export function Fridge({
   calories: number;
   limit: number;
   busy: boolean;
-  eat: (food: Food) => void;
-  provision: (food: Food) => void;
+  eat: (food: Food, index: number) => void;
+  provision?: (food: Food) => void;
   provisions: Food[];
   close: () => void;
 }) {
   const [away, choose] = React.useState(false);
+  const portable = !provision;
   const needs = vitaminNeeds(nutrition.activity);
   const missing = missingVitamins(nutrition);
   const satiety = Math.round((100 * calories) / limit);
@@ -58,7 +59,15 @@ export function Fridge({
       }}
     >
       <div className="fridge-heading">
-        <h2 id="fridge-title">{ru ? "Холодильник" : "Fridge"}</h2>
+        <h2 id="fridge-title">
+          {portable
+            ? ru
+              ? "Мини-холодильник"
+              : "Cooler"
+            : ru
+              ? "Холодильник"
+              : "Fridge"}
+        </h2>
         <button
           aria-label={ru ? "Закрыть меню" : "Close menu"}
           disabled={busy}
@@ -115,16 +124,21 @@ export function Fridge({
           {ru ? "Запас / норма витаминов" : "Vitamin reserve / target"}
         </div>
       </section>
-      <div className="mode">
-        <button aria-pressed={!away} onClick={() => choose(false)}>
-          {ru ? "Поесть" : "Eat"}
-        </button>
-        <button aria-pressed={away} onClick={() => choose(true)}>
-          {ru ? "С собой" : "Take away"} · {provisions.length}/{coolerLimit}
-        </button>
-      </div>
+      {provision && (
+        <div className="mode">
+          <button aria-pressed={!away} onClick={() => choose(false)}>
+            {ru ? "Поесть" : "Eat"}
+          </button>
+          <button aria-pressed={away} onClick={() => choose(true)}>
+            {ru ? "С собой" : "Take away"} · {provisions.length}/{coolerLimit}
+          </button>
+        </div>
+      )}
       <div className="dish-heading">
-        <h3>{ru ? "Блюда" : "Meals"}</h3>
+        <h3>
+          {ru ? "Блюда" : "Meals"}
+          {portable && ` · ${provisions.length}/${coolerLimit}`}
+        </h3>
         <span>
           {away
             ? provisions.length >= coolerLimit
@@ -144,19 +158,31 @@ export function Fridge({
         </span>
       </div>
       <div className="fridge-products">
-        {productIds.map((id) => {
+        {portable && !provisions.length && (
+          <p className="cooler-empty">
+            {ru
+              ? "Пока пусто. Дома открой холодильник и выбери «С собой»."
+              : "Empty. Select Take away at your home fridge."}
+          </p>
+        )}
+        {(portable ? provisions : productIds).map((id, index) => {
           const product = foods[id];
           const gain = meal(nutrition, id).calories;
           return (
             <button
-              key={id}
+              key={id + index}
               type="button"
               disabled={busy || (away && provisions.length >= coolerLimit)}
-              onClick={() => (away ? provision(id) : eat(id))}
+              onClick={() =>
+                away && provision ? provision(id) : eat(id, index)
+              }
             >
               <Dish id={id} />
               <div className="dish-info">
-                <strong>{ru ? product.ru : product.en}</strong>
+                <strong>
+                  {portable && (ru ? "Съесть · " : "Eat · ")}
+                  {ru ? product.ru : product.en}
+                </strong>
                 <div className="tags">
                   {product.vitamins.map((v) => (
                     <span key={v} data-vit={v} data-low={missing.includes(v)}>

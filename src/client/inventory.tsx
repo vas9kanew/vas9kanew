@@ -20,7 +20,7 @@ import { things } from "../shared/actions.js";
 import { foods } from "../shared/food.js";
 import { labels } from "./decor.js";
 import type { Player } from "../shared/layout.js";
-import { Dish } from "./dish.js";
+
 import "./inventory.css";
 
 function Portrait({ player }: { player: Player }) {
@@ -79,6 +79,7 @@ export function Inventory({
   player,
   ru,
   busy,
+  openCooler,
   mirror,
   send,
   close,
@@ -86,6 +87,7 @@ export function Inventory({
   player: Player;
   ru: boolean;
   busy: boolean;
+  openCooler: () => void;
   mirror: boolean;
   send: (a: EquipmentAction) => void;
   close: () => void;
@@ -374,33 +376,15 @@ export function Inventory({
               </button>
             );
           })}
-          <div className="kit-row">
+          <button className="cooler-open" onClick={openCooler}>
             <b>
               {ru ? "Мини-холодильник" : "Cooler"} {g.cooler.length}/
               {coolerLimit}
             </b>
             <span>
-              {total} {ru ? "ккал" : "kcal"}
+              {total} {ru ? "ккал" : "kcal"} ›
             </span>
-          </div>
-          {!g.cooler.length && (
-            <p>
-              {ru
-                ? "У холодильника выбери «С собой», затем блюдо."
-                : "Choose Take away at the fridge, then a meal."}
-            </p>
-          )}
-          {g.cooler.map((food, i) => (
-            <button
-              className="snack"
-              key={i}
-              disabled={busy}
-              onClick={() => perform({ type: "snack", index: i })}
-            >
-              <Dish id={food} />
-              {ru ? foods[food].ru : foods[food].en} · {ru ? "Съесть" : "Eat"}
-            </button>
-          ))}
+          </button>
         </>
       )}
     </dialog>

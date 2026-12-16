@@ -42,26 +42,49 @@ export function view(
     [0xcbd6d6, 0xffe5bd, 2.05, 0xfff6eb, 0xffd1ca, 1.85, -9, 22, 8],
     [0xe9a58d, 0xff984a, 2.75, 0xffccb6, 0xaa819e, 1.32, 18, 8, 6],
     [0x25385b, 0xb7d6ff, 0.67, 0x96baff, 0x8e83aa, 0.71, 5, 17, -10],
-  ];
-  let phase = 1;
+  ].map(([fog, key, power, up, down, ambient, a, b, c], i) => ({
+    haze: new T.Color(fog),
+    sunColor: new T.Color(key),
+    power,
+    skyColor: new T.Color(up),
+    ground: new T.Color(down),
+    ambient,
+    offset: new T.Vector3(a, b, c),
+    windows: new T.Color([0x8f9391, 0x687f92, 0xffd896, 0xffb55e][i]),
+  }));
+  const fog = new T.Fog(0xcbd6d6, 36, 84);
+  scene.background = fog.color;
+  scene.fog = fog;
+  const offset = new T.Vector3(),
+    windows = new T.Color();
+  let phase = -1,
+    fadeStart = 0;
   function time(i: number) {
+    if (phase === i) return;
+    const initial = phase < 0;
     phase = i;
-    const [fog, key, power, up, down, ambient, a, b, c] = times[i];
-    scene.background = new T.Color(fog);
-    scene.fog = new T.Fog(fog, 36, 84);
-    sun.color.setHex(key);
-    sun.intensity = power;
-    sun.position.copy(sun.target.position).add(new T.Vector3(a, b, c));
-    sky.color.setHex(up);
-    sky.groundColor.setHex(down);
-    sky.intensity = ambient;
-    model?.skyline(i);
-    renderer.shadowMap.needsUpdate = true;
+    fadeStart = performance.now();
+    if (initial) illuminate(1);
     draw();
+  }
+  function illuminate(t: number) {
+    const target = times[phase];
+    fog.color.lerp(target.haze, t);
+    sun.color.lerp(target.sunColor, t);
+    sun.intensity = T.MathUtils.lerp(sun.intensity, target.power, t);
+    offset.lerp(target.offset, t);
+    sun.position.copy(sun.target.position).add(offset);
+    sky.color.lerp(target.skyColor, t);
+    sky.groundColor.lerp(target.ground, t);
+    sky.intensity = T.MathUtils.lerp(sky.intensity, target.ambient, t);
+    windows.lerp(target.windows, t);
+    model?.skyline(windows);
+    renderer.shadowMap.needsUpdate = true;
+    if (t === 1) fadeStart = 0;
   }
   renderer.shadowMap.autoUpdate = false;
   let trial: { eye: T.Vector3; target: T.Vector3 } | undefined;
-  scene.background = new T.Color(0xcbd6d6);
+  let previous = 0;
   let current: Player = { ...spawn, x: 0, z: 0, plan: 0 };
   let signature = "";
   let id = -1,
@@ -73,9 +96,20 @@ export function view(
     z = 0;
   function draw() {
     if (!frame)
-      frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame((now) => {
         frame = 0;
+        if (fadeStart) {
+          // Interpolate the remaining distance along a smoothstep curve.
+          const progress = (ms: number) =>
+            T.MathUtils.smoothstep(ms - fadeStart, 0, 4000);
+          const before = progress(previous),
+            after = progress(now);
+          illuminate(after === 1 ? 1 : (after - before) / (1 - before));
+          if (fadeStart) draw();
+        }
+        previous = now;
         if (model) {
+          if (model.fadeLamps(now)) draw();
           model.slide(x, z);
           model.cut(camera, [
             controls.target,
@@ -126,7 +160,8 @@ export function view(
     const span = (a: number[]) => Math.max(...a) - Math.min(...a) + 6;
     const center = new T.Vector3(mid(xs), 0, mid(zs));
     sun.target.position.copy(center);
-    time(phase);
+    sun.position.copy(center).add(offset);
+    renderer.shadowMap.needsUpdate = true;
     if (overview) {
       const dist = Math.max(span(xs) / camera.aspect, span(zs)) * 1.65 + 2;
       controls.maxDistance = Math.max(66, dist * 1.2);
@@ -263,13 +298,14 @@ export function view(
         model?.dispose();
         model = apartment(next, p?.decor);
         scene.add(model.root);
-        model.skyline(phase);
+        model.skyline(windows);
         id = next;
 
         renderer.shadowMap.needsUpdate = true;
       }
       current = p?.plan === undefined ? { ...spawn, x: 0, z: 0, plan: 0 } : p;
       model.apply(current.used ?? {}, on, current.x, current.z);
+      draw();
       person(
         p?.plan === undefined
           ? { ...spawn, x: 0, z: 0, shirt: p?.shirt ?? 0 }
