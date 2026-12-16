@@ -1,3 +1,4 @@
+import { dispatch } from "./delivery.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import { housing } from "../shared/housing.js";
@@ -51,6 +52,7 @@ export async function automatic(db: PoolClient, state: State, now: number) {
     reason: NonNullable<Member["auto"]>["reason"],
     next = now + 30000,
   ) => ({ ...p, member: { ...m, auto: { next, reason } } });
+  if (p.haul?.clone) return wait(undefined, p.haul.end);
   if (m.duty) {
     if (doneAt(m.duty) > now) return wait(undefined, doneAt(m.duty));
     const paid = await team(
@@ -69,6 +71,8 @@ export async function automatic(db: PoolClient, state: State, now: number) {
   if (count >= 3) return wait("sleep", (day + 1) * dayMinutes * 1000);
   const beds = housing(p).beds;
   if (!beds) return wait("room");
+  const run = await dispatch(db, p, now, true);
+  if (run) return run;
   const rent = beds < 2,
     fee = rent ? hostel : 0,
     stock = pantry(p),

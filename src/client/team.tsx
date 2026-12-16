@@ -140,11 +140,13 @@ export function Team({
             {m ? (
               <>
                 <b>
-                  {m.experience >= 2
-                    ? t("Кассир", "Cashier")
-                    : m.trainedAt && now >= m.trainedAt
-                      ? t("Упаковщик", "Packer")
-                      : t("Стажёр", "Trainee")}
+                  {p.haul?.clone
+                    ? t("Курьер", "Courier")
+                    : m.experience >= 2
+                      ? t("Кассир", "Cashier")
+                      : m.trainedAt && now >= m.trainedAt
+                        ? t("Упаковщик", "Packer")
+                        : t("Стажёр", "Trainee")}
                 </b>
                 <p>
                   {t("Смен", "Shifts")} · {m.experience}
@@ -188,8 +190,8 @@ export function Team({
                     (m.spent ?? 0) +
                     " 🪙"
                   : t(
-                      "До 3 смен за игровые сутки, в том числе офлайн. Обед из холодильника или покупка до 6 монет. Общежитие до 3 монет за смену. Доход поступает автоматически.",
-                      "Up to 3 shifts per game day, even offline. One meal from home or up to 6 coins at the shop. Lodging up to 3 per shift. Automatic payout.",
+                      "До 3 рейсов или смен за сутки, даже офлайн. Сначала ищет рейсы. Для смены нужны расходы. Обед из холодильника или покупка до 6 монет. Общежитие до 3 монет за смену. Доход поступает автоматически.",
+                      "Up to 3 jobs per game day, even offline. Deliveries first. For shifts only: One meal from home or up to 6 coins at the shop. Lodging up to 3 per shift. Automatic payout.",
                     )}
               </p>
               <button
@@ -229,6 +231,15 @@ export function Team({
               >
                 {t("Пригласить", "Invite")}
               </button>
+            </>
+          ) : p.haul?.clone ? (
+            <>
+              <h3>
+                {t("Доставка", "Delivery")} №{p.haul.id}
+              </h3>
+              <p>
+                {seconds(p.haul.end)} · +{p.haul.fee} 🪙
+              </p>
             </>
           ) : auto && !d ? (
             <>

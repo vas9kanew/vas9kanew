@@ -343,6 +343,7 @@ function App({
         change(null);
         scene.current?.light(state.light);
         set(state.light);
+        if (state.player?.haul && !state.player.haul.clone) showYard(true);
         updateResident(
           state.player?.plan === undefined
             ? { x: 0, z: 0, shirt: state.player?.shirt ?? 0, until: 0, plan: 0 }
@@ -1004,7 +1005,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.18</small>
+        <small>First Light · 0.0.19</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

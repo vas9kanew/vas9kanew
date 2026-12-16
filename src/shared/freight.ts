@@ -34,10 +34,19 @@ export const slots = 4,
 export type Freight = { type: "freight" } & (
   | { action: "view" }
   | { action: "order"; goods: Goods; qty: number; day: number; hub: number }
+  | { action: "dispatch"; id: number; clone: boolean }
   | { action: "sell"; id: number }
 );
 export function validFreight(c: Freight, fields: number) {
   if (c.action === "view") return fields === 3;
+  if (c.action === "dispatch")
+    return (
+      fields === 5 &&
+      Number.isSafeInteger(c.id) &&
+      c.id > 0 &&
+      c.id <= 2147483647 &&
+      typeof c.clone === "boolean"
+    );
   if (c.action === "sell")
     return fields === 4 && Number.isSafeInteger(c.id) && c.id > 0;
   return (
@@ -66,8 +75,10 @@ export type Depot = {
   remaining: Record<Goods, number>;
   loads: Load[];
   used: number;
+  routes?: import("./delivery.js").RouteBoard;
   last?: Load;
   notice?:
+    | "taken"
     | "expired"
     | "sent"
     | "sold"

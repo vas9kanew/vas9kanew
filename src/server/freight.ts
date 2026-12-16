@@ -1,3 +1,4 @@
+import { publish, dispatch, board } from "./delivery.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import {
@@ -64,6 +65,7 @@ export async function freight(
     )
   ).rows[0].n;
   const depot: Depot = { hub, day, remaining, loads, used };
+  let player = p;
   let balance = wallet(p);
   if (c.action === "order") {
     const { qty, goods } = c,
@@ -113,10 +115,17 @@ export async function freight(
       );
       if (result.rowCount !== 1) throw Error("Freight settlement mismatch");
       balance += result.rows[0].bid;
+      await publish(db, loads[index]);
       loads.splice(index, 1);
       depot.notice = "sold";
     }
   }
+  if (c.action === "dispatch") {
+    const start = await dispatch(db, p, now, c.clone, c.id);
+    if (start) player = start;
+    else depot.notice = "taken";
+  }
+  depot.routes = await board(db, hub);
   depot.last = (
     await db.query(
       `SELECT ${fields} FROM freight_loads WHERE owner=$1 AND sold IS NOT NULL ORDER BY sold DESC,id DESC LIMIT 1`,
@@ -126,6 +135,6 @@ export async function freight(
   return {
     type: "playerChanged" as const,
     revision: state.revision + 1,
-    player: { ...p, coins: balance, depot },
+    player: { ...player, coins: balance, depot },
   };
 }

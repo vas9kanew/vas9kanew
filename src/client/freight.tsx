@@ -1,3 +1,4 @@
+import { Van, Deliveries } from "./delivery.js";
 import React, { useState, useEffect, useRef } from "react";
 import type { Player } from "../shared/layout.js";
 import {
@@ -72,7 +73,9 @@ export function FreightPanel({
   const ref = useRef<HTMLDialogElement>(null),
     [goods, choose] = useState<Goods>("salt"),
     [qty, amount] = useState(1),
-    [stock, show] = useState(false);
+    [stock, show] = useState(false),
+    [routes, openRoutes] = useState(!!p.haul);
+  const driving = !!p.haul && !p.haul.clone;
   const refresh = () => send({ type: "freight", action: "view" });
   useEffect(() => {
     ref.current?.showModal();
@@ -101,6 +104,10 @@ export function FreightPanel({
               ? t("Не хватает монет", "Not enough coins")
               : "";
   const message = {
+    taken: t(
+      "Рейс уже занят или курьер недоступен.",
+      "Trip taken or courier unavailable.",
+    ),
     expired: t(
       "Данные изменились. Проверьте заказ.",
       "Details changed. Check order.",
@@ -123,6 +130,9 @@ export function FreightPanel({
     <dialog
       className="freight"
       ref={ref}
+      onCancel={(e) => {
+        if (driving) e.preventDefault();
+      }}
       onClose={close}
       aria-label={t("Грузовой двор", "Freight yard")}
     >
@@ -141,6 +151,7 @@ export function FreightPanel({
           ↻
         </button>
         <button
+          disabled={driving}
           aria-label={t("Закрыть склад", "Close depot")}
           onClick={() => ref.current?.close()}
         >
@@ -148,27 +159,73 @@ export function FreightPanel({
         </button>
       </div>
       <section>
-        <Port
-          progress={
-            next
-              ? Math.max(0, (now - next.start) / (next.due - next.start))
-              : loads.length
-                ? 1
-                : 0
-          }
-        />
+        {routes ? (
+          <Van
+            progress={
+              p.haul
+                ? Math.max(
+                    0,
+                    Math.min(
+                      1,
+                      (now - p.haul.start) / (p.haul.end - p.haul.start),
+                    ),
+                  )
+                : p.deliveryReceipt
+                  ? 1
+                  : 0
+            }
+          />
+        ) : (
+          <Port
+            progress={
+              next
+                ? Math.max(0, (now - next.start) / (next.due - next.start))
+                : loads.length
+                  ? 1
+                  : 0
+            }
+          />
+        )}
         <nav>
-          <button aria-pressed={!stock} onClick={() => show(false)}>
+          <button
+            disabled={driving}
+            aria-pressed={!routes && !stock}
+            onClick={() => {
+              show(false);
+              openRoutes(false);
+            }}
+          >
             {t("Импорт", "Import")}
           </button>
-          <button aria-pressed={stock} onClick={() => show(true)}>
+          <button
+            disabled={driving}
+            aria-pressed={!routes && stock}
+            onClick={() => {
+              show(true);
+              openRoutes(false);
+            }}
+          >
             {t("Мой склад", "Storage")} · {used}/{slots}
+          </button>
+          <button
+            aria-pressed={routes}
+            onClick={() => {
+              openRoutes(true);
+              refresh();
+            }}
+            disabled={busy}
+          >
+            {t("Рейсы", "Routes")}
           </button>
         </nav>
         {d && (
           <div className="manifest">
-            {d.notice && <strong role="status">{message[d.notice]}</strong>}
-            {!stock ? (
+            {d.notice && !(routes && d.notice === "sold") && (
+              <strong role="status">{message[d.notice]}</strong>
+            )}
+            {routes ? (
+              <Deliveries p={p} now={now} ru={ru} busy={busy} send={send} />
+            ) : !stock ? (
               <>
                 <small>
                   {t(
@@ -249,6 +306,14 @@ export function FreightPanel({
               </>
             ) : (
               <>
+                {(d.notice === "sold" || p.haul) && (
+                  <button
+                    className="routes-link"
+                    onClick={() => openRoutes(true)}
+                  >
+                    {t("К рейсам", "View routes")} →
+                  </button>
+                )}
                 {!loads.length && (
                   <p>
                     {t(

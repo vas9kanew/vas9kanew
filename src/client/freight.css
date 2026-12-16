@@ -207,3 +207,40 @@
     padding: 9px 12px;
   }
 }
+.freight nav button {
+  padding: 0 3px;
+  font-size: 13px;
+  height: 43px;
+}
+.freight .haulers,
+.freight .haul div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 7px 0;
+}
+.freight .haulers button {
+  flex: 1;
+  padding: 0 4px;
+  font-size: 13px;
+  min-height: 43px;
+}
+.freight .haulers button:first-child {
+  background: #14655b;
+  color: #fff;
+}
+.freight article.haul {
+  border-color: #559f92;
+  background: #eff8e9;
+}
+.freight .haul progress {
+  height: 15px;
+}
+.freight .haul div {
+  color: #14544e;
+}
+.freight button.routes-link {
+  width: 100%;
+  font-size: 13px;
+  background: #f5cc84;
+}
