@@ -8,6 +8,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
+    reducedMotion: "reduce",
     locale: "ru",
   });
   page.setDefaultTimeout(60000);
@@ -57,11 +58,24 @@ try {
   await tap("Подойти →");
   await page.locator(".near").getByText("Лечь спать").tap();
   await tap("Позже");
+  await tap("Свой путь");
+  await tap("Экономный обмен +");
+  const journey = page.locator(".hero-path[open]");
+  await journey.getByText(/3800 ккал/).waitFor();
+  if (process.env.SHOT)
+    await page.screenshot({ path: process.env.SHOT + "food.png" });
+  await journey.locator(".close").tap();
   await page.reload();
   await page.locator(".vitals").waitFor();
   await page.waitForTimeout(1200);
   if (await page.locator(".join[open],.selection,.life .guide").count())
     throw Error("Onboarding repeated");
+  await tap("Свой путь");
+  await journey.getByText(/3800 ккал/).waitFor();
+  await tap("Вернуть все очки бесплатно");
+  await tap("Выносливость +");
+  await journey.getByText(/Расход энергии −5%/).waitFor();
+  await journey.locator(".close").tap();
   await page.locator(".tool-toggle").tap();
   await tap("Настройки");
   await tap("В главное меню");

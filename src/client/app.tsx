@@ -1,3 +1,6 @@
+import { Journey } from "./journey.js";
+import { profile } from "../shared/growth.js";
+import { caloriesPerDay } from "../shared/life.js";
 import { preference, remember } from "./preferences.js";
 import { isStudio } from "../shared/houses.js";
 import { project, detached } from "../shared/houses.js";
@@ -157,6 +160,8 @@ function App({
   }, [notice]);
   const [fridge, openFridge] = useState<string | null>(null);
   const [moodHelp, showMoodHelp] = useState(false);
+  const journey = useRef<HTMLDialogElement>(null);
+  const stats = profile({ ...resident, life });
   const done = progress({ ...resident, life });
   const complete = done.size === jobs.length;
   const next = jobs.find((j) => !done.has(j[0]));
@@ -374,7 +379,17 @@ function App({
                         )
                       : t.place}
           </small>
-          <h1>{resident.name}</h1>
+          <div className="hero-name">
+            <h1>{resident.name}</h1>
+            <button
+              className="level-tag"
+              onClick={() => journey.current?.showModal()}
+              aria-label={ru ? "Свой путь" : "My journey"}
+            >
+              ✦ {stats.level}
+              {stats.free > 0 ? " +" : ""}
+            </button>
+          </div>
         </div>
       </header>
       <button
@@ -388,6 +403,13 @@ function App({
       >
         <Icon name={tools ? "close" : "menu"} />
       </button>
+      <Journey
+        modal={journey}
+        ru={ru}
+        player={{ ...resident, life }}
+        busy={effectiveBusy || !!resident.shift || !!status}
+        send={(a) => act.current(a)}
+      />
       <dialog className="join" ref={offer} onClose={() => setOfferDue(false)}>
         <small>{ru ? "Первый день" : "First day"} · 6/6</small>
         <h2>{ru ? "С новосельем!" : "Welcome home!"}</h2>
@@ -399,7 +421,12 @@ function App({
         <button className="action" onClick={register}>
           {ru ? "Зарегистрироваться" : "Register"}
         </button>
-        <button onClick={() => offer.current?.close()}>
+        <button
+          onClick={() => {
+            setOfferDue(false);
+            offer.current?.close();
+          }}
+        >
           {ru ? "Позже" : "Later"}
         </button>
       </dialog>
@@ -559,6 +586,10 @@ function App({
               <Icon name="bag" />
               {ru ? "Рюкзак" : "Backpack"}
             </button>
+            <button onClick={() => journey.current?.showModal()}>
+              <span>✦</span>
+              {ru ? "Свой путь" : "My journey"} · {stats.level}
+            </button>
             <button
               className="perspective"
               onClick={() => {
@@ -655,6 +686,7 @@ function App({
       {panel === "cooler" ? (
         <Fridge
           ru={ru}
+          dailyCalories={caloriesPerDay(life)}
           nutrition={life.nutrition}
           calories={life.calories}
           limit={capacity(life)}
@@ -691,6 +723,7 @@ function App({
             interact.current({ type: "provision", food, key: fridge })
           }
           ru={ru}
+          dailyCalories={caloriesPerDay(life)}
           nutrition={life.nutrition}
           calories={life.calories}
           limit={capacity(life)}
@@ -800,7 +833,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.10a</small>
+        <small>First Light · 0.0.11</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

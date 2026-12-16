@@ -60,6 +60,7 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
+  | import("./growth.js").Train
   | import("./work.js").Work
   | import("./market.js").Trade
   | import("./street.js").Outdoor

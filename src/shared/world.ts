@@ -2,9 +2,10 @@ import { isRole } from "./work.js";
 import { isStudio } from "../shared/houses.js";
 import { transit, hallRoute, type Neighbor } from "./building.js";
 import { progress } from "./intro.js";
-import { parts, gear, gearCommand, equip } from "./gear.js";
+import { train, habit } from "./growth.js";
+import { bonus, parts, gear, gearCommand, equip } from "./gear.js";
 import { isFood, meal } from "./food.js";
-import { reserve, lifeAt, sleepDuration } from "./life.js";
+import { dayOf, reserve, lifeAt, sleepDuration } from "./life.js";
 import { starterFinish, flat, fits, rect } from "./flat.js";
 import { things } from "./actions.js";
 import { validProject } from "./houses.js";
@@ -54,6 +55,12 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (
+      fields === 3 &&
+      c.type === "train" &&
+      ["food", "energy", "reset"].includes(c.talent)
+    )
+      return c;
     if (fields === 2 && c.type === "vacancies") return c;
     if (fields === 3 && c.type === "startShift" && isRole(c.role)) return c;
     if (
@@ -163,6 +170,7 @@ function consume(
   const dish = meal(life.nutrition, food);
   return {
     ...life,
+    growth: habit(life.growth, dayOf(life.at), food),
     nutrition: dish.nutrition,
     ...reserve(life, life.calories + dish.calories),
     health: Math.min(100, life.health + 8),
@@ -196,6 +204,16 @@ export function decide(
     const life = lifeAt(current.life, now);
     const p = { ...current, life };
     if (life.sleepUntil > now) return null;
+    if (c.type === "train") {
+      const growth = train(p, c.talent);
+      return growth
+        ? {
+            type: "playerChanged",
+            revision: state.revision + 1,
+            player: { ...p, life: { ...life, growth } },
+          }
+        : null;
+    }
     if (isOutdoor(c)) {
       const player = streetAction(p, c, now);
       return player
@@ -305,6 +323,7 @@ export function decide(
         ...entry(c.plan, c.index),
         unit: p.unit,
         career: p.career,
+        completed: p.completed,
         coins: p.coins,
         pantry: p.pantry,
         receipt: p.receipt,
@@ -386,8 +405,14 @@ export function decide(
     if (
       c.type === "dress" &&
       parts.some((k) => gear(p).look[k] !== gear(player).look[k])
-    )
+    ) {
       done.add("dress");
+      if (bonus(gear(player).look) > 0)
+        player.life = {
+          ...life,
+          growth: habit(life.growth, dayOf(life.at), "style"),
+        };
+    }
     if (done.size) player.completed = [...done];
     return player
       ? { type: "playerChanged", revision: state.revision + 1, player }

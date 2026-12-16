@@ -1,5 +1,5 @@
 import { coolerLimit } from "../shared/gear.js";
-import { dailyCalories } from "../shared/life.js";
+
 import { Dish } from "./dish.js";
 import React, { useEffect, useRef } from "react";
 import {
@@ -17,6 +17,7 @@ const productIds = Object.keys(foods) as Food[];
 export function Fridge({
   ru,
   nutrition,
+  dailyCalories,
   calories,
   limit,
   busy,
@@ -29,6 +30,7 @@ export function Fridge({
 }: {
   ru: boolean;
   nutrition: Nutrition;
+  dailyCalories: number;
   calories: number;
   limit: number;
   busy: boolean;
