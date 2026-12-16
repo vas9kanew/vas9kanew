@@ -29,6 +29,12 @@ export function OnDuty({ p, now, ru, disabled, send }: Props) {
         <strong>
           {roles[s.role][ru ? "ru" : "en"]} · +{s.wage} 🪙
         </strong>
+        {s.journey && (
+          <span>
+            {t("Проезд", "Fare")} −{s.journey.fare} · {t("На руки", "Net")} +
+            {s.wage - s.journey.fare} 🪙
+          </span>
+        )}
         <progress
           max={s.ends - s.started}
           value={Math.max(0, now - s.started)}

@@ -1,3 +1,4 @@
+import { openings } from "../shared/exchange.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import { roles, isRole, type Work, type Board } from "../shared/work.js";
@@ -11,6 +12,7 @@ export async function work(
   c: Work & { revision: number },
   now = Date.now(),
   crewStart?: number,
+  arrival?: number,
 ) {
   const p = state.player;
   if (
@@ -62,25 +64,18 @@ export async function work(
     fund: Number(fund),
     free: { pack: roles.pack.slots, till: roles.till.slots },
   };
-  const started = crewStart ?? now;
+  const started = crewStart ?? arrival ?? now;
   const active = await db.query(
     "SELECT role,started_at,ends_at FROM shifts WHERE road=$1 AND ends_at>$2 AND started_at < $2::bigint + CASE WHEN role='pack' THEN $3::int ELSE $4::int END AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
     [road, started, roles.pack.seconds * 1000, roles.till.seconds * 1000],
   );
-  // Count simultaneous reservations, not every booking touching this window.
-  for (const role of ["pack", "till"] as const) {
-    const shifts = active.rows.filter((s) => s.role === role);
-    const peak = shifts.reduce((max, s) => {
-      const time = Math.max(started, Number(s.started_at));
-      return Math.max(
-        max,
-        shifts.filter(
-          (r) => Number(r.started_at) <= time && Number(r.ends_at) > time,
-        ).length,
-      );
-    }, 0);
-    board.free[role] = Math.max(0, roles[role].slots - peak);
-  }
+  const bookings = active.rows.map((r) => ({
+    role: r.role,
+    start: Number(r.started_at),
+    end: Number(r.ends_at),
+  }));
+  for (const role of ["pack", "till"] as const)
+    board.free[role] = openings(bookings, role, started);
   player.board = board;
   if (c.type === "vacancies") return event;
   if (!isRole(c.role)) return null;

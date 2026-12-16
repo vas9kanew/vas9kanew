@@ -1,0 +1,214 @@
+.hiring {
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 23px;
+  background: #fff5e1;
+  color: #382922;
+  width: min(430px, 94vw);
+  max-height: 92dvh;
+  font: 14px system-ui;
+  pointer-events: auto;
+  box-shadow: 0 18px 60px #21160c60;
+}
+.hiring[open] {
+  display: flex;
+  flex-direction: column;
+}
+.hiring::backdrop {
+  background: #192020b8;
+}
+.hiring button {
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  padding: 8px;
+  box-shadow: none;
+  font: 650 14px system-ui;
+  color: inherit;
+  background: #f2e1bf;
+}
+.hiring button:disabled {
+  opacity: 0.63;
+}
+.hiring-head,
+.job-summary div,
+.job-note,
+.districts,
+.job-rides,
+.job-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.hiring-head {
+  padding: 15px 16px;
+  background: #174f4a;
+  color: #fff6e1;
+}
+.hiring-head div {
+  margin-right: auto;
+}
+.hiring-head small {
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #ffda87;
+}
+.hiring h2 {
+  font:
+    25px Georgia,
+    serif;
+  margin: 3px 0 0;
+}
+.hiring-head button {
+  background: #ffffff17;
+  width: 42px;
+  font-size: 22px;
+}
+.hiring-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 14px;
+}
+.hiring .districts button,
+.hiring .job-rides button {
+  align-self: stretch;
+  flex: 1;
+  padding: 7px 3px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.hiring small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.hiring .districts [aria-pressed="true"],
+.hiring .job-summary button {
+  background: #176559;
+  color: white;
+}
+.job-rides {
+  margin-top: 8px;
+}
+.hiring .job-rides button {
+  background: #fffaf0;
+  border-color: #e7d4b2;
+}
+.hiring .job-rides [aria-pressed="true"] {
+  border-color: #2c7463;
+  background: #daebd7;
+  color: #144c41;
+}
+.job-note {
+  margin: 14px 2px 9px;
+  font-size: 12px;
+  color: #755338;
+}
+.hiring .job-offer {
+  width: 100%;
+  background: #fffdf6;
+  margin: 7px 0;
+  text-align: left;
+  border: 1px solid #ead8b9;
+  padding: 10px;
+}
+.hiring .job-offer[aria-pressed="true"] {
+  border-color: #186553;
+  box-shadow: inset 0 0 0 1px #186553;
+  background: #f4f9eb;
+}
+.job-offer svg {
+  width: 42px;
+  flex-shrink: 0;
+}
+.job-offer small {
+  font-weight: 500;
+  color: #76543c;
+}
+.job-offer b {
+  margin-left: auto;
+  color: #10584a;
+  white-space: nowrap;
+  text-align: right;
+}
+.hiring p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 9px 3px 0;
+  color: #755338;
+}
+.hiring [role="alert"] {
+  padding: 8px;
+  background: #ffd5bd;
+  color: #783325;
+  border-radius: 10px;
+}
+.job-summary {
+  padding: 12px 16px 15px;
+  border-top: 1px dashed #c5a575;
+  background: #f9e8c7;
+}
+.job-summary div {
+  margin-bottom: 9px;
+  font-size: 13px;
+}
+.job-summary strong {
+  color: #125948;
+  font-size: 16px;
+}
+.hiring .job-summary button {
+  width: 100%;
+}
+.cancel-job {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 32%;
+  z-index: 4;
+  white-space: nowrap;
+}
+.hiring button {
+  gap: 6px;
+}
+.hiring small {
+  letter-spacing: 0.15px;
+  text-transform: none;
+}
+.hiring .districts button,
+.hiring .job-rides button {
+  display: block;
+  overflow-wrap: normal;
+  min-width: 76px;
+}
+.hiring .districts {
+  overflow-x: auto;
+  align-items: stretch;
+}
+.hiring .districts small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.hiring .job-offer svg {
+  height: 42px;
+  stroke: none;
+}
+.hiring .job-offer strong {
+  font-size: 15px;
+}
+.hiring .job-offer span {
+  flex: 1;
+}
+.hiring .job-offer small {
+  font-size: 12px;
+}
+.hiring .job-summary button {
+  font-size: 15px;
+}
+.hiring .job-summary p {
+  margin: 0 0 8px;
+}

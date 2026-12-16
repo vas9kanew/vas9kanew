@@ -100,7 +100,8 @@ export function Landing({
     </button>
   );
   if (onStreet(p)) {
-    if (p.shift) return <OnDuty {...{ p, now, ru, disabled, send }} />;
+    if (p.shift && p.shift.started <= now)
+      return <OnDuty {...{ p, now, ru, disabled, send }} />;
     const atShop = by(p, market),
       atWork = by(p, workshop),
       atGate = !p.visiting && by(p, gate(p));

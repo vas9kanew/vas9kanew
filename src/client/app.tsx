@@ -1,3 +1,4 @@
+import { Exchange, type Selection } from "./exchange.js";
 import { districtName } from "../shared/travel.js";
 import { roadNumber } from "../shared/street.js";
 import { Address } from "./address.js";
@@ -38,6 +39,7 @@ import "./style.css";
 
 import { Team } from "./team.js";
 const paths = {
+  exchange: "M2 7H22V20H2ZM8 7V4H16V7M2 12H22M11 12V14H13V12",
   team: "M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7M17 14q5 1 5 7",
   bag: "M5 20V9a7 7 0 0 1 14 0v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1ZM8 20v-6h8v6M10 8h4",
   room: "M3 3h18v18H3zM11 3v8H3M15 14h6M11 17v4",
@@ -102,6 +104,8 @@ function App({
     act = useRef<(intent?: import("../shared/layout.js").Intent) => void>(
       () => {},
     );
+  const [savedJob, saveJob] = useState<Selection>();
+  const [exchange, showExchange] = useState(false);
   const [team, showTeam] = useState(false);
   const [mail, mailbox] = useState(false);
   const requestedSite = useRef(0);
@@ -260,6 +264,18 @@ function App({
 
   const [neighbors, showNeighbors] = useState<Neighbor[]>([]);
   const [ready, arrived] = useState(false);
+  useEffect(() => {
+    if (
+      savedJob &&
+      resident.hall?.floor === 0 &&
+      ready &&
+      !effectiveBusy &&
+      !status &&
+      !resident.shift &&
+      !exchange
+    )
+      showExchange(true);
+  }, [savedJob, resident, ready, effectiveBusy, status, exchange]);
   const available = React.useMemo(
     () =>
       ready && !resident.hall
@@ -603,6 +619,18 @@ function App({
                 !!resident.shift ||
                 resident.until > now
               }
+              onClick={() => showExchange(true)}
+            >
+              <Icon name="exchange" />
+              {ru ? "Биржа труда" : "Job board"}
+            </button>
+            <button
+              disabled={
+                effectiveBusy ||
+                !ready ||
+                !!resident.shift ||
+                resident.until > now
+              }
               onClick={() => showTeam(true)}
             >
               <Icon name="team" />
@@ -726,6 +754,24 @@ function App({
               });
             } else act.current(cmd);
           }}
+        />
+      )}
+      {exchange && (
+        <Exchange
+          p={resident}
+          ru={ru}
+          now={now}
+          busy={effectiveBusy || !!status || !ready || resident.until > now}
+          initial={savedJob}
+          save={(selection) => {
+            saveJob(selection);
+            showExchange(false);
+          }}
+          close={() => {
+            saveJob(undefined);
+            showExchange(false);
+          }}
+          send={(cmd) => act.current(cmd)}
         />
       )}
       {team && (
@@ -909,7 +955,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.15</small>
+        <small>First Light · 0.0.16</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

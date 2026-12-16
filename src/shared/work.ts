@@ -31,6 +31,7 @@ export type Board = {
   error?: "busy" | "fund" | "skill";
 };
 export type Shift = {
+  journey?: { from: number; mode: import("./travel.js").Mode; fare: number };
   id: number;
   role: Role;
   road: number;

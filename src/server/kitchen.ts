@@ -23,6 +23,7 @@ export async function kitchen(
   c: Kitchen & { revision: number },
   now = Date.now(),
   crewStart?: number,
+  arrival?: number,
 ) {
   const p = state.player;
   if (
@@ -148,7 +149,7 @@ export async function kitchen(
           [...keys, meal],
         );
       } else {
-        const started = crewStart ?? now,
+        const started = crewStart ?? arrival ?? now,
           ends = started + packing.seconds * 1000;
         const { id } = (
           await db.query(

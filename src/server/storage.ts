@@ -13,6 +13,7 @@ import { trade } from "./market.js";
 import { work } from "./work.js";
 import { initialFund } from "../shared/work.js";
 import { blockPlan } from "../shared/houses.js";
+import { exchange } from "./exchange.js";
 import { team } from "./team.js";
 import { kitchen } from "./kitchen.js";
 const migrations = [
@@ -266,26 +267,31 @@ export function storage(connectionString: string) {
           return { state, event: null };
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "team"
-            ? await team(db, state, c)
-            : c.type === "kitchen"
-              ? await kitchen(db, state, c)
-              : c.type === "vacancies" ||
-                  c.type === "startShift" ||
-                  c.type === "finishShift"
-                ? await work(db, state, c)
-                : c.type === "buy" || c.type === "browse"
-                  ? await trade(db, state, c)
-                  : c.type === "plan"
-                    ? null
-                    : c.type === "estate"
-                      ? await manage(db, state, c)
-                      : decide(
-                          first && state.player
-                            ? { ...state, player: { ...state.player, unit: 1 } }
-                            : state,
-                          c,
-                        );
+          c.type === "exchange" || c.type === "commute"
+            ? await exchange(db, state, c)
+            : c.type === "team"
+              ? await team(db, state, c)
+              : c.type === "kitchen"
+                ? await kitchen(db, state, c)
+                : c.type === "vacancies" ||
+                    c.type === "startShift" ||
+                    c.type === "finishShift"
+                  ? await work(db, state, c)
+                  : c.type === "buy" || c.type === "browse"
+                    ? await trade(db, state, c)
+                    : c.type === "plan"
+                      ? null
+                      : c.type === "estate"
+                        ? await manage(db, state, c)
+                        : decide(
+                            first && state.player
+                              ? {
+                                  ...state,
+                                  player: { ...state.player, unit: 1 },
+                                }
+                              : state,
+                            c,
+                          );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))
@@ -307,6 +313,12 @@ export function storage(connectionString: string) {
         if (!event) return { state, event };
         if (
           event.type === "playerChanged" &&
+          c.type !== "exchange" &&
+          c.type !== "commute"
+        )
+          delete event.player.exchange;
+        if (
+          event.type === "playerChanged" &&
           ["walk", "travel", "visit", "inside"].includes(c.type)
         ) {
           delete event.player.quote;
@@ -315,7 +327,8 @@ export function storage(connectionString: string) {
         }
         if (
           event.type === "playerChanged" &&
-          (c.type === "travel" ||
+          ((c.type === "commute" && !!event.player.shift) ||
+            c.type === "travel" ||
             c.type === "outside" ||
             c.type === "survey" ||
             c.type === "visit")
