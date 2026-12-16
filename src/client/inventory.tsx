@@ -11,6 +11,8 @@ import {
   cells,
   weight,
   weightLimit,
+  fits,
+  currentRoom,
   pack,
   equip,
   coolerLimit,
@@ -75,10 +77,109 @@ const fieldNames = {
   bottom: ["Низ", "Bottom"],
   hat: ["Голова", "Head"],
 };
+export function TakeButton({
+  player,
+  object,
+  ru,
+  busy,
+  send,
+}: {
+  player: Player;
+  object: { key: string; kind: string };
+  ru: boolean;
+  busy: boolean;
+  send: (a: EquipmentAction) => void;
+}) {
+  const timer = useRef<number | undefined>(undefined);
+  const [holding, hold] = useState(false);
+  const g = gear(player);
+  const available = Object.hasOwn(cargo, object.kind) && !!pack(g, object.kind);
+  const disabled = busy || !available;
+  function cancel() {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    hold(false);
+  }
+  useEffect(() => {
+    cancel();
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", cancel);
+    return () => {
+      clearTimeout(timer.current);
+      window.removeEventListener("blur", cancel);
+      document.removeEventListener("visibilitychange", cancel);
+    };
+  }, [disabled, object.key, object.kind, player]);
+  if (!Object.hasOwn(cargo, object.kind)) return null;
+  function start() {
+    if (disabled || timer.current !== undefined) return;
+    hold(true);
+    timer.current = window.setTimeout(() => {
+      cancel();
+      send({ type: "take", key: object.key });
+    }, 3000);
+  }
+  const [w, h, mass] = cargo[object.kind];
+  const label = available
+    ? ru
+      ? "Взять"
+      : "Take"
+    : weight(g) + mass > weightLimit
+      ? ru
+        ? "Перевес"
+        : "Too heavy"
+      : ru
+        ? "Нет места"
+        : "No space";
+  const name = labels[object.kind][ru ? 0 : 1];
+  return (
+    <button
+      className="take action"
+      data-holding={holding}
+      disabled={disabled}
+      title={name + " · " + w + "×" + h + " · " + mass}
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        if (e.isPrimary && e.button === 0) {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          start();
+        }
+      }}
+      onPointerMove={(e) => {
+        if (!holding) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        )
+          cancel();
+      }}
+      onPointerUp={cancel}
+      onPointerCancel={cancel}
+      onLostPointerCapture={cancel}
+      onBlur={cancel}
+      onKeyDown={(e) => {
+        if ([" ", "Enter"].includes(e.key)) {
+          e.preventDefault();
+          if (!e.repeat) start();
+        }
+      }}
+      onKeyUp={(e) => {
+        if ([" ", "Enter"].includes(e.key)) cancel();
+      }}
+    >
+      {label} · {name}
+      {available && (ru ? " · 3 с" : " · 3 s")}
+    </button>
+  );
+}
 export function Inventory({
   player,
   ru,
   busy,
+  place,
   openCooler,
   mirror,
   send,
@@ -87,6 +188,7 @@ export function Inventory({
   player: Player;
   ru: boolean;
   busy: boolean;
+  place: (index: number, kind: string) => void;
   openCooler: () => void;
   mirror: boolean;
   send: (a: EquipmentAction) => void;
@@ -128,6 +230,48 @@ export function Inventory({
     message("");
     send(a);
     if (a.type !== "arrange") select(-1);
+  }
+  const drag = useRef<{
+    id: number;
+    i: number;
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    moving: boolean;
+  } | null>(null);
+  const [target, mark] = useState<{
+    i: number;
+    at: number;
+    valid: boolean;
+  } | null>(null);
+  function drop(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return null;
+    if (!d.moving && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5)
+      return null;
+    d.moving = true;
+    const first =
+      e.currentTarget.parentElement!.children[0].getBoundingClientRect();
+    const pitch =
+      e.currentTarget.parentElement!.children[1].getBoundingClientRect().left -
+      first.left;
+    const col = Math.floor((e.clientX - first.left + 2) / pitch) - d.dx;
+    const row = Math.floor((e.clientY - first.top + 2) / pitch) - d.dy;
+    const at = col + row * 4;
+    if (col < 0 || col >= 4 || row < 0 || row >= 3) return null;
+    return {
+      i: d.i,
+      at,
+      valid: fits(
+        g.bag.filter((_, j) => j !== d.i),
+        { ...g.bag[d.i], at },
+      ),
+    };
+  }
+  function stopDrag() {
+    drag.current = null;
+    mark(null);
   }
   const total = g.cooler.reduce((sum, id) => sum + foods[id].calories, 0);
   return (
@@ -283,28 +427,51 @@ export function Inventory({
                     gridRow: 1 + Math.floor(parcel.at / 4) + " / span " + h,
                     gridColumn: 1 + (parcel.at % 4) + " / span " + w,
                   }}
-                  onClick={(e) => {
-                    if (index === i && e.detail > 0) {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const offsetX = Math.floor(
-                          ((e.clientX - rect.left) / rect.width) * w,
-                        ),
-                        offsetY = Math.floor(
-                          ((e.clientY - rect.top) / rect.height) * h,
-                        );
-                      const at = parcel.at + offsetX + 4 * offsetY;
-                      if (at !== parcel.at)
-                        perform({
-                          type: "arrange",
-                          index,
-                          turned: parcel.turned,
-                          at,
-                        });
-                      else select(-1);
+                  disabled={busy}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary || e.button !== 0) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    const r = e.currentTarget.getBoundingClientRect();
+                    drag.current = {
+                      id: e.pointerId,
+                      i,
+                      x: e.clientX,
+                      y: e.clientY,
+                      dx: Math.floor(((e.clientX - r.left) * w) / r.width),
+                      dy: Math.floor(((e.clientY - r.top) * h) / r.height),
+                      moving: false,
+                    };
+                  }}
+                  onPointerMove={(e) => {
+                    if (drag.current) mark(drop(e));
+                  }}
+                  onPointerCancel={stopDrag}
+                  onLostPointerCapture={stopDrag}
+                  onPointerUp={(e) => {
+                    const d = drag.current;
+                    if (!d || d.id !== e.pointerId) return;
+                    const dest = drop(e);
+                    stopDrag();
+                    message("");
+                    if (!d.moving) {
+                      select(index === i ? -1 : i);
                       return;
                     }
                     select(i);
-                    message("");
+                    if (dest && dest.at !== parcel.at)
+                      perform({
+                        type: "arrange",
+                        index: i,
+                        at: dest.at,
+                        turned: parcel.turned,
+                      });
+                  }}
+                  onClick={(e) => {
+                    if (!e.detail) {
+                      select(index === i ? -1 : i);
+                      message("");
+                    }
                   }}
                 >
                   {name(parcel.kind)}
@@ -313,6 +480,27 @@ export function Inventory({
                 </button>
               );
             })}
+            {target && (
+              <div
+                className="drop-mark"
+                data-valid={target.valid}
+                style={{
+                  gridColumn:
+                    1 +
+                    (target.at % 4) +
+                    " / span " +
+                    Math.min(4 - (target.at % 4), size(g.bag[target.i])[0]),
+                  gridRow:
+                    1 +
+                    Math.floor(target.at / 4) +
+                    " / span " +
+                    Math.min(
+                      3 - Math.floor(target.at / 4),
+                      size(g.bag[target.i])[1],
+                    ),
+                }}
+              />
+            )}
           </div>
           {item && (
             <div className="kit-row">
@@ -337,7 +525,13 @@ export function Inventory({
                   </button>
                   <button
                     disabled={busy}
-                    onClick={() => perform({ type: "place", index })}
+                    onClick={() =>
+                      currentRoom(player)
+                        ? place(index, item.kind)
+                        : message(
+                            ru ? "Войди в комнату" : "Step inside the room",
+                          )
+                    }
                   >
                     {ru ? "Поставить в комнате" : "Place in room"}
                   </button>
@@ -347,35 +541,20 @@ export function Inventory({
           )}
           <p>
             {ru
-              ? "Нажми на предмет, затем на свободную клетку. Стрелка ↓ убирает вещь из руки."
-              : "Tap an item, then a free cell. ↓ stows a held item."}
+              ? "Перетащи предмет или нажми на него и выбери клетку. Стрелка ↓ убирает вещь из руки."
+              : "Drag an item or tap it and choose a cell. ↓ stows a held item."}
           </p>
           {note && <p role="status">{note}</p>}
-          {nearby.map((o) => {
-            const [w, h, mass] = cargo[o.kind];
-            const fits = pack(g, o.kind);
-            return (
-              <button
-                key={o.key}
-                className="take"
-                disabled={busy || !fits}
-                onClick={() => perform({ type: "take", key: o.key })}
-              >
-                {fits
-                  ? ru
-                    ? "Взять"
-                    : "Pack"
-                  : weight(g) + mass > weightLimit
-                    ? ru
-                      ? "Перевес"
-                      : "Too heavy"
-                    : ru
-                      ? "Нет места"
-                      : "No space"}{" "}
-                · {name(o.kind)} · {w}×{h} · {mass}
-              </button>
-            );
-          })}
+          {nearby.map((o) => (
+            <TakeButton
+              key={o.key}
+              player={player}
+              object={o}
+              ru={ru}
+              busy={busy}
+              send={send}
+            />
+          ))}
           <button className="cooler-open" onClick={openCooler}>
             <b>
               {ru ? "Мини-холодильник" : "Cooler"} {g.cooler.length}/

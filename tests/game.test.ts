@@ -483,6 +483,8 @@ test("full heroes can keep eating for vitamins without exceeding the cap", () =>
 import {
   gear,
   pack,
+  suggestSpot,
+  currentRoom,
   bonus,
   cells,
   weight,
@@ -510,7 +512,31 @@ test("backpack respects weight, footprint, hands and furniture transfer", () => 
   expect(
     gear(equip(withBook, { type: "carry", index: 1, hand: "left" })!).left,
   ).toBe("book");
-  const placed = equip(carrying, { type: "place", index: 0 })!;
+  const moved = equip(carrying, {
+    type: "arrange",
+    index: 0,
+    at: 5,
+    turned: false,
+  })!;
+  expect(cells(gear(moved).bag[0])).toEqual([5, 6, 7, 9, 10, 11]);
+  const [, x, z, turn] = suggestSpot(moved, "sofa");
+  const cmd = {
+    type: "place",
+    index: 0,
+    room: currentRoom(moved)!.id,
+    x,
+    z,
+    turn,
+  } as const;
+  expect(parseCommand(JSON.stringify({ ...cmd, revision: 0 }))).toBeTruthy();
+  expect(
+    parseCommand(JSON.stringify({ ...cmd, revision: 0, turn: 0.1 })),
+  ).toBeNull();
+  expect(equip(moved, { ...cmd, room: (cmd.room + 1) % 6 })).toBeUndefined();
+  expect(equip(moved, { ...cmd, x: 9 })).toBeUndefined();
+  expect(gear(moved).bag).toHaveLength(1);
+  const placed = equip(moved, cmd)!;
+  expect(placed.decor?.[cmd.room]?.items.at(-1)).toEqual(["sofa", x, z, turn]);
   expect(things(placed).filter((o) => o.kind === "sofa")).toHaveLength(1);
   expect(gear(placed).bag).toHaveLength(0);
 });

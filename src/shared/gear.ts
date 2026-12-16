@@ -152,7 +152,14 @@ export type EquipmentAction =
   | { type: "take"; key: string }
   | { type: "store"; hand: Hand }
   | { type: "carry"; index: number; hand: Hand }
-  | { type: "place"; index: number }
+  | {
+      type: "place";
+      index: number;
+      room: number;
+      x: number;
+      z: number;
+      turn: number;
+    }
   | { type: "arrange"; index: number; at: number; turned: boolean }
   | { type: "provision"; key: string; food: Food }
   | { type: "snack"; index: number };
@@ -171,6 +178,18 @@ export function gearCommand(c: any) {
     case "carry":
       return count === 4 && index && hand;
     case "place":
+      return (
+        count === 7 &&
+        index &&
+        Number.isInteger(c.room) &&
+        c.room >= 0 &&
+        c.room < 6 &&
+        [c.x, c.z, c.turn].every(
+          (n) => Number.isFinite(n) && Number.isInteger(n * 4),
+        ) &&
+        c.turn >= 0 &&
+        c.turn < 4
+      );
     case "snack":
       return count === 3 && index;
     case "arrange":
@@ -258,27 +277,47 @@ export function equip(
     return update({ ...g, bag, [c.hand]: item.kind });
   }
   if (portable) return;
-  const cell = flat(p.plan ?? 0).find((q) =>
-    contains(q, p.x - q.x, p.z - q.z, 0.01),
-  );
-  if (!cell) return;
+  const cell = currentRoom(p);
+  if (!cell || cell.id !== c.room) return;
   const room = cell.id,
     finish = p.decor?.[room] ?? original(room);
-  if (finish.items.length >= 12) return;
-  for (const turn of [0, 1])
-    for (let x = -2.5; x <= 2.5; x += 0.5)
-      for (let z = Math.ceil(2 * north(cell, x)) / 2; z <= 2.5; z += 0.5) {
-        const piece: Piece = [item.kind, x, z, turn];
-        const placed = { ...finish, items: [...finish.items, piece] };
-        if (problem(p.plan ?? 0, room, placed, p, p.decor)) continue;
-        const used = { ...p.used };
-        if (item.active !== undefined)
-          used[room + ":" + finish.items.length] = item.active;
-        return {
-          ...p,
-          gear: { ...g, bag },
-          used,
-          decor: { ...p.decor, [room]: placed },
-        };
-      }
+  const piece: Piece = [item.kind, c.x, c.z, c.turn];
+  const placed = { ...finish, items: [...finish.items, piece] };
+  if (problem(p.plan ?? 0, room, placed, p, p.decor)) return;
+  const used = { ...p.used };
+  if (item.active !== undefined)
+    used[room + ":" + finish.items.length] = item.active;
+  return {
+    ...p,
+    gear: { ...g, bag },
+    used,
+    decor: { ...p.decor, [room]: placed },
+  };
+}
+export function currentRoom(p: Player) {
+  return flat(p.plan ?? 0).find((q) => contains(q, p.x - q.x, p.z - q.z, 0.01));
+}
+export function suggestSpot(p: Player, kind: string): Piece {
+  const cell = currentRoom(p);
+  if (cell) {
+    const room = cell.id,
+      finish = p.decor?.[room] ?? original(room);
+    if (finish.items.length < 12)
+      for (const turn of [0, 1])
+        for (let x = -2.5; x <= 2.5; x += 0.5)
+          for (let z = Math.ceil(2 * north(cell, x)) / 2; z <= 2.5; z += 0.5) {
+            const piece: Piece = [kind, x, z, turn];
+            if (
+              !problem(
+                p.plan ?? 0,
+                room,
+                { ...finish, items: [...finish.items, piece] },
+                p,
+                p.decor,
+              )
+            )
+              return piece;
+          }
+  }
+  return [kind, 0, 0, 0];
 }

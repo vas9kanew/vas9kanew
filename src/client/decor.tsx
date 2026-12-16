@@ -1,3 +1,4 @@
+import { currentRoom, suggestSpot } from "../shared/gear.js";
 import React, { useRef, useState } from "react";
 import {
   catalogue,
@@ -137,6 +138,7 @@ export function Decorator({
   save,
   busy,
   failed,
+  placing,
 }: {
   player: Player;
   lang: "ru" | "en";
@@ -145,19 +147,26 @@ export function Decorator({
   save: (cmd: Furnish) => void;
   busy: boolean;
   failed: boolean;
+  placing?: string;
 }) {
   const l = lang === "ru" ? 0 : 1,
     t = (a: string, b: string) => (l ? b : a);
   const plan = player.plan ?? 0,
     cells = flat(plan);
   const [room, choose] = useState(
-    cells.find((c) => contains(c, player.x - c.x, player.z - c.z))?.id ?? 0,
+    (placing ? currentRoom(player)?.id : undefined) ??
+      cells.find((c) => contains(c, player.x - c.x, player.z - c.z))?.id ??
+      0,
   );
   const cell = cells.find((c) => c.id === room)!;
   const ext = Math.max(cell.left, cell.right),
     depth = 6 + ext;
   const saved = player.decor?.[room] ?? original(room);
-  const [draft, change] = useState<Finish>(saved);
+  const [draft, change] = useState<Finish>(() =>
+    placing
+      ? { ...saved, items: [...saved.items, suggestSpot(player, placing)] }
+      : saved,
+  );
   const [past, undo] = useState<Finish[]>([]),
     [future, redo] = useState<Finish[]>([]);
   const [showing, show] = useState(false);
@@ -190,7 +199,7 @@ export function Decorator({
           " 0) 0 0/25% 25%";
   }
 
-  const [selected, pick] = useState(-1),
+  const [selected, pick] = useState(placing ? saved.items.length : -1),
     [pending, wait] = useState(false);
   const item = draft.items[selected];
   const error = problem(plan, room, draft, player, player.decor);
@@ -257,32 +266,44 @@ export function Decorator({
   return (
     <div className="veil">
       <section
-        className="studio"
+        className={placing ? "studio placing" : "studio"}
         role="dialog"
-        aria-label={t("Обстановка", "Decor")}
+        aria-label={
+          placing
+            ? t("Куда поставить?", "Choose a spot")
+            : t("Обстановка", "Decor")
+        }
         aria-modal="true"
       >
         <div className="studioTop">
-          <strong>{t("Обстановка", "Decor")}</strong>
-          <select
-            aria-label={t("Комната", "Room")}
-            value={room}
-            disabled={dirty}
-            onChange={(e) => {
-              const n = +e.target.value;
-              choose(n);
-              pick(-1);
-              change(player.decor?.[n] ?? original(n));
-              undo([]);
-              redo([]);
-            }}
-          >
-            {names[lang].map((s, i) => (
-              <option key={i} value={i}>
-                {s}
-              </option>
-            ))}
-          </select>
+          <strong>
+            {placing
+              ? t("Куда поставить?", "Choose a spot")
+              : t("Обстановка", "Decor")}
+          </strong>
+          {placing ? (
+            <b>{names[lang][room]}</b>
+          ) : (
+            <select
+              aria-label={t("Комната", "Room")}
+              value={room}
+              disabled={dirty}
+              onChange={(e) => {
+                const n = +e.target.value;
+                choose(n);
+                pick(-1);
+                change(player.decor?.[n] ?? original(n));
+                undo([]);
+                redo([]);
+              }}
+            >
+              {names[lang].map((s, i) => (
+                <option key={i} value={i}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             onClick={close}
             aria-label={t("Закрыть без сохранения", "Discard changes")}
@@ -372,6 +393,7 @@ export function Decorator({
                 return (
                   <button
                     key={i}
+                    disabled={!!placing && i !== selected}
                     title={labels[k][l]}
                     aria-label={labels[k][l]}
                     aria-pressed={selected === i}
@@ -385,6 +407,7 @@ export function Decorator({
                       height: (d * 100) / depth + "%",
                     }}
                     onPointerDown={(e) => {
+                      if (placing && i !== selected) return;
                       e.currentTarget.setPointerCapture(e.pointerId);
                       pick(i);
                       const a = point(e);
@@ -435,64 +458,68 @@ export function Decorator({
               >
                 {t("↻ 22,5°", "↻ 22.5°")}
               </button>
-              <button
-                disabled={!item}
-                onClick={() => {
-                  set({
-                    ...draft,
-                    items: draft.items.filter((_, i) => i !== selected),
-                  });
-                  pick(-1);
-                }}
-              >
-                {t("Убрать", "Remove")}
-              </button>
-            </div>
-          </section>
-          <section>
-            <h3>
-              {t("Пол", "Floor")} · {floors[floor][l]}
-            </h3>
-            <div className="swatches">
-              {floors.map((f, i) => (
+              {!placing && (
                 <button
-                  key={i}
-                  title={f[l]}
-                  aria-label={f[l]}
-                  aria-pressed={floor === i}
-                  style={{ background: sample(i) }}
-                  onClick={() => set({ ...draft, floor: i })}
-                />
-              ))}
-            </div>
-            <h3>{t("Цвет стен", "Walls")}</h3>
-            <div className="paints">
-              {paints.map((color, i) => (
-                <button
-                  key={i}
-                  aria-label={t("Цвет ", "Color ") + (i + 1)}
-                  aria-pressed={draft.paint === i}
-                  style={{ background: color }}
-                  onClick={() => set({ ...draft, paint: i })}
-                />
-              ))}
-            </div>
-            <h3>
-              {t("Каталог", "Catalogue")} · {draft.items.length}/12
-            </h3>
-            <div className="shelf">
-              {[...catalogue.keys()].map((k) => (
-                <button
-                  key={k}
-                  disabled={draft.items.length >= 12}
-                  onClick={() => add(k)}
+                  disabled={!item}
+                  onClick={() => {
+                    set({
+                      ...draft,
+                      items: draft.items.filter((_, i) => i !== selected),
+                    });
+                    pick(-1);
+                  }}
                 >
-                  <Icon kind={k} />
-                  {labels[k][l]}
+                  {t("Убрать", "Remove")}
                 </button>
-              ))}
+              )}{" "}
             </div>
           </section>
+          {!placing && (
+            <section>
+              <h3>
+                {t("Пол", "Floor")} · {floors[floor][l]}
+              </h3>
+              <div className="swatches">
+                {floors.map((f, i) => (
+                  <button
+                    key={i}
+                    title={f[l]}
+                    aria-label={f[l]}
+                    aria-pressed={floor === i}
+                    style={{ background: sample(i) }}
+                    onClick={() => set({ ...draft, floor: i })}
+                  />
+                ))}
+              </div>
+              <h3>{t("Цвет стен", "Walls")}</h3>
+              <div className="paints">
+                {paints.map((color, i) => (
+                  <button
+                    key={i}
+                    aria-label={t("Цвет ", "Color ") + (i + 1)}
+                    aria-pressed={draft.paint === i}
+                    style={{ background: color }}
+                    onClick={() => set({ ...draft, paint: i })}
+                  />
+                ))}
+              </div>
+              <h3>
+                {t("Каталог", "Catalogue")} · {draft.items.length}/12
+              </h3>
+              <div className="shelf">
+                {[...catalogue.keys()].map((k) => (
+                  <button
+                    key={k}
+                    disabled={draft.items.length >= 12}
+                    onClick={() => add(k)}
+                  >
+                    <Icon kind={k} />
+                    {labels[k][l]}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}{" "}
         </div>
         <div className="history">
           <button
@@ -501,7 +528,7 @@ export function Decorator({
               redo([draft, ...future]);
               change(past.at(-1)!);
               undo(past.slice(0, -1));
-              pick(-1);
+              if (!placing) pick(-1);
             }}
           >
             ↶ {t("Назад", "Undo")}
@@ -512,7 +539,7 @@ export function Decorator({
               undo([...past, draft]);
               change(future[0]);
               redo(future.slice(1));
-              pick(-1);
+              if (!placing) pick(-1);
             }}
           >
             ↷ {t("Повтор", "Redo")}
@@ -546,11 +573,15 @@ export function Decorator({
           <button
             disabled={!dirty || pending}
             onClick={() => {
+              if (placing) {
+                close();
+                return;
+              }
               set(saved);
               pick(-1);
             }}
           >
-            {t("Сбросить", "Reset")}
+            {placing ? t("Отмена", "Cancel") : t("Сбросить", "Reset")}
           </button>
           <button
             className="save"
@@ -561,7 +592,7 @@ export function Decorator({
               window.setTimeout(() => wait(false), 2100);
             }}
           >
-            {t("Сохранить", "Save")}
+            {placing ? t("Поставить", "Place") : t("Сохранить", "Save")}
           </button>
         </div>
       </section>

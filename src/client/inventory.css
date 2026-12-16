@@ -210,3 +210,92 @@ main:has(.returnStudio) .pack-open {
   font-size: 13px;
   padding: 5px;
 }
+.pack-grid .parcel {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.pack-grid .parcel:active {
+  cursor: grabbing;
+  transform: none;
+}
+.pack-grid .drop-mark {
+  pointer-events: none;
+  z-index: 2;
+  border-radius: 10px;
+  background: #8de1bb80;
+  outline: 3px solid #28765b;
+}
+.pack-grid .drop-mark[data-valid="false"] {
+  background: #ed735f77;
+  outline-color: #a83829;
+}
+.near .take,
+.inventory .take {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #21594f;
+  color: #fff8dd;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-x;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.take[data-holding="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #39856d;
+  transform-origin: left;
+  animation: fill-take 3s linear forwards;
+  border-bottom: 4px solid #ffdb89;
+}
+@keyframes fill-take {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.near .take:disabled {
+  opacity: 0.65;
+}
+.near .action:not(.take) {
+  padding: 0 12px;
+}
+.studio.placing {
+  width: min(500px, 96vw);
+}
+.placing .studioBody {
+  grid-template-columns: 1fr;
+}
+.placing .floor button:disabled {
+  opacity: 0.85;
+  pointer-events: none;
+}
+.placing .studioTop strong {
+  font-size: 20px;
+}
+.placing .studioTop b {
+  font-size: 13px;
+}
+.object-actions {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 5px;
+  flex: none;
+}
+.object-actions .take {
+  grid-column: 1/-1;
+  height: 40px;
+}
+.object-actions > button:only-child {
+  grid-column: 1/-1;
+}
+.object-actions:has(> button:nth-child(2):last-child.take) {
+  grid-template-columns: 1fr;
+}

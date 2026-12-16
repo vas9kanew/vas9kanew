@@ -1,4 +1,4 @@
-import { Inventory } from "./inventory.js";
+import { Inventory, TakeButton } from "./inventory.js";
 import { gear, bonus } from "../shared/gear.js";
 import { Fridge } from "./fridge.js";
 import {
@@ -54,6 +54,9 @@ function App() {
     );
   const [editing, edit] = useState(false),
     [plan, choosePlan] = useState(0);
+  const [placement, place] = useState<{ index: number; kind: string } | null>(
+    null,
+  );
   const [decorating, decorate] = useState(false);
   const [resident, updateResident] = useState<Player>({
     x: 0,
@@ -165,9 +168,10 @@ function App() {
           stored?.paint === finish.paint &&
           stored.floor === finish.floor &&
           JSON.stringify(stored.items) === JSON.stringify(finish.items)
-        )
+        ) {
           decorate(false);
-        else fail(true);
+          place(null);
+        } else fail(true);
         saving.current = null;
       }
       choosePlan(state.player?.plan ?? 0);
@@ -309,6 +313,7 @@ function App() {
       </button>
       {decorating && (
         <Decorator
+          placing={placement?.kind}
           preview={(cmd) => {
             scene.current?.player(
               cmd
@@ -327,12 +332,26 @@ function App() {
           failed={failed}
           close={() => {
             saving.current = null;
+            if (placement) {
+              setPanel("bag");
+              place(null);
+            }
             decorate(false);
           }}
           save={(cmd) => {
             saving.current = cmd;
             fail(false);
-            act.current(cmd);
+            if (placement) {
+              const [, x, z, turn] = cmd.finish.items.at(-1)!;
+              act.current({
+                type: "place",
+                room: cmd.room,
+                index: placement.index,
+                x,
+                z,
+                turn,
+              });
+            } else act.current(cmd);
           }}
         />
       )}
@@ -375,6 +394,12 @@ function App() {
             ru={ru}
             player={resident}
             busy={effectiveBusy}
+            place={(index, kind) => {
+              setPanel(null);
+              fail(false);
+              place({ index, kind });
+              decorate(true);
+            }}
             openCooler={() => setPanel("cooler")}
             mirror={panel === "mirror"}
             send={(a) => interact.current(a)}
@@ -414,7 +439,7 @@ function App() {
                   const active =
                     resident.used?.[o.key] ?? (o.kind === "lamp" && light);
                   return (
-                    <React.Fragment key={o.key}>
+                    <div className="object-actions" key={o.key}>
                       {o.kind === "chest" && (
                         <button
                           disabled={effectiveBusy}
@@ -452,7 +477,16 @@ function App() {
                               (lang === "ru" ? 1 : 3) + (active ? 1 : 0)
                             ]}
                       </button>
-                    </React.Fragment>
+                      <TakeButton
+                        player={resident}
+                        object={o}
+                        ru={ru}
+                        busy={
+                          effectiveBusy || !!panel || decorating || !!fridge
+                        }
+                        send={(a) => interact.current(a)}
+                      />
+                    </div>
                   );
                 })}
               </div>
