@@ -40,11 +40,14 @@ export function visitors(
       () => {},
       (fn) => (pose = fn),
     );
+    let prior: Visitor | undefined;
     let label = "",
       last = "",
       fresh = true;
     return {
       update(n: Visitor) {
+        if (prior === n) return;
+        prior = n;
         const signature = JSON.stringify(n);
         if (signature === last) return;
         last = signature;
@@ -91,8 +94,9 @@ export function visitors(
   }
   const active = new Map<number, ReturnType<typeof make>>();
   return (list: Visitor[]) => {
+    const present = new Set(list.map((n) => n.id));
     for (const [id, v] of active)
-      if (!list.some((n) => n.id === id)) {
+      if (!present.has(id)) {
         v.dispose();
         active.delete(id);
       }

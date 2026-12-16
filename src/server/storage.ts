@@ -216,6 +216,9 @@ export function storage(connectionString: string) {
           },
         ],
       ),
+    hasRoom: async (owner: string) =>
+      (await pool.query("SELECT 1 FROM rooms WHERE owner_hash=$1", [owner]))
+        .rowCount === 1,
     async read(owner: string): Promise<State | undefined> {
       return (
         await pool.query<State>(

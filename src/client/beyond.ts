@@ -43,9 +43,8 @@ export function building(scene: T.Scene) {
       floors.clear();
       unit = p.unit ?? 0;
       lease = p.lease;
-      levels = available(p);
+      levels = [];
       active = p.plan ?? 0;
-      if (unit && !detached(active)) queued = requestAnimationFrame(warm);
     }
     const plan = p.plan ?? 0,
       key = plan + JSON.stringify(p.decor ?? {});
@@ -60,6 +59,15 @@ export function building(scene: T.Scene) {
       level = p.hall?.floor ?? home;
     const shift = unit ? joinPoint(plan, unit, lease) : { x: 0, z: 0 };
     const landing = level ? get(level) : undefined;
+    cancelAnimationFrame(queued);
+    // Keep the current floor, its immediate neighbors, lobby and home ready.
+    // Never build a whole tower on apartment entry.
+    if (p.hall && level && !detached(active)) {
+      levels = available(p).filter(
+        (f) => Math.abs(f - level) <= 1 || f === home || f === 1,
+      );
+      queued = requestAnimationFrame(warm);
+    }
     room.root.visible = level === home;
     room.root.position.set(p.hall ? -shift.x : 0, 0, p.hall ? -shift.z : 0);
     if (landing) {

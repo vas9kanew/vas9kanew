@@ -34,7 +34,7 @@ try {
   await page.locator(".guide").tap();
   await tap("Подойти →");
   await page.locator(".near").getByText("Открыть холодильник").tap();
-  await page.getByRole("button", { name: /Омлет/ }).tap();
+  await page.getByRole("button", { name: /Овсяная каша/ }).tap();
   await tap("С собой · 0/8");
   await page.getByRole("button", { name: /Омлет/ }).tap();
   await page.getByText("С собой · 1/8").waitFor();
@@ -56,6 +56,20 @@ try {
   await page.locator(".guide").tap();
   await tap("Подойти →");
   await page.locator(".near").getByText("Лечь спать").tap();
+  await tap("Позже");
+  await page.reload();
+  await page.locator(".vitals").waitFor();
+  await page.waitForTimeout(1200);
+  if (await page.locator(".join[open],.selection,.life .guide").count())
+    throw Error("Onboarding repeated");
+  await page.locator(".tool-toggle").tap();
+  await tap("Настройки");
+  await tap("В главное меню");
+  await page.getByText("6 / 6").waitFor();
+  await page.locator(".selection .begin").tap();
+  await page.locator(".vitals").waitFor();
+  await page.locator(".tool-toggle").tap();
+  await tap("Настройки");
   await tap("Зарегистрироваться");
   const login = "demo" + Date.now(),
     password = crypto.randomUUID();

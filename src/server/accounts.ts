@@ -136,7 +136,8 @@ export function accounts(
         ![0, 1, 2].includes(req.body.face)
       )
         return res.sendStatus(400);
-      if (!id.account && !(await db.read(id.owner))) return res.sendStatus(401);
+      if (!id.account && !(await db.hasRoom(id.owner)))
+        return res.sendStatus(401);
       await db.ensure(character(id.owner, slot), slot);
       if (!(await db.customize(id.owner, req.body.name, req.body.face)))
         return res.sendStatus(401);

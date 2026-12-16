@@ -50,7 +50,15 @@ export function Portrait({ player }: { player: Player }) {
     );
     paint.current = (p) =>
       render(
-        { ...p, x: 0, z: 0, wave: undefined, life: undefined, path: undefined },
+        {
+          ...p,
+          x: 0,
+          z: 0,
+          wave: undefined,
+          shift: undefined,
+          life: undefined,
+          path: undefined,
+        },
         true,
       );
     return () => {

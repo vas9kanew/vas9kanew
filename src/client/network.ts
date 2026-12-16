@@ -1,5 +1,11 @@
 import { ahead } from "../shared/building.js";
-import { room, type State, type Reply, type Command } from "../shared/world.js";
+import {
+  liveProtocol,
+  room,
+  type State,
+  type Reply,
+  type Command,
+} from "../shared/world.js";
 export function connect(
   slot: number,
   scope: string,
@@ -7,6 +13,8 @@ export function connect(
   beyond: (list: import("../shared/building.js").Neighbor[]) => void,
   update: (state: State | null, busy: boolean) => void,
 ) {
+  let here: import("../shared/building.js").Neighbor[] = [],
+    there: typeof here = [];
   let socket: WebSocket,
     state: State | null = null,
     busy = true,
@@ -16,8 +24,8 @@ export function connect(
     clearTimeout(timer);
     busy = true;
     state = null;
-    neighbors([]);
-    beyond([]);
+    neighbors((here = []));
+    beyond((there = []));
     update(null, true);
     window.setTimeout(open, delay);
     delay = Math.min(delay * 2, 10000);
@@ -40,21 +48,31 @@ export function connect(
           "/play?slot=" + slot + "&scope=" + scope,
           location.href,
         ).href.replace(/^http/, "ws"),
+        liveProtocol,
       );
       socket.onclose = retry;
       timer = window.setTimeout(() => socket.close(), 25000);
       socket.onmessage = (e) => {
         const msg: Reply = JSON.parse(e.data);
-        if (msg.type === "neighbors") {
-          if (state?.player?.hall?.floor === msg.floor) neighbors(msg.list);
-          else if (ahead(state?.player) === msg.floor) beyond(msg.list);
+        if (msg.type === "neighbors" || msg.type === "neighbor") {
+          const apply = (list: typeof here) =>
+            msg.type === "neighbors"
+              ? msg.list
+              : list.map((n) => (n.id === msg.person.id ? msg.person : n));
+          if (state?.player?.hall?.floor === msg.floor)
+            neighbors((here = apply(here)));
+          else if (ahead(state?.player) === msg.floor)
+            beyond((there = apply(there)));
           return;
         }
         if (msg.type !== "snapshot") return socket.close();
         if (state && msg.state.revision < state.revision) return;
         clearTimeout(timer);
         delay = 800;
-        if (ahead(state?.player) !== ahead(msg.state.player)) beyond([]);
+        if (ahead(state?.player) !== ahead(msg.state.player))
+          beyond((there = []));
+        if (state?.player?.hall?.floor !== msg.state.player?.hall?.floor)
+          here = [];
         state = msg.state;
         busy = false;
         update(state, false);

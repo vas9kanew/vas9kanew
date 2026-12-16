@@ -1,3 +1,4 @@
+import { batchPaint } from "./batch.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { gear, type Gear } from "../shared/gear.js";
 import { sleepDuration } from "../shared/life.js";
@@ -211,6 +212,7 @@ export function hero(
         ),
       );
       arm.attach(part(sign * 0.28, 0.589, 0, 0.084, 0.095, 0.084, skin));
+      batchPaint(arm, false);
       const fingers = arm.children.length;
       const held = sign === 1 ? g.left : g.right;
       if (held === "book") {

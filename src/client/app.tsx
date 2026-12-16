@@ -1,3 +1,4 @@
+import { preference, remember } from "./preferences.js";
 import { isStudio } from "../shared/houses.js";
 import { project, detached } from "../shared/houses.js";
 import { residence, numberOf } from "../shared/building.js";
@@ -30,6 +31,12 @@ import { language, locales } from "./locale.js";
 import "./style.css";
 
 const paths = {
+  bag: "M5 20V9a7 7 0 0 1 14 0v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1ZM8 20v-6h8v6M10 8h4",
+  room: "M3 3h18v18H3zM11 3v8H3M15 14h6M11 17v4",
+  decor:
+    "M5 12V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5M5 18v2m14-2v2M3 18v-6a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6z",
+  eye: "M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  menu: "M4 6h16M4 12h16M4 18h16",
   sun: "M2 17h20 M5 20h14 M6 17a6 6 0 0 1 12 0 M12 3v4 M2 8l3 3 M22 8l-3 3 M6 4l1 2 M18 4l-1 2",
   settings:
     "M3 7h4m4 0h10M3 17h10m4 0h4 M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
@@ -48,23 +55,34 @@ function App({
   slot,
   scope,
   guest,
+  intro,
 }: {
+  intro: boolean;
   slot: number;
   scope: string;
   guest: boolean;
 }) {
   const [expanded, expand] = useState(false),
     [tools, openTools] = useState(false);
-  const [declined, later] = useState(false);
+  useEffect(() => {
+    if (!tools) return;
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") openTools(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [tools]);
+  const [offerDue, setOfferDue] = useState(false);
+  const previouslyComplete = useRef<boolean | undefined>(undefined);
   const offer = useRef<HTMLDialogElement>(null);
   function register() {
     location.hash = "register";
     location.reload();
   }
-  const [lang, choose] = useState(
-    language(localStorage.lang, navigator.language),
+  const [lang, choose] = useState(() =>
+    language(preference("lang"), navigator.language),
   );
-  const [high, quality] = useState(localStorage.quality !== "low");
+  const [high, quality] = useState(() => preference("quality") !== "low");
   const [status, change] = useState<"connecting" | "lost" | "error" | null>(
     "connecting",
   );
@@ -142,11 +160,22 @@ function App({
   const done = progress({ ...resident, life });
   const complete = done.size === jobs.length;
   const next = jobs.find((j) => !done.has(j[0]));
+  const startingTask = useRef<Job | undefined>(undefined);
+  useEffect(() => {
+    if (!status && next && !startingTask.current)
+      startingTask.current = next[0];
+  }, [status, next]);
+  // Show the offer only on the transition, never on a restored snapshot.
+  useEffect(() => {
+    if (status || !guest) return;
+    if (previouslyComplete.current === false && complete) setOfferDue(true);
+    previouslyComplete.current = complete;
+  }, [status, guest, complete]);
   useEffect(() => {
     if (
       guest &&
       complete &&
-      !declined &&
+      offerDue &&
       !panel &&
       !fridge &&
       !status &&
@@ -160,7 +189,7 @@ function App({
   }, [
     guest,
     complete,
-    declined,
+    offerDue,
     panel,
     fridge,
     status,
@@ -186,12 +215,22 @@ function App({
   >(() => {});
   const effectiveBusy = busy || sleeping;
   useEffect(() => {
-    const timer = window.setInterval(
-      () =>
-        setNow(clock.current.server + performance.now() - clock.current.local),
-      500,
-    );
-    return () => window.clearInterval(timer);
+    let timer: number;
+    const tick = () =>
+      setNow(clock.current.server + performance.now() - clock.current.local);
+    function resume() {
+      window.clearInterval(timer);
+      if (!document.hidden) {
+        tick();
+        timer = window.setInterval(tick, 500);
+      }
+    }
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, []);
   useEffect(() => scene.current?.time(phase), [phase]);
 
@@ -204,11 +243,15 @@ function App({
 
   const [neighbors, showNeighbors] = useState<Neighbor[]>([]);
   const [ready, arrived] = useState(false);
-  const available = ready
-    ? things(resident)
-        .filter((o) => o.near)
-        .sort((a, b) => a.distance - b.distance)
-    : [];
+  const available = React.useMemo(
+    () =>
+      ready && !resident.hall
+        ? things(resident)
+            .filter((o) => o.near)
+            .sort((a, b) => a.distance - b.distance)
+        : [],
+    [ready, resident],
+  );
   const fridgeNearby = available.some(
     (o) => o.key === fridge && o.kind === "fridge",
   );
@@ -233,6 +276,7 @@ function App({
         canvas.current!,
         (i) => interact.current(i),
         arrived,
+        intro,
       );
     } catch (e) {
       console.error(e);
@@ -252,6 +296,7 @@ function App({
       },
       (state, b) => {
         lock(b);
+        if (b && state) return;
         if (state?.serverNow && !b) {
           clock.current = { server: state.serverNow, local: performance.now() };
           setNow(state.serverNow);
@@ -285,12 +330,12 @@ function App({
     );
   }, []);
   useEffect(() => {
-    localStorage.lang = lang;
+    remember("lang", lang);
     document.documentElement.lang = lang;
     document.title = t.title;
   }, [lang]);
   useEffect(() => {
-    localStorage.quality = high ? "high" : "low";
+    remember("quality", high ? "high" : "low");
     scene.current?.quality(high);
   }, [high]);
   return (
@@ -336,11 +381,14 @@ function App({
         className="tool-toggle"
         aria-expanded={tools}
         aria-label={ru ? "Меню квартиры" : "Home menu"}
-        onClick={() => openTools(!tools)}
+        onClick={() => {
+          expand(false);
+          openTools(!tools);
+        }}
       >
-        {tools ? "×" : "☰"}
+        <Icon name={tools ? "close" : "menu"} />
       </button>
-      <dialog className="join" ref={offer} onClose={() => later(true)}>
+      <dialog className="join" ref={offer} onClose={() => setOfferDue(false)}>
         <small>{ru ? "Первый день" : "First day"} · 6/6</small>
         <h2>{ru ? "С новосельем!" : "Welcome home!"}</h2>
         <p>
@@ -365,7 +413,10 @@ function App({
             className="vitals"
             aria-label={ru ? "Показатели" : "Vitals"}
             aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
+            onClick={() => {
+              openTools(false);
+              expand(!expanded);
+            }}
           >
             {expanded ? (
               ru ? (
@@ -376,7 +427,15 @@ function App({
             ) : (
               <>
                 <span>♥</span>
-                {Math.round(life.health)}% ⌄
+                {Math.round(life.health)}%
+                <span className="micro">
+                  {[100 - life.hunger, life.energy, feeling.value].map(
+                    (v, i) => (
+                      <i key={i} style={{ width: Math.max(5, v) + "%" }} />
+                    ),
+                  )}
+                </span>
+                ⌄
               </>
             )}
           </button>
@@ -455,58 +514,91 @@ function App({
           {sleeping ? (
             <p>{ru ? "Герой спит…" : "Sleeping…"}</p>
           ) : (
-            <Guide
-              compact={!expanded}
-              ru={ru}
-              player={{ ...resident, life }}
-              go={guide}
-            />
+            (expanded || !complete) && (
+              <Guide
+                compact={!expanded}
+                ru={ru}
+                player={{ ...resident, life }}
+                go={guide}
+              />
+            )
           )}
-          {!expanded && next && !sleeping && !panel && !fridge && (
-            <p key={next[0]} className="first-hint">
-              {next[0] === "walk"
-                ? ru
-                  ? "Нажми на пол, чтобы пройти"
-                  : "Tap the floor to walk"
-                : (ru ? "↑ Задание · " : "↑ Task · ") + next[ru ? 1 : 2]}
-            </p>
-          )}
+          {!expanded &&
+            next &&
+            (intro ||
+              (!!startingTask.current && startingTask.current !== next[0])) &&
+            !sleeping &&
+            !panel &&
+            !fridge && (
+              <p key={next[0]} className="first-hint">
+                {next[0] === "walk"
+                  ? ru
+                    ? "Нажми на пол, чтобы пройти"
+                    : "Tap the floor to walk"
+                  : (ru ? "↑ Задание · " : "↑ Task · ") + next[ru ? 1 : 2]}
+              </p>
+            )}
           {notice && <p role="status">{notice}</p>}
         </aside>
       )}
-      <button
-        className="settings"
-        aria-label={t.settings}
-        onClick={() => settings.current?.showModal()}
-      >
-        <Icon name="settings" />
-      </button>
-      <button
-        className="perspective"
-        onClick={() => {
-          mode(!top);
-          scene.current?.toggle();
-        }}
-      >
-        {top ? t.inside : t.above}
-      </button>
-      <button
-        className="edit"
-        disabled={effectiveBusy}
-        onClick={() => edit(true)}
-      >
-        {lang === "ru" ? "Планировки" : "Layouts"}
-      </button>
-      <button
-        className="edit furnish"
-        disabled={effectiveBusy}
-        onClick={() => {
-          fail(false);
-          decorate(true);
-        }}
-      >
-        {lang === "ru" ? "Обстановка" : "Decor"}
-      </button>
+      {tools && (
+        <>
+          <div className="menu-away" onClick={() => openTools(false)} />
+          <nav
+            className="game-tools"
+            aria-label={ru ? "Действия" : "Actions"}
+            onClick={(e) => {
+              if ((e.target as Element).closest("button")) openTools(false);
+            }}
+          >
+            <button
+              className="pack-open"
+              disabled={effectiveBusy || !ready}
+              onClick={() => setPanel("bag")}
+            >
+              <Icon name="bag" />
+              {ru ? "Рюкзак" : "Backpack"}
+            </button>
+            <button
+              className="perspective"
+              onClick={() => {
+                mode(!top);
+                scene.current?.toggle();
+              }}
+            >
+              <Icon name="eye" />
+              {top ? t.inside : t.above}
+            </button>
+            <button
+              className="edit"
+              disabled={effectiveBusy}
+              onClick={() => edit(true)}
+            >
+              <Icon name="room" />
+              {lang === "ru" ? "Планировки" : "Layouts"}
+            </button>
+            <button
+              className="edit furnish"
+              disabled={effectiveBusy}
+              onClick={() => {
+                fail(false);
+                decorate(true);
+              }}
+            >
+              <Icon name="decor" />
+              {lang === "ru" ? "Обстановка" : "Decor"}
+            </button>
+            <button
+              className="settings"
+              aria-label={t.settings}
+              onClick={() => settings.current?.showModal()}
+            >
+              <Icon name="settings" />
+              {t.settings}
+            </button>
+          </nav>
+        </>
+      )}
       {decorating && (
         <Decorator
           placing={placement?.kind}
@@ -560,13 +652,6 @@ function App({
           apply={(cmd) => act.current(cmd)}
         />
       )}
-      <button
-        className="pack-open"
-        disabled={effectiveBusy || !ready}
-        onClick={() => setPanel("bag")}
-      >
-        {ru ? "Рюкзак" : "Backpack"}
-      </button>
       {panel === "cooler" ? (
         <Fridge
           ru={ru}
@@ -707,7 +792,7 @@ function App({
           </>
         )}
       </footer>
-      <dialog ref={settings} aria-label={t.settings}>
+      <dialog className="preferences" ref={settings} aria-label={t.settings}>
         <button
           className="close"
           aria-label={t.close}
@@ -715,7 +800,8 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.10</h2>
+        <small>First Light · 0.0.10a</small>
+        <h2>{t.settings}</h2>
         <label>
           {t.language}
           <select
@@ -744,7 +830,13 @@ function App({
             {ru ? "Зарегистрироваться" : "Register"}
           </button>
         )}
-        <button className="action" onClick={() => location.reload()}>
+        <button
+          className="action"
+          onClick={() => {
+            location.hash = "menu";
+            location.reload();
+          }}
+        >
           {ru ? "В главное меню" : "Main menu"}
         </button>
       </dialog>
@@ -754,8 +846,8 @@ function App({
 const root = createRoot(document.getElementById("root")!);
 root.render(
   <Lobby
-    enter={(slot, scope, guest) =>
-      root.render(<App guest={guest} slot={slot} scope={scope} />)
+    enter={(slot, scope, guest, intro) =>
+      root.render(<App intro={intro} guest={guest} slot={slot} scope={scope} />)
     }
   />,
 );

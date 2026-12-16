@@ -1,3 +1,4 @@
+import { preference, remember } from "./preferences.js";
 import { isStudio } from "../shared/houses.js";
 import React, { useState, useEffect, useRef } from "react";
 import { Portrait } from "./inventory.js";
@@ -73,10 +74,10 @@ function Village() {
 export function Lobby({
   enter,
 }: {
-  enter: (slot: number, scope: string, guest: boolean) => void;
+  enter: (slot: number, scope: string, guest: boolean, intro: boolean) => void;
 }) {
   const [ru, setRu] = useState(
-    language(localStorage.lang, navigator.language) === "ru",
+    () => language(preference("lang"), navigator.language) === "ru",
   );
   const t = (a: string, b: string) => (ru ? a : b);
   const [data, show] = useState<LobbyData | null>(null),
@@ -102,15 +103,21 @@ export function Lobby({
         if (!session.ok) throw session.status;
       } else await request(action, { ...fields, scope: data?.scope });
       if (action === "choose") {
-        enter(slot, data!.scope, !data!.account);
+        enter(slot, data!.scope, !data!.account, !profile?.name);
         return;
       }
       const list = await request("list");
       const current: LobbyData = await list.json();
       if ((action === "login" || action === "register") && !current.account)
         throw "cookies";
-      show(current);
       const saved = current.profiles[0];
+      if (action === "start" && saved?.name && !location.hash) {
+        enter(slot, current.scope, !current.account, false);
+        return;
+      }
+      if (location.hash === "#menu")
+        history.replaceState(null, "", location.pathname + location.search);
+      show(current);
       if (action !== "register" || saved?.name) {
         pick(saved?.look.face ?? 0);
         rename(saved?.name ?? "");
@@ -121,7 +128,6 @@ export function Lobby({
         history.replaceState(null, "", location.pathname + location.search);
         if (!current.account) {
           form("register");
-          modal.current?.showModal();
         }
       }
     } catch (code) {
@@ -161,9 +167,21 @@ export function Lobby({
     void run("start");
   }, []);
   useEffect(() => {
-    document.documentElement.lang = localStorage.lang = ru ? "ru" : "en";
+    document.documentElement.lang = ru ? "ru" : "en";
+    remember("lang", document.documentElement.lang);
   }, [ru]);
+  useEffect(() => {
+    if (mode && !modal.current?.open) modal.current?.showModal();
+  }, [mode]);
   const account = data?.account;
+  if (!data && busy)
+    return (
+      <div className="arrival" role="status">
+        <Village />
+        <strong>{t("Первый свет", "First Light")}</strong>
+        <span>{t("Открываем город…", "Opening the city…")}</span>
+      </div>
+    );
   return (
     <div className="lobby">
       <Village />
@@ -180,7 +198,6 @@ export function Lobby({
             onClick={() => {
               warn("");
               form("login");
-              modal.current?.showModal();
             }}
           >
             {t("Войти", "Sign in")}
@@ -264,9 +281,11 @@ export function Lobby({
               ? t("Подключение…", "Connecting…")
               : !data
                 ? t("Вернуться к гостевому входу", "Return to guest")
-                : account
-                  ? t("Играть", "Play")
-                  : t("Играть как гость", "Play as guest")}{" "}
+                : profile?.name
+                  ? t("Продолжить", "Continue")
+                  : account
+                    ? t("Играть", "Play")
+                    : t("Играть как гость", "Play as guest")}{" "}
             →
           </button>
           <p className="save-hint">
@@ -287,7 +306,6 @@ export function Lobby({
               onClick={() => {
                 warn("");
                 form("register");
-                modal.current?.showModal();
               }}
             >
               {t("Создать аккаунт", "Create account")}

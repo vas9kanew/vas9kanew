@@ -1,6 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { batchPaint as batch } from "./batch.js";
 import { project, detached, studio } from "../shared/houses.js";
 import {
   residence,
@@ -405,28 +405,17 @@ export function hall(
   pool.rotation.x = -Math.PI / 2;
   pool.position.y = -0.7;
   root.add(pool);
+  for (const group of [sill, ...panels]) batch(group, false);
   for (const parent of [
     root,
     front,
     rear,
     ...root.children.filter((o) => o.userData.side),
   ]) {
-    const groups = new Map<T.Material, T.BufferGeometry[]>();
-    for (const m of [...parent.children]) {
-      if (!(m instanceof T.Mesh) || !m.material.isMeshStandardMaterial)
-        continue;
-      m.updateMatrix();
-      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
-      g.applyMatrix4(m.matrix);
-      if (!groups.has(m.material)) groups.set(m.material, []);
-      groups.get(m.material)!.push(g);
-      m.removeFromParent();
-    }
-    for (const [mat, parts] of groups) {
-      const mesh = new T.Mesh(mergeGeometries(parts), mat);
-      mesh.castShadow = mesh.receiveShadow = true;
-      parent.add(mesh);
-    }
+    for (const m of parent.children)
+      if (m instanceof T.Mesh && m.material.isMeshStandardMaterial)
+        m.castShadow = m.receiveShadow = true;
+    batch(parent);
   }
   return {
     root,

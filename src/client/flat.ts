@@ -2,7 +2,7 @@ import { isStudio } from "../shared/houses.js";
 import { doorstep } from "../shared/building.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { batchPaint as batch } from "./batch.js";
 import {
   partitions,
   flat,
@@ -75,11 +75,22 @@ export function apartment(plan: number, decor?: Decor) {
     backdrop.position.y = -0.53;
     root.add(backdrop);
   }
-  const skyline = city(
-    village,
-    Math.max(...cells.map((c) => c.x)) / 2,
-    Math.max(...cells.map((c) => c.z)) / 2,
-  );
+  let paintSky: ReturnType<typeof city> | undefined;
+  const tint = new T.Color();
+  function skyline(color: T.Color) {
+    tint.copy(color);
+    paintSky?.(tint);
+  }
+  function showVillage() {
+    if (paintSky) return;
+    paintSky = city(
+      village,
+      Math.max(...cells.map((c) => c.x)) / 2,
+      Math.max(...cells.map((c) => c.z)) / 2,
+    );
+    paintSky(tint);
+  }
+  if (!backdrop) showVillage();
   const effects = new Map<
     string,
     { g: T.Group; shade?: T.Mesh<any, T.MeshStandardMaterial> }
@@ -95,26 +106,6 @@ export function apartment(plan: number, decor?: Decor) {
   >();
   let lampX = 0,
     lampZ = 0;
-  function batch(g: T.Group) {
-    const sets = new Map<T.Material, T.BufferGeometry[]>();
-    g.updateMatrix();
-    for (const child of [...g.children]) {
-      if (!(child instanceof T.Mesh) || child.material.map) continue;
-      child.updateMatrix();
-      const geom = child.geometry.index
-        ? child.geometry.toNonIndexed()
-        : child.geometry;
-      geom.applyMatrix4(child.matrix);
-      if (!sets.has(child.material)) sets.set(child.material, []);
-      sets.get(child.material)!.push(geom);
-      g.remove(child);
-    }
-    for (const [m, parts] of sets) {
-      const o = new T.Mesh(mergeGeometries(parts), m);
-      o.castShadow = o.receiveShadow = true;
-      g.add(o);
-    }
-  }
   const furniture = new T.Group();
   root.add(furniture);
   let group = furniture,
@@ -819,6 +810,7 @@ export function apartment(plan: number, decor?: Decor) {
         backdrop.material.opacity = T.MathUtils.smoothstep(eye.y, 0.55, 0.74);
         backdrop.visible = backdrop.material.opacity > 0;
         village.visible = backdrop.material.opacity < 1;
+        if (village.visible) showVillage();
         const player = targets[1];
         bathroom.visible =
           player.z < 0.55 && (camera.position.z < 0.55 || eye.y > 0.74);

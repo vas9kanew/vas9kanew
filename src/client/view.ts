@@ -24,6 +24,7 @@ export function view(
   canvas: HTMLCanvasElement,
   activate: (i?: Intent) => void,
   arrived: (ready: boolean) => void,
+  intro = true,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -303,10 +304,7 @@ export function view(
   let others: import("../shared/building.js").Neighbor[] = [];
   function updateLocals() {
     if (!outside) return;
-    if (document.hidden) {
-      localTimer = window.setTimeout(updateLocals, 500);
-      return;
-    }
+    if (document.hidden) return;
     const now = clock(),
       lang = document.documentElement.lang === "ru" ? 0 : 1;
     let moving = false;
@@ -334,6 +332,10 @@ export function view(
     locals(list);
     localTimer = window.setTimeout(updateLocals, moving ? 42 : 200);
   }
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(localTimer);
+    if (!document.hidden && outside) updateLocals();
+  });
   function hallwayTarget(a: number) {
     if (radius(current.plan) > 6) return a;
     return overview
@@ -752,11 +754,14 @@ export function view(
         reset();
         if (journey) arrived(false);
         if (
+          intro &&
           isStudio(id) &&
           overview &&
           !matchMedia("(prefers-reduced-motion: reduce)").matches
-        )
+        ) {
           reveal = performance.now();
+          intro = false;
+        }
       }
     },
   };

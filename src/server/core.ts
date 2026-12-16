@@ -5,7 +5,12 @@ import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage.js";
-import { parseCommand, type Reply, type decide } from "../shared/world.js";
+import {
+  liveProtocol,
+  parseCommand,
+  type Reply,
+  type decide,
+} from "../shared/world.js";
 
 const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -55,8 +60,13 @@ export async function launch(
   }, 60000);
   app.post("/session", async (req, res) => {
     if (req.headers.origin !== origin) return res.sendStatus(403);
+    if (
+      req.headers.cookie?.includes("member=") &&
+      (await auth.identity(req))?.account
+    )
+      return res.sendStatus(204);
     const owner = ownerOf(req.headers.cookie);
-    if (!owner || !(await db.read(owner))) {
+    if (!owner || !(await db.hasRoom(owner))) {
       if (++creates > 120) return res.sendStatus(429);
       const token = randomBytes(32).toString("hex");
       await db.create(hash(token));
@@ -82,10 +92,19 @@ export async function launch(
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const peers = new Map<WebSocket, string>();
   const rooms = new Map<string, Set<WebSocket>>();
-  const neighbors = presence((owner, floor, list) => {
-    for (const peer of rooms.get(owner) ?? [])
-      send(peer, { type: "neighbors", floor, list });
-  });
+  const neighbors = presence(
+    (owner, floor, list) => {
+      for (const peer of rooms.get(owner) ?? [])
+        send(peer, { type: "neighbors", floor, list });
+    },
+    (owner, floor, person, full) => {
+      for (const peer of rooms.get(owner) ?? []) {
+        if (peer.protocol === liveProtocol)
+          send(peer, { type: "neighbor", floor, person });
+        else send(peer, { type: "neighbors", floor, list: full() });
+      }
+    },
+  );
   const pending = new Set<WebSocket>();
   const heartbeat = setInterval(() => {
     for (const ws of peers.keys()) {

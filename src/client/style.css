@@ -777,3 +777,263 @@ main[data-tools="true"] .life[data-open="false"] {
     touch-action: pan-y;
   }
 }
+
+.arrival {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  color: #153e39;
+  background: linear-gradient(#8bc5c2, #ffdda2 45%, #284e49);
+  padding-bottom: 23vh;
+}
+.arrival strong {
+  font: 36px Georgia;
+}
+.arrival span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.lobby .name-field input {
+  background: #fffdf6;
+  border: 1px solid #d8c7a8;
+  border-radius: 12px;
+  padding: 10px 13px;
+  font: inherit;
+  min-width: 0;
+  width: 78%;
+  color: #283e37;
+}
+.lobby .avatar {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 34% 4% at 50% 93%, #45301936, transparent),
+    radial-gradient(circle at 45% 36%, #fff0b8 0 20%, transparent 20.3%),
+    linear-gradient(155deg, #93c7bc, #f0d59f);
+}
+.lobby .avatar span {
+  font: 600 17px system-ui;
+  color: #18463e;
+  max-width: 85%;
+  background: #fff6dfda;
+  border-radius: 14px;
+  padding: 6px 12px;
+}
+.lobby .roster button {
+  border: 1px solid #cfbb972e;
+}
+.lobby .begin {
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #153f37;
+}
+.lobby .begin:active {
+  transform: translateY(2px);
+}
+.lobby .journey {
+  font-size: 13px;
+}
+.lobby progress,
+.journal progress {
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  height: 6px;
+}
+.lobby progress::-webkit-progress-bar,
+.journal progress::-webkit-progress-bar {
+  background: #e7d8bc;
+}
+.lobby progress::-webkit-progress-value,
+.journal progress::-webkit-progress-value {
+  background: #298577;
+}
+header .mark,
+.tool-toggle,
+.life .vitals,
+footer > button,
+.landing-info,
+.hall-panel,
+.life[data-open="true"] {
+  background: #183936ed;
+  color: #fff5de;
+  backdrop-filter: none;
+  border-color: #ffedbf40;
+}
+header .mark {
+  color: #ffdf8e;
+  min-width: 48px;
+  height: 48px;
+}
+header h1 {
+  font-weight: 500;
+}
+header small {
+  display: block;
+  max-width: 54vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tool-toggle {
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  z-index: 4;
+}
+.tool-toggle svg,
+.game-tools svg {
+  stroke-width: 1.85;
+  width: 21px;
+  height: 21px;
+}
+.menu-away {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #10292427;
+}
+.game-tools {
+  display: grid;
+  gap: 3px;
+  position: absolute;
+  right: var(--gap);
+  top: calc(max(env(safe-area-inset-top), var(--gap)) + 56px);
+  z-index: 4;
+  background: #fff4dc;
+  border-radius: 20px;
+  padding: 7px;
+  box-shadow: 0 10px 36px #102a2945;
+  max-height: calc(100dvh - 94px);
+  overflow: auto;
+  touch-action: pan-y;
+}
+main .game-tools button {
+  position: static;
+  display: flex;
+  justify-content: flex-start;
+  gap: 13px;
+  width: 100%;
+  height: 45px;
+  padding: 0 16px 0 12px;
+  background: transparent;
+  border-radius: 13px;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: #264942;
+  font: 650 14px system-ui;
+}
+main.in-hall .game-tools .edit {
+  display: none;
+}
+main .game-tools .pack-open {
+  background: #1b665a;
+  color: #fff6e1;
+}
+main .game-tools button:hover {
+  background: #ead7ae;
+  color: #243b35;
+}
+main .game-tools .settings {
+  border-top: 1px solid #dcc89e;
+}
+.life .vitals .micro {
+  display: grid;
+  gap: 2px;
+  width: 22px;
+  margin: 0 2px 0 4px;
+}
+.life .micro i {
+  height: 3px;
+  background: #ffce70;
+  border-radius: 4px;
+}
+.life .micro i:nth-child(2) {
+  background: #7de2be;
+}
+.life .micro i:nth-child(3) {
+  background: #f59279;
+}
+.life[data-open="false"] {
+  width: 187px;
+  max-width: calc(100vw - 152px);
+}
+.life[data-open="false"] .guide {
+  border-radius: 18px;
+}
+.life[data-open="false"] .first-hint {
+  background: #163b36df;
+}
+.life[data-open="true"] {
+  width: min(255px, calc(100vw - 2 * var(--gap)));
+  max-height: 65dvh;
+  overflow: auto;
+  pointer-events: auto;
+  touch-action: pan-y;
+  z-index: 3;
+  padding: 12px 16px;
+  border-radius: 20px;
+}
+.life meter {
+  height: 11px;
+}
+main:has(.life[data-open="true"]) .exit-flat {
+  display: none;
+}
+.preferences h2 {
+  margin-bottom: 18px;
+}
+.preferences button:not(.close) {
+  width: 100%;
+  margin-top: 12px;
+  box-shadow: none;
+  border-radius: 14px;
+  height: 46px;
+}
+.preferences p {
+  margin: 12px 0;
+  color: #705540;
+}
+.preferences small {
+  color: #37695b;
+}
+.preferences label {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.preferences select {
+  font-size: 16px;
+}
+.preferences {
+  max-height: 90dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+@media (max-width: 380px) {
+  .life[data-open="false"] {
+    max-width: calc(100vw - 125px);
+  }
+  .life .vitals .micro {
+    display: none;
+  }
+  button.exit-flat {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 540px) {
+  .game-tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  .life[data-open="false"] .first-hint {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .life[data-open="false"] .first-hint {
+    animation: none;
+  }
+}

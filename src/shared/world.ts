@@ -39,7 +39,9 @@ export type Command = SetLamp | (Intent & { revision: number });
 function isOutdoor(c: Command): c is Outdoor & { revision: number } {
   return c.type === "visit" || outdoor.some((a) => a === c.type);
 }
+export const liveProtocol = "first-light-v2";
 export type Reply =
+  | { type: "neighbor"; floor: number; person: Neighbor }
   | { type: "neighbors"; list: Neighbor[]; floor: number }
   | { type: "snapshot"; state: State }
   | { type: "invalid" };

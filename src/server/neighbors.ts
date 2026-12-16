@@ -6,6 +6,12 @@ import type { Player } from "../shared/layout.js";
 
 export function presence(
   publish: (owner: string, floor: number, list: Neighbor[]) => void,
+  patch?: (
+    owner: string,
+    floor: number,
+    person: Neighbor,
+    full: () => Neighbor[],
+  ) => void,
 ) {
   type Entry = { zone: string; floor: number; public: Neighbor };
   const floors = new Map<string, Map<string, Entry>>(),
@@ -107,12 +113,19 @@ export function presence(
     if (!floors.has(zone)) floors.set(zone, new Map());
     current.set(owner, entry);
     floors.get(zone)!.set(owner, entry);
-    if (
-      !previous ||
-      previous.zone !== zone ||
-      JSON.stringify(previous.public) !== JSON.stringify(entry.public)
-    )
-      notify(zone);
+    if (!previous || previous.zone !== zone) notify(zone);
+    else if (JSON.stringify(previous.public) !== JSON.stringify(entry.public)) {
+      if (!patch) notify(zone);
+      else {
+        // Membership is unchanged. Only send the moving avatar.
+        const deliver = (target: string) => {
+          if (target !== owner)
+            patch(target, floor, entry.public, () => list(zone, target));
+        };
+        audiences.get(zone)?.forEach(deliver);
+        floors.get(zone)?.forEach((_, target) => deliver(target));
+      }
+    }
     return list(zone, owner);
   }
   return { update, leave, preview };
