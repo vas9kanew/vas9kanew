@@ -12,6 +12,7 @@ export function presence(
     floor: number,
     person: Neighbor,
     full: () => Neighbor[],
+    positionOnly: boolean,
   ) => void,
 ) {
   type Entry = { zone: string; floor: number; public: Neighbor };
@@ -67,9 +68,9 @@ export function presence(
     if (!group.size) floors.delete(old.zone);
     notify(old.zone);
   }
-  function update(owner: string, p?: Player) {
+  function update(owner: string, p?: Player, wantList = true) {
     if (!p?.hall || !p.unit || (detached(p.plan) && !onStreet(p))) {
-      if (current.has(owner)) leave(owner);
+      if (current.has(owner) || arriving.has(owner)) leave(owner);
       watch(owner, p);
       return [];
     }
@@ -118,19 +119,38 @@ export function presence(
     current.set(owner, entry);
     floors.get(zone)!.set(owner, entry);
     if (!previous || previous.zone !== zone) notify(zone);
-    else if (JSON.stringify(previous.public) !== JSON.stringify(entry.public)) {
+    else {
+      const before = previous.public,
+        after = entry.public;
+      const sameDetails =
+        before.id === after.id &&
+        before.name === after.name &&
+        before.wave === after.wave &&
+        before.reply === after.reply &&
+        JSON.stringify(before.look) === JSON.stringify(after.look) &&
+        JSON.stringify(before.working) === JSON.stringify(after.working) &&
+        JSON.stringify(before.companion) === JSON.stringify(after.companion);
+      if (sameDetails && before.x === after.x && before.z === after.z)
+        return wantList ? list(zone, owner) : [];
+
       if (!patch) notify(zone);
       else {
         // Membership is unchanged. Only send the moving avatar.
         const deliver = (target: string) => {
           if (target !== owner)
-            patch(target, floor, entry.public, () => list(zone, target));
+            patch(
+              target,
+              floor,
+              entry.public,
+              () => list(zone, target),
+              sameDetails,
+            );
         };
         audiences.get(zone)?.forEach(deliver);
         floors.get(zone)?.forEach((_, target) => deliver(target));
       }
     }
-    return list(zone, owner);
+    return wantList ? list(zone, owner) : [];
   }
   return { update, leave, preview };
 }

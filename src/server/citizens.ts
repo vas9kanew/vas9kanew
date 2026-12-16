@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { shelves } from "./stock.js";
+import { marketRow } from "./stock.js";
 import {
   people,
   output,
@@ -9,7 +9,7 @@ import {
   workplace,
 } from "../shared/residents.js";
 import { dayMinutes } from "../shared/life.js";
-import { today } from "../shared/street.js";
+
 import { chooseMeal, type Decision, condition } from "../shared/demand.js";
 import { pricing, checkout } from "./retail.js";
 import { type Stock } from "../shared/market.js";
@@ -84,7 +84,6 @@ export async function cityStep(db: PoolClient, now: number) {
   const { home, room, work } = row,
     i = room - 1,
     m: Citizen = row.member;
-  const stock: Stock = await shelves(db, work, now);
   if (now - Number(row.due) >= day) {
     const next = nextEvent(home, i, now - day + 1);
     await db.query(
@@ -93,6 +92,8 @@ export async function cityStep(db: PoolClient, now: number) {
     );
     return true;
   }
+  const market = await marketRow(db, work, now);
+  const stock: Stock = market.stock;
   if (row.action === "finish") {
     const pay = roles.pack.wage,
       net = pay - hostel;
@@ -116,11 +117,11 @@ export async function cityStep(db: PoolClient, now: number) {
       m.supplied = product;
     }
   } else {
-    const offer = await pricing(db, work, now, stock);
+    const offer = pricing(market);
     const decision = chooseMeal(
       i,
       m.cash,
-      today(now),
+      market.day,
       stock,
       offer.rates,
       work,

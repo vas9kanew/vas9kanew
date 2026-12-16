@@ -1,11 +1,11 @@
 {
   "name": "first-light",
   "private": true,
-  "version": "0.0.21",
+  "version": "0.0.21-a",
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "build": "npm run check && vite build && tsc -p tsconfig.server.json",
+    "build": "npm run check && vite build && tsc -p tsconfig.server.json && node build/server/compress.js",
     "start": "node build/server/main.js",
     "test": "vitest run",
     "browser": "node tests/browser.mjs"

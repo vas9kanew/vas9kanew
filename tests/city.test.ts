@@ -189,3 +189,39 @@ test.skipIf(!url)(
   },
   20000,
 );
+
+test.skipIf(!url)(
+  "a full city tick requests another batch, without duplicate wages",
+  async () => {
+    const db = storage(url!),
+      pool = new Pool({ connectionString: url });
+    // Use the earliest simulated day in the suite to isolate the due queue.
+    const marker = randomUUID(),
+      base = randomInt(650001, 690000),
+      now = 100000;
+    try {
+      await db.migrate();
+      await pool.query(
+        `INSERT INTO city_clones(home,room,work,member,action,due)
+ SELECT $1::int+n,1,$1::int+n,'{"experience":0,"earned":0,"cash":18,"units":0}'::jsonb||jsonb_build_object('testMarker',$3::text),'finish',$2
+ FROM generate_series(0,39) n`,
+        [base, now, marker],
+      );
+      expect((await db.advance(now)).full).toBe(true);
+      expect((await db.advance(now)).full).toBe(false);
+      const result = await pool.query(
+        "SELECT count(*)::int AS n FROM city_clones WHERE home BETWEEN $1 AND $2 AND member->>'experience'='1' AND due>$3",
+        [base, base + 39, now],
+      );
+      expect(result.rows[0].n).toBe(40);
+    } finally {
+      await pool.query(
+        "DELETE FROM city_clones WHERE home BETWEEN $1 AND $2 AND room=1 AND member->>'testMarker'=$3",
+        [base, base + 39, marker],
+      );
+      await db.close();
+      await pool.end();
+    }
+  },
+  20000,
+);

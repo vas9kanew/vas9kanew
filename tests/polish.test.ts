@@ -3,7 +3,11 @@ import * as T from "three";
 import { batchPaint } from "../src/client/batch.js";
 import { presence } from "../src/server/neighbors.js";
 import { spawn } from "../src/shared/layout.js";
-import { liveProtocol, type Reply } from "../src/shared/world.js";
+import {
+  compactProtocol,
+  liveProtocol,
+  type Reply,
+} from "../src/shared/world.js";
 import { launch } from "../src/server/core.js";
 import { hash } from "../src/server/accounts.js";
 import { randomBytes } from "node:crypto";
@@ -95,7 +99,7 @@ test.skipIf(!url)(
         );
         const ws = new WebSocket(
           "ws://127.0.0.1:" + port + "/play",
-          i === 1 ? [] : [liveProtocol],
+          i === 1 ? [] : [i === 2 ? compactProtocol : liveProtocol],
           { headers: { origin, cookie: "firstLight=" + token } },
         );
         peers.push(ws);
@@ -112,6 +116,18 @@ test.skipIf(!url)(
           ),
         )
         .toBe(true);
+      await expect
+        .poll(() => messages[2].filter((m) => m.type === "neighbors").length)
+        .toBe(1);
+      messages.forEach((m) => (m.length = 0));
+      peers[0].send(
+        JSON.stringify({ type: "walk", x: 1.5, z: -4, revision: 0 }),
+      );
+      await expect
+        .poll(() => messages[2].at(-1))
+        .toEqual({ type: "position", floor: 0, id: 1, x: 1.5, z: -4 });
+      await expect.poll(() => messages[1].length).toBe(1);
+      await expect.poll(() => messages[0].length).toBe(1);
       messages.forEach((m) => (m.length = 0));
       peers[2].send(JSON.stringify({ type: "walk", x: 3, z: -4, revision: 0 }));
       await expect.poll(() => messages[0].length).toBe(1);
@@ -139,3 +155,18 @@ test.skipIf(!url)(
   },
   30000,
 );
+
+test("position shortcut is reserved for coordinates, including for doorway viewers", () => {
+  const sent: boolean[] = [];
+  const hub = presence(
+    () => {},
+    (_owner, _floor, _person, _full, onlyPosition) => sent.push(onlyPosition),
+  );
+  const p = { ...spawn, unit: 1, plan: 0, hall: { floor: 1, x: 0, z: 0 } };
+  hub.update("home", { ...p, hall: undefined });
+  hub.update("guest", { ...p, unit: 2 });
+  hub.update("guest", { ...p, unit: 2, x: 1 });
+  hub.update("guest", { ...p, unit: 2, x: 1, wave: 100 });
+  hub.update("guest", { ...p, unit: 2, x: 1, wave: 100, shirt: 3 });
+  expect(sent).toEqual([true, false, false]);
+});

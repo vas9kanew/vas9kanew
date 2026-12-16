@@ -32,7 +32,14 @@ export function building(scene: T.Scene) {
       queued = requestAnimationFrame(warm);
     }
   }
-  function mount(p: Player) {
+  function trim(keep?: number) {
+    for (const [floor, layer] of floors) {
+      if (floor === keep || levels.includes(floor)) continue;
+      layer.dispose();
+      floors.delete(floor);
+    }
+  }
+  function mount(p: Player, keep?: number) {
     if (
       JSON.stringify(lease) !== JSON.stringify(p.lease) ||
       unit !== (p.studioUnit ?? p.unit ?? 0) ||
@@ -62,12 +69,14 @@ export function building(scene: T.Scene) {
     cancelAnimationFrame(queued);
     // Keep the current floor, its immediate neighbors, lobby and home ready.
     // Never build a whole tower on apartment entry.
+    levels = [home, level, 1];
     if (p.hall && level && !detached(active)) {
       levels = available(p).filter(
         (f) => Math.abs(f - level) <= 1 || f === home || f === 1,
       );
       queued = requestAnimationFrame(warm);
     }
+    trim(keep);
     room.root.visible = level === home;
     room.root.position.set(p.hall ? -shift.x : 0, 0, p.hall ? -shift.z : 0);
     if (landing) {
@@ -76,5 +85,5 @@ export function building(scene: T.Scene) {
     }
     return { room, landing, shift };
   }
-  return { mount };
+  return { mount, trim };
 }

@@ -7,29 +7,48 @@ export const replenish = (old: Stock): Stock => ({
   chocolate: old.chocolate ?? 0,
   latte: old.latte ?? 0,
 });
+
+type Row = {
+  stock: Stock;
+  day: number;
+  basis: string;
+  retail: import("../shared/demand.js").Ledger | null;
+};
+// A reader gets one committed version of stock and sales. Writers and
+// day rollover always recheck the current row under an exclusive lock.
+export async function marketRow(
+  db: PoolClient,
+  road: number,
+  now: number,
+  readOnly = false,
+): Promise<Row> {
+  const day = today(now);
+  const query = "SELECT day,stock,retail,basis FROM markets WHERE road=$1";
+  const read = async (lock: boolean) =>
+    (await db.query<Row>(query + (lock ? " FOR UPDATE" : ""), [road])).rows[0];
+  let row = await read(!readOnly);
+  if (!row) {
+    await db.query(
+      "INSERT INTO markets(road,day,stock) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+      [road, day, supply],
+    );
+    row = await read(true);
+  } else if (readOnly && row.day < day) row = await read(true);
+  if (row.day < day) {
+    row.stock = replenish(row.stock);
+    row.day = day;
+    await db.query("UPDATE markets SET day=$2,stock=$3 WHERE road=$1", [
+      road,
+      day,
+      row.stock,
+    ]);
+  }
+  return row;
+}
 export async function shelves(
   db: PoolClient,
   road: number,
   now: number,
 ): Promise<Stock> {
-  const day = today(now);
-  await db.query(
-    "INSERT INTO markets(road,day,stock) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-    [road, day, supply],
-  );
-  const row = (
-    await db.query("SELECT stock,day FROM markets WHERE road=$1 FOR UPDATE", [
-      road,
-    ])
-  ).rows[0];
-  if (row.day < day) {
-    const next = replenish(row.stock);
-    await db.query("UPDATE markets SET day=$2,stock=$3 WHERE road=$1", [
-      road,
-      day,
-      next,
-    ]);
-    return next;
-  }
-  return row.stock;
+  return (await marketRow(db, road, now)).stock;
 }

@@ -1,6 +1,6 @@
 import { ahead } from "../shared/building.js";
 import {
-  liveProtocol,
+  compactProtocol,
   room,
   type State,
   type Reply,
@@ -48,17 +48,25 @@ export function connect(
           "/play?slot=" + slot + "&scope=" + scope,
           location.href,
         ).href.replace(/^http/, "ws"),
-        liveProtocol,
+        compactProtocol,
       );
       socket.onclose = retry;
       timer = window.setTimeout(() => socket.close(), 25000);
       socket.onmessage = (e) => {
         const msg: Reply = JSON.parse(e.data);
-        if (msg.type === "neighbors" || msg.type === "neighbor") {
+        if (
+          msg.type === "neighbors" ||
+          msg.type === "neighbor" ||
+          msg.type === "position"
+        ) {
           const apply = (list: typeof here) =>
             msg.type === "neighbors"
               ? msg.list
-              : list.map((n) => (n.id === msg.person.id ? msg.person : n));
+              : msg.type === "position"
+                ? list.map((n) =>
+                    n.id === msg.id ? { ...n, x: msg.x, z: msg.z } : n,
+                  )
+                : list.map((n) => (n.id === msg.person.id ? msg.person : n));
           if (state?.player?.hall?.floor === msg.floor)
             neighbors((here = apply(here)));
           else if (ahead(state?.player) === msg.floor)

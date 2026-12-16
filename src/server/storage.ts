@@ -284,7 +284,8 @@ export function storage(connectionString: string) {
     },
     async advance(now = Date.now()) {
       const changed: { owner: string; state: State }[] = [];
-      for (let i = 0; i < 32; i++) {
+      const limit = 32;
+      for (let i = 0; i < limit; i++) {
         const update = await transaction(async (db) => {
           const row = (
             await db.query<State & { owner: string }>(
@@ -313,9 +314,10 @@ export function storage(connectionString: string) {
         if (!update) break;
         changed.push(update);
       }
-      for (let i = 0; i < 32; i++)
+      let processed = 0;
+      for (; processed < limit; processed++)
         if (!(await transaction((db) => cityStep(db, now)))) break;
-      return changed;
+      return { changed, full: processed === limit || changed.length === limit };
     },
     apply: (owner: string, c: Command) =>
       transaction(async (db) => {
@@ -326,6 +328,11 @@ export function storage(connectionString: string) {
           )
         ).rows[0];
         if (!state) throw Error("Session expired");
+        // District reports are a response to census, never part of a save.
+        if (state.player) {
+          delete state.player.citizens;
+          delete state.player.retail;
+        }
         // Recheck the commissioned height on departure, including after another owner has built up.
         if (c.type === "exit" && state.player?.lease) {
           const lease = state.player.lease;
@@ -442,8 +449,6 @@ export function storage(connectionString: string) {
           const p = event.player,
             end = roadNumber(p) * 2;
           await settleBlock(db, roadNumber(p), Date.now());
-          delete p.citizens;
-          delete p.retail;
           p.street = (
             await db.query(
               "SELECT id,plan,floors,sections,ready<>0 AS building FROM sites WHERE id BETWEEN $1 AND $2 ORDER BY id",
@@ -462,7 +467,12 @@ export function storage(connectionString: string) {
         };
         await db.query(
           "UPDATE rooms SET light=$2,revision=$3,player=$4 WHERE owner_hash=$1",
-          [owner, next.light, next.revision, next.player],
+          [
+            owner,
+            next.light,
+            next.revision,
+            c.type === "census" ? state.player : next.player,
+          ],
         );
         return { state: next, event };
       }),

@@ -24,7 +24,7 @@ export function hall(
     front = new T.Group();
   root.add(rear, front);
   const home = residence({ unit, plan, lease });
-  const palette = [0x326e65, 0x587490, 0xb65d44, 0x74638d];
+  const palette = [0x326e65, 0x587490, 0xb65d44, 0x74638d, 0x477b91, 0xa07048];
   const trim = improved ? house.roof : palette[floor - 1],
     dark = 0x473433,
     oak = 0xaa6139,

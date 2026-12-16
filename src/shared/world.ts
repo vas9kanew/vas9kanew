@@ -42,7 +42,9 @@ function isOutdoor(c: Command): c is Outdoor & { revision: number } {
   return c.type === "visit" || outdoor.some((a) => a === c.type);
 }
 export const liveProtocol = "first-light-v2";
+export const compactProtocol = "first-light-v3";
 export type Reply =
+  | { type: "position"; floor: number; id: number; x: number; z: number }
   | { type: "neighbor"; floor: number; person: Neighbor }
   | { type: "neighbors"; list: Neighbor[]; floor: number }
   | { type: "snapshot"; state: State }

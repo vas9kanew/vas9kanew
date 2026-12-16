@@ -80,7 +80,24 @@ test.skipIf(!url)(
         );
       }
       const census = { type: "census" } as const;
-      await cmd(0, census);
+      expect((await cmd(0, census)).citizens).toHaveLength(8);
+      const saved = (await db.read(ids[0]))!.player!;
+      expect(saved.retail).toBeUndefined();
+      expect(saved.citizens).toBeUndefined();
+      // A display-only request must not wait on an open checkout.
+      const writer = await pool.connect();
+      try {
+        await writer.query("BEGIN");
+        await writer.query(
+          "UPDATE markets SET stock=jsonb_set(stock,'{soup}','4') WHERE road=$1",
+          [road],
+        );
+        expect((await cmd(1, { type: "browse" })).quote?.stock.soup).toBe(0);
+        expect((await cmd(1, census)).retail?.stock.soup).toBe(0);
+      } finally {
+        await writer.query("ROLLBACK");
+        writer.release();
+      }
       await pool.query(
         "UPDATE markets SET stock=jsonb_set(stock,'{soup}','3'),basis=2100 WHERE road=$1",
         [road],

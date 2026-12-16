@@ -7,31 +7,23 @@ import {
 } from "../shared/demand.js";
 import type { Food } from "../shared/food.js";
 import { localStock, type Stock } from "../shared/market.js";
-import { today } from "../shared/street.js";
-import { shelves } from "./stock.js";
 
-// All callers hold the market row lock from shelves or trade.
-export async function pricing(
-  db: PoolClient,
-  road: number,
-  now: number,
-  stock: Stock,
-) {
-  const { retail, basis } = (
-    await db.query("SELECT retail,basis FROM markets WHERE road=$1", [road])
-  ).rows[0];
-  const ledger = currentDay(retail, today(now));
-  return { ledger, rates: rates(stock, ledger), basis: Number(basis) };
+import { marketRow } from "./stock.js";
+
+export function pricing(row: Awaited<ReturnType<typeof marketRow>>) {
+  const ledger = currentDay(row.retail, row.day);
+  return { ledger, rates: rates(row.stock, ledger), basis: Number(row.basis) };
 }
 export async function retailReport(
   db: PoolClient,
   road: number,
   now: number,
 ): Promise<Retail> {
-  const stock = await shelves(db, road, now);
-  const { ledger, rates } = await pricing(db, road, now, stock);
-  return { road, stock, ledger, rates };
+  const row = await marketRow(db, road, now, true);
+  const { ledger, rates } = pricing(row);
+  return { road, stock: row.stock, ledger, rates };
 }
+// All writers hold the market row lock until the owner transaction commits.
 export async function checkout(
   db: PoolClient,
   road: number,

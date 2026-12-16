@@ -4,7 +4,6 @@ import {
   crowd,
   firstMinute,
   outsideResident,
-  output,
   residents,
   routines,
 } from "../shared/residents.js";
@@ -44,9 +43,18 @@ export function CityLife({
   const road = roadNumber(p),
     t = (a: string, b: string) => (ru ? a : b),
     l = ru ? 0 : 1;
+  // A scheduled payday may replace the player while this dialog is open.
+  const [report, saveReport] = useState({
+    citizens: p.citizens,
+    retail: p.retail,
+  });
+  useEffect(() => {
+    if (p.retail && p.citizens)
+      saveReport({ citizens: p.citizens, retail: p.retail });
+  }, [p.retail, p.citizens]);
   const all = residents(road, now),
     n = all[index],
-    stats = p.citizens?.find((c) => c.room === n.room && c.home === road);
+    stats = report.citizens?.find((c) => c.room === n.room && c.home === road);
   const street = crowd(road, now).filter(outsideResident);
   const hour = Math.floor(now / 60000) % 24;
   const samples = React.useMemo(
@@ -110,8 +118,8 @@ export function CityLife({
       </div>
       <div className="cityscroll" key={String(shop)}>
         {shop ? (
-          p.retail && p.retail.road === road ? (
-            <Demand data={p.retail} ru={ru} now={now} />
+          report.retail?.road === road ? (
+            <Demand data={report.retail} ru={ru} now={now} />
           ) : (
             <p>{t("Обновить отчёт ↻", "Refresh report ↻")}</p>
           )
@@ -204,10 +212,13 @@ export function CityLife({
                     </div>
                     <p>
                       {t("Кошелёк", "Wallet")} · {stats.cash} 🪙
-                      <br />
-                      {t("Поставка", "Delivery")} ·{" "}
-                      {foods[stats.supplied ?? output[n.job]][ru ? "ru" : "en"]}{" "}
-                      × 2
+                      {stats.supplied && (
+                        <>
+                          <br />
+                          {t("Последняя поставка", "Last delivery")} ·{" "}
+                          {foods[stats.supplied][ru ? "ru" : "en"]} × 2
+                        </>
+                      )}
                     </p>
                     {stats.decision && (
                       <p className="diet21">

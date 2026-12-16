@@ -1,5 +1,5 @@
 import { pricing, checkout } from "./retail.js";
-import { shelves } from "./stock.js";
+import { marketRow } from "./stock.js";
 import { startBatch } from "./production.js";
 import { dispatch } from "./delivery.js";
 import type { PoolClient } from "pg";
@@ -57,8 +57,9 @@ export async function automatic(db: PoolClient, state: State, now: number) {
   let shelf: Stock | undefined;
   let offer: Awaited<ReturnType<typeof pricing>> | undefined;
   if (!food) {
-    shelf = await shelves(db, road, now);
-    offer = await pricing(db, road, now, shelf);
+    const row = await marketRow(db, road, now);
+    shelf = row.stock;
+    offer = pricing(row);
     const prices = offer.rates;
     food = (["oats", "berries", "nuts"] as const).find(
       (id) =>

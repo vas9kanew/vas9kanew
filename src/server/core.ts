@@ -1,12 +1,14 @@
 import { presence } from "./neighbors.js";
 import { accounts, character, slotOf } from "./accounts.js";
 import express from "express";
+import { readdirSync, existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage.js";
 import {
   liveProtocol,
+  compactProtocol,
   parseCommand,
   type Reply,
   type decide,
@@ -83,6 +85,22 @@ export async function launch(
     await db.health();
     res.sendStatus(200);
   });
+  const assets = new Set(
+    existsSync("dist/assets") ? readdirSync("dist/assets") : [],
+  );
+  app.get("/assets/:file", (req, res, next) => {
+    const name = req.params.file;
+    if (!assets.has(name) || !/-[\w-]{8,}\.(js|css)$/.test(name)) return next();
+    res.vary("Accept-Encoding");
+    const encoding = req.acceptsEncodings("br", "gzip", "identity");
+    if (!encoding) return res.sendStatus(406);
+    const packed = name + (encoding === "br" ? ".br" : ".gz");
+    const compress = encoding !== "identity" && assets.has(packed);
+    if (compress) res.set("Content-Encoding", encoding);
+    res.type(name.endsWith(".js") ? "js" : "css");
+    res.set("Cache-Control", "public, max-age=31536000, immutable");
+    res.sendFile(compress ? packed : name, { root: "dist/assets" });
+  });
   app.use(express.static("dist"));
   app.use(((err, req, res, next) => {
     console.error(err.message);
@@ -97,14 +115,34 @@ export async function launch(
       for (const peer of rooms.get(owner) ?? [])
         send(peer, { type: "neighbors", floor, list });
     },
-    (owner, floor, person, full) => {
+    (owner, floor, person, full, positionOnly) => {
       for (const peer of rooms.get(owner) ?? []) {
-        if (peer.protocol === liveProtocol)
+        if (peer.protocol === compactProtocol && positionOnly)
+          send(peer, {
+            type: "position",
+            floor,
+            id: person.id,
+            x: person.x,
+            z: person.z,
+          });
+        else if (
+          peer.protocol === liveProtocol ||
+          peer.protocol === compactProtocol
+        )
           send(peer, { type: "neighbor", floor, person });
         else send(peer, { type: "neighbors", floor, list: full() });
       }
     },
   );
+  // Scheduler results can arrive after a later command has already committed.
+  const revisions = new Map<string, number>();
+  function publish(owner: string, state: import("../shared/world.js").State) {
+    const group = rooms.get(owner);
+    if (!group || (revisions.get(owner) ?? -1) > state.revision) return;
+    revisions.set(owner, state.revision);
+    for (const peer of group) send(peer, { type: "snapshot", state });
+    neighbors.update(owner, state.player, false);
+  }
   const pending = new Set<WebSocket>();
   const heartbeat = setInterval(() => {
     for (const ws of peers.keys()) {
@@ -136,6 +174,7 @@ export async function launch(
             rooms.get(owner)?.delete(ws);
             if (!rooms.get(owner)?.size) {
               rooms.delete(owner);
+              revisions.delete(owner);
               neighbors.leave(owner);
             }
             activeSessions.delete(ws);
@@ -149,11 +188,16 @@ export async function launch(
             .then((state) => {
               if (!state || ws.readyState !== WebSocket.OPEN)
                 return ws.close(1008);
+              if ((revisions.get(owner) ?? -1) > state.revision)
+                return ws.close(1012);
+              revisions.set(owner, state.revision);
               peers.set(ws, owner);
               if (!rooms.has(owner)) rooms.set(owner, new Set());
+              // Existing subscribers see the arrival. The new tab gets one
+              // full list only after its initial state has been sent.
+              const list = neighbors.update(owner, state.player);
               rooms.get(owner)!.add(ws);
               send(ws, { type: "snapshot", state });
-              const list = neighbors.update(owner, state.player);
               const extra = neighbors.preview(owner);
               if (extra) send(ws, { type: "neighbors", ...extra });
               if (state.player?.hall)
@@ -173,9 +217,7 @@ export async function launch(
                 try {
                   const { state, event } = await db.apply(owner, command);
                   if (event) {
-                    for (const peer of rooms.get(owner) ?? [])
-                      send(peer, { type: "snapshot", state });
-                    if (rooms.has(owner)) neighbors.update(owner, state.player);
+                    publish(owner, state);
                     changed?.(owner, event);
                   } else send(ws, { type: "snapshot", state });
                 } catch (err) {
@@ -189,23 +231,29 @@ export async function launch(
       })
       .catch(() => socket.destroy());
   });
-  let running = false;
-  const scheduler = setInterval(async () => {
-    if (running) return;
-    running = true;
+  // Drain bursts in bounded transactions. Never overlap ticks or close
+  // PostgreSQL while the last batch is still committing.
+  let stopping = false,
+    active: Promise<void> | undefined;
+  function schedule(delay: number) {
+    return setTimeout(() => {
+      active = tick();
+    }, delay);
+  }
+  async function tick() {
+    const start = Date.now();
+    let delay = 2000;
     try {
-      for (const { owner, state } of await db.advance()) {
-        if (!rooms.has(owner)) continue;
-        for (const peer of rooms.get(owner) ?? [])
-          send(peer, { type: "snapshot", state });
-        neighbors.update(owner, state.player);
-      }
+      const { changed, full } = await db.advance(start);
+      for (const { owner, state } of changed) publish(owner, state);
+      delay = full ? 100 : Math.max(100, 2000 - (Date.now() - start));
     } catch (e) {
       console.error("City update", e);
     } finally {
-      running = false;
+      if (!stopping) scheduler = schedule(delay);
     }
-  }, 2000);
+  }
+  let scheduler = schedule(2000);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, resolve);
@@ -213,11 +261,13 @@ export async function launch(
   return {
     server,
     async stop() {
-      clearInterval(scheduler);
+      stopping = true;
+      clearTimeout(scheduler);
       clearInterval(limiter);
       clearInterval(heartbeat);
       for (const ws of sockets.clients) ws.terminate();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      await active;
       await db.close();
     },
   };

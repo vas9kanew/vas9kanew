@@ -22,7 +22,7 @@ export function hero(
   scene.add(root);
   const figure = new T.Group();
   root.add(figure);
-  const legs: T.Mesh[] = [],
+  const legs: T.Group[] = [],
     arms: T.Group[] = [],
     elbows: T.Group[] = [];
   const motion = new T.Group();
@@ -173,7 +173,10 @@ export function hero(
         figure.add(rim);
         block(0, 1.29, 0.294, 0.03, 0.008, 0.008, ink);
       }
-      const leg = part(sign * 0.116, 0.355, 0, 0.109, 0.287, 0.12, bottom);
+      const leg = new T.Group();
+      leg.position.set(sign * 0.116, 0.355, 0);
+      figure.add(leg);
+      leg.attach(part(sign * 0.116, 0.355, 0, 0.109, 0.287, 0.12, bottom));
       legs.push(leg);
       if (l.bottom === 2)
         leg.attach(block(sign * 0.204, 0.41, 0, 0.028, 0.061, 0.071, 0x57755e));
@@ -189,6 +192,7 @@ export function hero(
         ),
       );
       leg.attach(part(sign * 0.116, 0.074, 0.052, 0.126, 0.047, 0.17, cream));
+      batchPaint(leg, false);
       const shoulder = new T.Group();
       shoulder.position.set(sign * 0.255, 0.986, 0);
       shoulder.name = sign < 0 ? "rightShoulder" : "leftShoulder";
@@ -236,7 +240,7 @@ export function hero(
     // Bake the static face and outfit into one draw call. Limbs still animate.
     const parts: T.BufferGeometry[] = [];
     for (const child of [...figure.children]) {
-      if (!(child instanceof T.Mesh) || legs.includes(child)) continue;
+      if (!(child instanceof T.Mesh)) continue;
       child.updateMatrix();
       const geometry = child.geometry as T.BufferGeometry;
       geometry.applyMatrix4(child.matrix);

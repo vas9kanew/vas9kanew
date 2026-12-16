@@ -1,14 +1,12 @@
 import { checkout, pricing } from "./retail.js";
-import { replenish } from "./stock.js";
+import { marketRow } from "./stock.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import {
   cost,
-  supply,
   validBasket,
   wallet,
   type Trade,
-  type Stock,
   type Quote,
 } from "../shared/market.js";
 import { by, market, onStreet, roadNumber, today } from "../shared/street.js";
@@ -37,25 +35,10 @@ export async function trade(
     revision = state.revision + 1;
   if (c.type === "buy" && (!validBasket(c.items) || c.road !== road))
     return null;
-  await db.query(
-    "INSERT INTO markets(road,day,stock) VALUES($1,$2,$3) ON CONFLICT(road) DO NOTHING",
-    [road, day, supply],
-  );
-  const row = (
-    await db.query<{ day: number; stock: Stock }>(
-      "SELECT day,stock FROM markets WHERE road=$1 FOR UPDATE",
-      [road],
-    )
-  ).rows[0];
+  const row = await marketRow(db, road, now, c.type === "browse");
   if (row.day > day) return null;
-  const stock = row.day === day ? row.stock : replenish(row.stock);
-  if (row.day < day)
-    await db.query("UPDATE markets SET day=$2,stock=$3 WHERE road=$1", [
-      road,
-      day,
-      stock,
-    ]);
-  const rates = await pricing(db, road, now, stock);
+  const { stock } = row;
+  const rates = pricing(row);
   const quote: Quote = {
     rates: rates.rates,
     road,

@@ -200,6 +200,7 @@ export function view(
       old.fill.visible = true;
       old.pool.visible = true;
       journey = undefined;
+      block.trim();
 
       controls.enabled = true;
       arrived(true);
@@ -684,6 +685,7 @@ export function view(
         !!current.hall !== !!p?.hall &&
         current.unit === p?.unit &&
         !!p?.unit;
+      const newTrip = p?.trip?.start !== current.trip?.start;
       const next = p?.hall ? -10 - p.hall.floor : (p?.plan ?? 0),
         changed = next !== id;
       const version = [
@@ -720,7 +722,7 @@ export function view(
           others = [];
           visitorsHere([]);
         }
-        layers = block.mount(p ?? { ...spawn, plan: 0 });
+        layers = block.mount(p ?? { ...spawn, plan: 0 }, journey?.old.floor);
         if (outside) {
           clearTimeout(localTimer);
           locals([]);
@@ -787,7 +789,7 @@ export function view(
         p?.plan === undefined
           ? { ...spawn, x: 0, z: 0, shirt: p?.shirt ?? 0 }
           : p,
-        changed || p?.trip?.start !== current.trip?.start,
+        changed || newTrip,
         serverNow,
       );
       if (changed) {
