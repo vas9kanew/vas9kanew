@@ -98,6 +98,9 @@ export function presence(
         z: p.z,
         look: gear(p).look,
         wave: p.wave ?? 0,
+        working: p.shift
+          ? { started: p.shift.started, ends: p.shift.ends, role: p.shift.role }
+          : undefined,
         reply: p.reply,
       },
     };

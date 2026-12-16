@@ -69,6 +69,7 @@ export function visitors(
           },
           fresh || n.id < 0,
           clock(),
+          n.working,
         );
         if (n.id < 0) pose(0, n.stride ?? 0, n.heading ?? 0, n);
         fresh = false;

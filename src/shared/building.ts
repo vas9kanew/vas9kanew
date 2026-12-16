@@ -36,6 +36,7 @@ export type Neighbor = {
   z: number;
   look: Look;
   wave: number;
+  working?: import("./work.js").WorkPose;
   reply?: number;
 };
 export const near = (p: Player, x: number, z = -1.25) =>

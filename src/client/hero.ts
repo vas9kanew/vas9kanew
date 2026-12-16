@@ -273,6 +273,54 @@ export function hero(
   marker.rotation.x = -Math.PI / 2;
   scene.add(marker);
   marker.visible = false;
+  let activeJob = 0;
+  function workPose(
+    pose: import("../shared/work.js").WorkPose | undefined,
+    now: number,
+  ) {
+    if (activeJob === (pose?.started ?? 0)) return;
+    if (activeJob) {
+      cancelAnimationFrame(gesture);
+      for (const joint of [...arms, ...elbows]) joint.rotation.set(0, 0, 0);
+      figure.rotation.y = 0;
+      for (const arm of elbows)
+        for (const item of arm.children)
+          if (item.userData.held) item.visible = true;
+    }
+    activeJob = pose?.started ?? 0;
+    if (!pose || pose.ends <= now) return;
+    const { started, ends, role } = pose;
+    const epoch = now - performance.now();
+    const reduced =
+      typeof matchMedia === "function" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let previous = -Infinity;
+    function reach(time: number) {
+      const at = epoch + time;
+      if (at < ends) gesture = requestAnimationFrame(reach);
+      if (at < ends && time - previous < 50) return;
+      previous = time;
+      const amount =
+        T.MathUtils.smoothstep(at - started, 0, 400) *
+        (1 - T.MathUtils.smoothstep(at, ends - 400, ends));
+      const cycle = reduced
+        ? 0
+        : Math.sin((at - started) * (role === "pack" ? 0.004 : 0.007));
+      figure.rotation.y = amount * (Math.PI - root.rotation.y + cycle * 0.22);
+      arms.forEach((arm, i) => {
+        const side = i ? 1 : -1;
+        const lift =
+          role === "pack" ? 0.77 + 0.22 * cycle : i ? 0.58 : 0.8 + 0.32 * cycle;
+        arm.rotation.x = -lift * amount;
+        arm.rotation.z = -side * amount * 0.19;
+        elbows[i].rotation.x = -amount * (1.15 - lift * 0.63);
+        for (const item of elbows[i].children)
+          if (item.userData.held) item.visible = amount < 0.1;
+      });
+      draw(root.position.x, root.position.z);
+    }
+    gesture = requestAnimationFrame(reach);
+  }
   let last = "",
     lastWave = 0,
     gesture = 0;
@@ -322,10 +370,16 @@ export function hero(
     }
     gesture = requestAnimationFrame(animate);
   }
-  return (p: Player = spawn, teleport = false, serverNow = Date.now()) => {
+  return (
+    p: Player = spawn,
+    teleport = false,
+    serverNow = Date.now(),
+    working: import("../shared/work.js").WorkPose | undefined = p.shift,
+  ) => {
     const equipment = gear(p);
     dress(equipment);
-    greet(p.wave ?? 0, serverNow, equipment);
+    greet(working ? 0 : (p.wave ?? 0), serverNow, equipment);
+    workPose(working, serverNow);
     const key = [p.plan, p.x, p.z, p.until, p.life?.sleepUntil].join();
     if (key === last && !teleport) {
       draw(root.position.x, root.position.z);

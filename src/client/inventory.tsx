@@ -292,6 +292,12 @@ export function Inventory({
           ×
         </button>
       </div>
+      {player.career && !style && (
+        <div>
+          {ru ? "Торговля" : "Retail"} · {player.career.experience} XP ·{" "}
+          {ru ? "Заработано" : "Earned"} {player.career.earned} 🪙
+        </div>
+      )}
       {player.receipt && !style && (
         <small>
           {ru ? "Чек" : "Receipt"} №{player.receipt.number} · −

@@ -74,6 +74,14 @@ try {
   await page.locator(".ticket").waitFor();
   await shot("receipt");
   await tap("Закрыть лавку");
+  await tap("Работа в лавке →");
+  await page.locator(".jobs-list article button:enabled").first().waitFor();
+  await shot("jobs");
+  await tap("Начать смену");
+  await page.locator(".duty").waitFor();
+  await shot("duty");
+  await page.locator(".payslip").waitFor();
+  await shot("paid");
   await tap("К дому");
   await tap("В подъезд");
   if (!home.startsWith("1")) {

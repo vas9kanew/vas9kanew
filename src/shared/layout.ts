@@ -29,6 +29,9 @@ export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
   unit?: number;
   coins?: number;
+  board?: import("./work.js").Board;
+  shift?: import("./work.js").Shift;
+  career?: import("./work.js").Career;
   receipt?: import("./market.js").Receipt;
   quote?: import("./market.js").Quote;
   pantry?: import("./market.js").Stock;
@@ -57,6 +60,7 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
+  | import("./work.js").Work
   | import("./market.js").Trade
   | import("./street.js").Outdoor
   | import("./estate.js").Estate

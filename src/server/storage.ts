@@ -10,6 +10,8 @@ import { room, decide, type State, type Command } from "../shared/world.js";
 import { manage } from "./estate.js";
 import { roadNumber, gate } from "../shared/street.js";
 import { trade } from "./market.js";
+import { work } from "./work.js";
+import { initialFund } from "../shared/work.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -25,6 +27,10 @@ const migrations = [
   "CREATE TABLE storeys(site integer PRIMARY KEY REFERENCES sites(id), contents jsonb NOT NULL)",
   `CREATE TABLE markets(road integer PRIMARY KEY,day integer NOT NULL,stock jsonb NOT NULL,till bigint NOT NULL DEFAULT 0 CHECK(till>=0));
  CREATE TABLE sales(id serial PRIMARY KEY,buyer integer NOT NULL,revision integer NOT NULL,road integer NOT NULL REFERENCES markets(road),items jsonb NOT NULL,total integer NOT NULL CHECK(total>0),balance integer NOT NULL CHECK(balance>=0),paid_at bigint NOT NULL,UNIQUE(buyer,revision))`,
+  `ALTER TABLE markets ADD COLUMN payroll bigint NOT NULL DEFAULT ${initialFund} CHECK(payroll+till>=0);
+ CREATE TABLE shifts(id serial PRIMARY KEY, worker integer NOT NULL, road integer NOT NULL REFERENCES markets(road),role text NOT NULL,started_at bigint NOT NULL,ends_at bigint NOT NULL CHECK(ends_at>started_at),wage integer NOT NULL CHECK(wage>0),paid_at bigint CHECK(paid_at>=ends_at));
+ CREATE UNIQUE INDEX outstanding_shift ON shifts(worker) WHERE paid_at IS NULL;
+ CREATE INDEX shifts_by_market ON shifts(road,ends_at);`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -237,20 +243,26 @@ export function storage(connectionString: string) {
           lease.floors = result.rows[0].floors;
         }
         // Reserve an address on approach so the doorway can stream the public landing.
+        if (state.player?.shift && c.type !== "finishShift")
+          return { state, event: null };
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "buy" || c.type === "browse"
-            ? await trade(db, state, c)
-            : c.type === "plan"
-              ? null
-              : c.type === "estate"
-                ? await manage(db, state, c)
-                : decide(
-                    first && state.player
-                      ? { ...state, player: { ...state.player, unit: 1 } }
-                      : state,
-                    c,
-                  );
+          c.type === "vacancies" ||
+          c.type === "startShift" ||
+          c.type === "finishShift"
+            ? await work(db, state, c)
+            : c.type === "buy" || c.type === "browse"
+              ? await trade(db, state, c)
+              : c.type === "plan"
+                ? null
+                : c.type === "estate"
+                  ? await manage(db, state, c)
+                  : decide(
+                      first && state.player
+                        ? { ...state, player: { ...state.player, unit: 1 } }
+                        : state,
+                      c,
+                    );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))
@@ -273,8 +285,10 @@ export function storage(connectionString: string) {
         if (
           event.type === "playerChanged" &&
           ["walk", "visit", "inside"].includes(c.type)
-        )
+        ) {
           delete event.player.quote;
+          delete event.player.board;
+        }
         if (
           event.type === "playerChanged" &&
           (c.type === "outside" || c.type === "survey" || c.type === "visit")

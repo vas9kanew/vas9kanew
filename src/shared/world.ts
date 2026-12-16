@@ -1,3 +1,4 @@
+import { isRole } from "./work.js";
 import { isStudio } from "../shared/houses.js";
 import { transit, hallRoute, type Neighbor } from "./building.js";
 import { progress } from "./intro.js";
@@ -51,6 +52,15 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (fields === 2 && c.type === "vacancies") return c;
+    if (fields === 3 && c.type === "startShift" && isRole(c.role)) return c;
+    if (
+      fields === 3 &&
+      c.type === "finishShift" &&
+      Number.isSafeInteger(c.id) &&
+      c.id > 0
+    )
+      return c;
     if (fields === 2 && c.type === "browse") return c;
     if (
       fields === 5 &&
@@ -166,6 +176,10 @@ export function decide(
   | { type: "playerChanged"; revision: number; player: Player }
   | null {
   if (
+    c.type === "vacancies" ||
+    c.type === "startShift" ||
+    c.type === "finishShift" ||
+    state.player?.shift ||
     c.type === "buy" ||
     c.type === "browse" ||
     c.type === "estate" ||
@@ -288,6 +302,7 @@ export function decide(
         ...spawn,
         ...entry(c.plan, c.index),
         unit: p.unit,
+        career: p.career,
         coins: p.coins,
         pantry: p.pantry,
         receipt: p.receipt,
