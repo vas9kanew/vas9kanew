@@ -434,3 +434,13 @@ test("vitamin gaps reduce mood and the satiety gained from a meal", () => {
     ),
   ).toBeNull();
 });
+
+test("mood has a comfort range and still accounts for diet", () => {
+  const n = initialNutrition();
+  expect(mood(n, 11, 80).value).toBe(100);
+  expect(mood(n, 15, 80).value).toBe(100);
+  expect(mood(n, 30, 80).value).toBeLessThan(100);
+  expect(mood(n, 11, 60).value).toBeLessThan(100);
+  n.nutrients.A = 0;
+  expect(mood(n, 11, 80).value).toBe(88);
+});

@@ -1,5 +1,11 @@
 import { Fridge } from "./fridge.js";
-import { mood, foods, vitaminNames, type Food } from "../shared/food.js";
+import {
+  comfort,
+  mood,
+  foods,
+  vitaminNames,
+  type Food,
+} from "../shared/food.js";
 import { gameTime, lifeAt } from "../shared/life.js";
 import { actions, things } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
@@ -248,8 +254,8 @@ function App() {
               )}
               <li>
                 {ru
-                  ? "Сытость и энергия тоже влияют на настроение."
-                  : "Satiety and energy also affect mood."}
+                  ? `Для хорошего настроения достаточно сытости от ${comfort.satiety}% и энергии от ${comfort.energy}%.`
+                  : `Aim for at least ${comfort.satiety}% satiety and ${comfort.energy}% energy.`}
               </li>
             </ul>
           )}

@@ -1,6 +1,10 @@
+import { Dish } from "./dish.js";
 import React, { useEffect, useRef } from "react";
 import {
   foods,
+  vitamins,
+  vitaminNeeds,
+  missingVitamins,
   meal,
   vitaminNames,
   type Food,
@@ -23,6 +27,9 @@ export function Fridge({
   eat: (food: Food) => void;
   close: () => void;
 }) {
+  const needs = vitaminNeeds(nutrition.activity);
+  const missing = missingVitamins(nutrition);
+  const satiety = Math.round(100 - hunger);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -47,12 +54,58 @@ export function Fridge({
           ×
         </button>
       </div>
-      <p>
-        {ru ? "Сытость" : "Satiety"} · {Math.round(100 - hunger)}%
-      </p>
-      {hunger < 15 && (
-        <p>{ru ? "Герой уже сыт." : "Your character is already full."}</p>
-      )}
+      <section className="reserves">
+        <div className="satiety">
+          {ru ? "Сытость" : "Satiety"}{" "}
+          <div className="track">
+            <i style={{ width: satiety + "%" }} />
+          </div>
+          <b>{satiety}%</b>
+        </div>
+        <div className="vitamins">
+          {vitamins.map((v) => {
+            const amount = nutrition.nutrients[v],
+              low = missing.includes(v);
+            const label = ru ? vitaminNames[v] : v;
+            return (
+              <div key={v} data-vit={v} data-low={low}>
+                <b>{label}</b>
+                <div
+                  className="track"
+                  role="meter"
+                  aria-label={(ru ? "Витамин " : "Vitamin ") + label}
+                  aria-valuenow={Math.round(amount)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <i style={{ width: amount + "%" }} />
+                  <em style={{ left: needs[v] + "%" }} />
+                </div>
+                <span>
+                  {low ? Math.floor(amount) : Math.ceil(amount)} /{" "}
+                  {Math.ceil(needs[v])}
+                </span>
+                {low && <strong>−{Math.ceil(needs[v] - amount)}</strong>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="vit-caption">
+          {ru ? "Запас / норма витаминов" : "Vitamin reserve / target"}
+        </div>
+      </section>
+      <div className="dish-heading">
+        <h3>{ru ? "Блюда" : "Meals"}</h3>
+        <span>
+          {hunger < 15
+            ? ru
+              ? "Герой уже сыт"
+              : "Already full"
+            : ru
+              ? "Прибавка к сытости"
+              : "Satiety gain"}
+        </span>
+      </div>
       <div className="fridge-products">
         {productIds.map((id) => {
           const product = foods[id];
@@ -67,16 +120,18 @@ export function Fridge({
               disabled={busy || hunger < 15}
               onClick={() => eat(id)}
             >
-              <strong>{ru ? product.ru : product.en}</strong>
-              <small>
-                {ru ? "Витамины" : "Vitamins"}{" "}
-                {product.vitamins
-                  .map((v) => (ru ? vitaminNames[v] : v))
-                  .join(" · ")}
-              </small>
-              <span>
-                +{gain}% {ru ? "к сытости" : "satiety"}
-              </span>
+              <Dish id={id} />
+              <div className="dish-info">
+                <strong>{ru ? product.ru : product.en}</strong>
+                <div className="tags">
+                  {product.vitamins.map((v) => (
+                    <span key={v} data-vit={v} data-low={missing.includes(v)}>
+                      {ru ? vitaminNames[v] : v}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <b className="gain">+{gain}%</b>
             </button>
           );
         })}

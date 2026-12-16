@@ -399,52 +399,228 @@ main:has(.returnStudio) .life {
 .life li {
   margin-bottom: 4px;
 }
+main.sleeping:after {
+  background: #15142755;
+}
 .fridge-menu {
-  width: min(500px, 94vw);
-  max-height: 85dvh;
-  padding: 18px;
-  border: 1px solid #fff2ce4a;
-  border-radius: 18px;
-  background: #302620;
-  color: #fff5dc;
+  width: min(650px, 95vw);
+  max-height: 94dvh;
+  padding: 0 18px 18px;
+  background: #fff6e5;
+  color: #422d22;
+  border: 1px solid #ffecbe;
+  border-radius: 24px;
+  box-shadow: 0 22px 65px #27150566;
+  font-variant-numeric: tabular-nums;
 }
 .fridge-menu::backdrop {
-  background: #17121c99;
+  background: #231a17a1;
+  backdrop-filter: blur(5px);
 }
-.fridge-heading {
+.fridge-heading,
+.dish-heading,
+.satiety {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+.fridge-heading {
+  padding: 14px 0 10px;
+  position: sticky;
+  top: 0;
+  background: #fff6e5;
+  z-index: 1;
 }
 .fridge-heading h2 {
   margin: 0;
+  font:
+    bold 26px Georgia,
+    serif;
+}
+.fridge-heading button {
+  height: 36px;
+  min-width: 36px;
+  font-size: 22px;
+  background: #efdfc4;
+  color: #523829;
+  box-shadow: none;
+}
+.reserves {
+  background: #2b4841;
+  color: #fff8e6;
+  border-radius: 17px;
+  padding: 14px 18px 10px;
+  box-shadow: inset 0 1px 3px #16231d55;
+}
+.satiety {
+  font-weight: 650;
+  font-size: 15px;
+  --tone: #ffe0a1;
+}
+.track {
+  height: 7px;
+  position: relative;
+  background: #ffffff30;
+  border-radius: 8px;
+  flex: 1;
+}
+.track i {
+  height: 100%;
+  display: block;
+  background: var(--tone);
+  border-radius: inherit;
+  transition: width 0.3s;
+}
+.track em {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px #24372c8a;
+}
+[data-vit="A"] {
+  --tone: #ff9978;
+}
+[data-vit="B"] {
+  --tone: #ffd261;
+}
+[data-vit="C"] {
+  --tone: #9adf88;
+}
+[data-vit="D"] {
+  --tone: #7bd5fa;
+}
+[data-vit="E"] {
+  --tone: #d9adff;
+}
+.vitamins {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-top: 5px;
+  text-align: center;
+  font-size: 12px;
+}
+.vitamins b {
+  color: var(--tone);
+  font-size: 14px;
+}
+.vitamins .track {
+  margin: 4px 0;
+}
+.vitamins strong {
+  display: block;
+  color: #ffbb9e;
+}
+.vit-caption {
+  text-align: center;
+  font-size: 11px;
+  color: #cee0d7;
+  margin-top: 5px;
+}
+.dish-heading {
+  margin: 14px 2px 9px;
+  color: #6d5542;
+  font-size: 13px;
+}
+.dish-heading h3 {
+  font:
+    bold 19px Georgia,
+    serif;
+  margin: 0;
+  color: #422d22;
 }
 .fridge-products {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 .fridge-products button {
-  display: grid;
+  display: flex;
+  justify-content: start;
+  gap: 9px;
+  min-width: 0;
   height: auto;
-  min-height: 91px;
-  justify-items: start;
-  align-content: center;
-  gap: 4px;
-  padding: 10px;
-  border-radius: 10px;
+  padding: 10px 9px;
+  background: #fffdf5;
+  border: 1px solid #ead8b9;
+  border-radius: 15px;
   text-align: left;
+  color: #422d22;
+  box-shadow: 0 2px 0 #eeddbf;
   font-size: 14px;
+  backdrop-filter: none;
 }
-.fridge-products small {
-  color: #ffdc9a;
-}
-.fridge-products span {
-  font-size: 12px;
+.fridge-products button:hover:enabled,
+.fridge-products button:focus-visible {
+  filter: none;
+  background: #fff1c6;
+  border-color: #b48541;
 }
 .fridge-products button:disabled {
-  opacity: 0.55;
+  cursor: default;
+  background: #f5eddf;
+  color: #76675b;
 }
-main.sleeping:after {
-  background: #15142755;
+.dish {
+  width: 53px;
+  height: auto;
+  flex: none;
+  stroke: none;
+}
+.dish-info {
+  flex: 1;
+  line-height: 1.15;
+}
+.tags {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+}
+.tags span {
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 750;
+  background: var(--tone);
+  width: 20px;
+  height: 18px;
+  border-radius: 6px;
+  color: #35281f;
+}
+.tags [data-low="true"] {
+  outline: 1px solid #764b26;
+  outline-offset: 1px;
+}
+.gain {
+  font-size: 14px;
+  color: #236752;
+}
+@media (max-width: 620px) {
+  .fridge-menu {
+    padding: 0 12px 12px;
+  }
+  .fridge-products {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .fridge-products button {
+    padding: 6px 12px;
+    gap: 12px;
+  }
+  .dish {
+    width: 45px;
+  }
+  .fridge-heading h2 {
+    font-size: 23px;
+  }
+  .reserves {
+    padding: 10px 11px;
+  }
+  .vitamins {
+    gap: 7px;
+    font-size: 11px;
+  }
 }

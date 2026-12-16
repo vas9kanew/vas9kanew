@@ -86,6 +86,7 @@ export function meal(n: Nutrition, id: Food) {
     ),
   };
 }
+export const comfort = { satiety: 85, energy: 80 };
 export function mood(n: Nutrition, hunger: number, energy: number) {
   const deficit = missingVitamins(n);
   const repeats = n.recent.length >= 3 && new Set(n.recent).size === 1;
@@ -97,8 +98,9 @@ export function mood(n: Nutrition, hunger: number, energy: number) {
       Math.round(
         100 -
           deficit.length * 12 -
-          hunger * 0.18 -
-          (100 - energy) * 0.12 -
+          (Math.max(0, comfort.satiety - (100 - hunger)) * 18) /
+            comfort.satiety -
+          (Math.max(0, comfort.energy - energy) * 12) / comfort.energy -
           (repeats ? 12 : 0),
       ),
     ),
