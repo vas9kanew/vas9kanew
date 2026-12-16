@@ -26,9 +26,14 @@ export function template(
 }
 export const layout = template(base.id, {});
 export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
-export type Player = typeof spawn;
+export type Player = typeof spawn & {
+  plan?: number;
+  path?: { x: number; z: number }[];
+};
 export type Intent =
-  { type: "walk"; x: number; z: number } | { type: "shirt"; shirt: number };
+  | { type: "plan"; plan: number; index: number }
+  | { type: "walk"; x: number; z: number }
+  | { type: "shirt"; shirt: number };
 export function walk(
   p: Player,
   x: number,

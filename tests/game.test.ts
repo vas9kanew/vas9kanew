@@ -117,3 +117,58 @@ test("same geometry rules for a shifted stool", () => {
   expect(walk(spawn, -2.2, 0.72, 0)).toBeNull();
   expect(walk(spawn, -2.2, 0.72, 0, plan)?.x).toBe(-2.2);
 });
+import {
+  shapes,
+  encode,
+  order,
+  flat,
+  route,
+  entry,
+  count,
+} from "../src/shared/flat.js";
+test("all presets have six distinct connected cells and reversible assignment", () => {
+  for (let i = 0; i < 720; i++) expect(encode(order(i))).toBe(i);
+  for (let s = 0; s < shapes.length; s++) {
+    const plan = s * 720;
+    expect(flat(plan)).toHaveLength(6);
+    for (let i = 1; i < 6; i++)
+      expect(
+        route(plan, entry(plan, 0), entry(plan, i)).length,
+      ).toBeGreaterThan(0);
+  }
+  expect(
+    parseCommand(
+      JSON.stringify({ type: "plan", plan: count, index: 1, revision: 0 }),
+    ),
+  ).toBeNull();
+});
+test("all variants route through doors", () => {
+  for (let plan = 0; plan < count; plan++) {
+    const origin = entry(plan, 0);
+    for (const dest of flat(plan).slice(1))
+      if (!route(plan, origin, dest).length) throw Error("unreachable " + plan);
+  }
+}, 60000);
+test("move in, route to another room and reject premature moves", () => {
+  const start = decide(
+    { light: true, revision: 0 },
+    { type: "plan", plan: 0, index: 0, revision: 0 },
+    10,
+  );
+  if (start?.type !== "playerChanged") throw Error();
+  const cmd = { type: "walk" as const, revision: 1, x: 12, z: 6 };
+  const end = decide(
+    { light: true, revision: 1, player: start.player },
+    cmd,
+    20,
+  );
+  if (end?.type !== "playerChanged") throw Error();
+  expect(end.player.z).toBe(6);
+  expect(
+    decide(
+      { light: true, revision: 2, player: end.player },
+      { ...cmd, x: 0, revision: 2 },
+      21,
+    ),
+  ).toBeNull();
+});

@@ -1,3 +1,4 @@
+import { Editor } from "./editor.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { view } from "./view.js";
@@ -36,6 +37,8 @@ function App() {
     act = useRef<(intent?: import("../shared/layout.js").Intent) => void>(
       () => {},
     );
+  const [editing, edit] = useState(false),
+    [plan, choosePlan] = useState(0);
   const [shirt, wear] = useState(0);
   const [top, mode] = useState(true);
   const t = locales[lang];
@@ -53,6 +56,7 @@ function App() {
       change(null);
       scene.current?.light(state.light);
       set(state.light);
+      choosePlan(state.player?.plan ?? 0);
       wear(state.player?.shirt ?? 0);
       scene.current?.player(state.player ?? undefined);
     });
@@ -74,7 +78,9 @@ function App() {
           <Icon name="sun" />
         </div>
         <div>
-          <small>{t.place} · 0.0.2</small>
+          <small>
+            {t.place} №{plan + 1} · 0.0.3
+          </small>
           <h1>{t.title}</h1>
         </div>
       </header>
@@ -94,6 +100,24 @@ function App() {
       >
         {top ? t.inside : t.above}
       </button>
+      <button className="edit" disabled={busy} onClick={() => edit(true)}>
+        {lang === "ru" ? "Планировки" : "Layouts"}
+      </button>
+      {editing && (
+        <Editor
+          lang={lang}
+          initial={plan}
+          close={() => edit(false)}
+          apply={(plan, index) => {
+            act.current({ type: "plan", plan, index });
+            edit(false);
+            if (top) {
+              mode(false);
+              scene.current?.toggle();
+            }
+          }}
+        />
+      )}
       <footer>
         {status ? (
           <span role="status">{t[status]}</span>

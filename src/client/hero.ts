@@ -1,6 +1,6 @@
 import * as T from "three";
 import { spawn, type Player } from "../shared/layout.js";
-export function hero(scene: T.Scene, draw: (x: number) => void) {
+export function hero(scene: T.Scene, draw: (x: number, z: number) => void) {
   const root = new T.Group();
   scene.add(root);
   function part(
@@ -48,40 +48,71 @@ export function hero(scene: T.Scene, draw: (x: number) => void) {
   shadow.material.opacity = 0.35;
   let initialized = false,
     frame = 0;
-  return (p: Player = spawn) => {
+  const marker = new T.Mesh(
+    new T.RingGeometry(0.19, 0.256, 40),
+    new T.MeshBasicMaterial({ color: 0xfff2a3 }),
+  );
+  marker.rotation.x = -Math.PI / 2;
+  scene.add(marker);
+  marker.visible = false;
+  let last = "";
+  return (p: Player = spawn, teleport = false) => {
     for (const m of [body, ...arms])
       (m.material as T.MeshStandardMaterial).color.setHex(
         [0xcc5026, 0x168784, 0x7552bf][p.shirt],
       );
-    if (!initialized) {
-      root.position.set(p.x, 0, p.z);
-      initialized = true;
-    }
-    const start = root.position.clone(),
-      dx = p.x - start.x,
-      dz = p.z - start.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance < 0.001) {
-      draw(root.position.x);
+    const key = [p.plan, p.x, p.z, p.until].join();
+    if (key === last && !teleport) {
+      draw(root.position.x, root.position.z);
       return;
     }
+    last = key;
+    marker.visible = false;
     cancelAnimationFrame(frame);
-    root.rotation.y = Math.atan2(dx, dz);
-    const time = performance.now();
-    function tick() {
-      const t = Math.min(1, (performance.now() - time) / (distance * 360));
-      const swing =
-        Math.sin(t * Math.PI * 2 * Math.ceil(distance)) *
-        Math.min(1, distance * 2);
-      root.position.set(start.x + t * dx, 0, start.z + t * dz);
-      legs.forEach((m, i) => {
-        m.position.z = (i ? 1 : -1) * swing * 0.137;
-        m.position.y = 0.35 + Math.max(0, m.position.z) * 0.42;
-        arms[i].position.z = -m.position.z;
-      });
-      draw(root.position.x);
-      if (t < 1) frame = requestAnimationFrame(tick);
+    if (!initialized || teleport || !p.path?.length) {
+      root.position.set(p.x, 0, p.z);
+      initialized = true;
+      draw(p.x, p.z);
+      return;
     }
-    tick();
+    marker.position.set(p.x, 0.065, p.z);
+    marker.visible = true;
+    const path = p.path?.slice() ?? [];
+    function step() {
+      const p = path.shift();
+      if (!p) {
+        marker.visible = false;
+        draw(root.position.x, root.position.z);
+        return;
+      }
+      const start = root.position.clone(),
+        dx = p.x - start.x,
+        dz = p.z - start.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance < 0.001) {
+        draw(root.position.x, root.position.z);
+        return;
+      }
+      cancelAnimationFrame(frame);
+      root.rotation.y = Math.atan2(dx, dz);
+      const time = performance.now();
+      function tick() {
+        const t = Math.min(1, (performance.now() - time) / (distance * 245));
+        const swing =
+          Math.sin(t * Math.PI * 2 * Math.ceil(distance)) *
+          Math.min(1, distance * 2);
+        root.position.set(start.x + t * dx, 0, start.z + t * dz);
+        legs.forEach((m, i) => {
+          m.position.z = (i ? 1 : -1) * swing * 0.137;
+          m.position.y = 0.35 + Math.max(0, m.position.z) * 0.42;
+          arms[i].position.z = -m.position.z;
+        });
+        draw(root.position.x, root.position.z);
+        if (t < 1) frame = requestAnimationFrame(tick);
+        else step();
+      }
+      tick();
+    }
+    step();
   };
 }

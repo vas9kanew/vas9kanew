@@ -197,3 +197,92 @@ p {
   font-size: 13px;
   height: 40px;
 }
+main {
+  background: radial-gradient(ellipse at 48% 42%, #64837b, #233938 85%);
+}
+.edit {
+  position: absolute;
+  top: calc(max(env(safe-area-inset-top), var(--gap)) + 110px);
+  right: var(--gap);
+  z-index: 2;
+  padding: 0 14px;
+  height: 41px;
+  font-size: 13px;
+}
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: #1929259c;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+}
+.editor {
+  width: min(460px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  background: #fff3da;
+  color: #392818;
+  padding: 21px;
+  border-radius: 23px;
+}
+.editor h2 {
+  margin: 6px 0 14px;
+}
+.editor p {
+  margin: 12px 0;
+}
+.plans,
+.blueprint {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(8, 1fr);
+}
+.plans button,
+.blueprint button {
+  border: 0;
+  box-shadow: none;
+  border-radius: 9px;
+  min-width: 0;
+  padding: 0;
+  height: 44px;
+  font-size: clamp(10px, 2.8vw, 13px);
+}
+.plans button {
+  background: #efddbc;
+  flex-direction: column;
+  gap: 1px;
+}
+.plans div {
+  display: flex;
+  gap: 1px;
+}
+.plans i {
+  width: 6px;
+  height: 6px;
+  background: #406259;
+}
+.plans button[aria-pressed="true"],
+.blueprint button[aria-pressed="true"] {
+  outline: 3px solid #352a1b;
+  outline-offset: -2px;
+}
+.blueprint {
+  background: #ebdbbd;
+  padding: 9px;
+  border-radius: 14px;
+}
+.blueprint button {
+  color: white;
+  text-shadow: 0 1px 4px #302218;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+}
+.row button {
+  padding: 0 15px;
+  font-size: 14px;
+}

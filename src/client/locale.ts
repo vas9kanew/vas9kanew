@@ -1,6 +1,6 @@
 export const ru = {
-  title: "Первые шаги",
-  place: "Спальня",
+  title: "Мой дом",
+  place: "Квартира",
   off: "Выключить свет",
   on: "Включить свет",
   camera: "Вернуть камеру",
@@ -14,14 +14,14 @@ export const ru = {
   low: "Экономная",
   shirt: "Свитер",
   colors: "Рыжий|Бирюза|Сирень",
-  inside: "Интерьер",
+  inside: "За героем",
   above: "Сверху",
-  help: "Нажмите на свободный пол, чтобы пройти по прямой. Потяните, чтобы осмотреться. Для приближения используйте колесо мыши или два пальца.",
+  help: "Нажмите на свободный пол, чтобы пройти через двери. Потяните, чтобы осмотреться. Для приближения используйте колесо мыши или два пальца.",
   close: "Закрыть",
 };
 export const en: typeof ru = {
-  title: "First Steps",
-  place: "Bedroom",
+  title: "My home",
+  place: "Apartment",
   off: "Turn light off",
   on: "Turn light on",
   camera: "Reset camera",
@@ -35,9 +35,9 @@ export const en: typeof ru = {
   low: "Low power",
   shirt: "Sweater",
   colors: "Rust|Teal|Lilac",
-  inside: "Interior",
+  inside: "Follow",
   above: "Overhead",
-  help: "Tap clear floor to walk in a straight line. Drag to look around. Scroll or pinch to zoom.",
+  help: "Tap clear floor to walk through doors. Drag to look around. Scroll or pinch to zoom.",
   close: "Close",
 };
 export const locales = { ru, en };

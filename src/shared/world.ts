@@ -1,3 +1,4 @@
+import { count, entry, route } from "./flat.js";
 import { layout, walk, spawn, type Intent, type Player } from "./layout.js";
 export const room = {
   id: layout.id,
@@ -27,6 +28,17 @@ export function parseCommand(raw: string): Command | null {
     return null;
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
+    if (
+      c.type === "plan" &&
+      Object.keys(c).length === 4 &&
+      Number.isInteger(c.plan) &&
+      c.plan >= 0 &&
+      c.plan < count &&
+      Number.isInteger(c.index) &&
+      c.index >= 0 &&
+      c.index < 6
+    )
+      return c;
     if (
       c.type === "walk" &&
       Object.keys(c).length === 4 &&
@@ -63,9 +75,31 @@ export function decide(
   | null {
   if (c.revision !== state.revision) return null;
   if (c.type !== "setLamp") {
-    const p = state.player ?? spawn;
-    const player =
-      c.type === "shirt" ? { ...p, shirt: c.shirt } : walk(p, c.x, c.z, now);
+    const p =
+      state.player?.plan === undefined
+        ? { ...spawn, ...entry(0, 0), shirt: state.player?.shirt ?? 0, plan: 0 }
+        : state.player;
+    let player: Player;
+    if (c.type === "plan")
+      player = {
+        ...spawn,
+        ...entry(c.plan, c.index),
+        shirt: p.shirt,
+        plan: c.plan,
+      };
+    else if (c.type === "shirt") player = { ...p, shirt: c.shirt };
+    else {
+      if (now < p.until) return null;
+      const path = route(p.plan!, p, c);
+      if (!path.length) return null;
+      let length = 0,
+        last: { x: number; z: number } = p;
+      for (const pt of path) {
+        length += Math.hypot(pt.x - last.x, pt.z - last.z);
+        last = pt;
+      }
+      player = { ...p, ...last, path, until: now + length * 245 };
+    }
     return player
       ? { type: "playerChanged", revision: state.revision + 1, player }
       : null;

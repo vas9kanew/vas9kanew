@@ -31,9 +31,12 @@ try {
     await action.waitFor();
     await p.waitForTimeout(1200);
     await p.screenshot({ path: "/tmp/room" + width + ".png" });
-    await p.locator(".perspective").click();
-    if (width === 1440) await p.mouse.click(736, 373);
-    else await p.touchscreen.tap(201, 382);
+    await p.locator(".edit").tap();
+    await p.locator(".plans button").nth(4).tap();
+    await p.locator(".blueprint button").nth(2).tap();
+    await p.locator(".row .action").tap();
+    await p.getByText(/№2881/).waitFor();
+    await action.tap();
     await p.getByText("Включить свет", { exact: true }).waitFor();
     await p.reload();
     await p.getByText("Включить свет", { exact: true }).waitFor();

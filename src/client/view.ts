@@ -1,156 +1,166 @@
-import { hero } from "./hero.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { bedroom } from "./bedroom.js";
-
+import { apartment } from "./flat.js";
+import { hero } from "./hero.js";
+import { spawn, type Player, type Intent } from "../shared/layout.js";
 export function view(
   canvas: HTMLCanvasElement,
-  activate: (intent?: import("../shared/layout.js").Intent) => void,
+  activate: (i?: Intent) => void,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
-    powerPreference: "low-power",
+    alpha: true,
   });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  const scene = new T.Scene();
-  scene.background = new T.Color(0xffe7c0);
-  const camera = new T.PerspectiveCamera(42, 1, 0.05, 45);
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(44, 1, 0.1, 150);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
-  controls.minDistance = 4.2;
-  controls.maxDistance = 7.8;
-  controls.minAzimuthAngle = -0.31;
-  controls.maxAzimuthAngle = 0.31;
-  controls.minPolarAngle = 0.86;
-  controls.maxPolarAngle = 1.58;
-  const ambient = new T.HemisphereLight(0xfff4ec, 0xffd5cd, 1.72);
-  const sun = new T.DirectionalLight(0xffe0a0, 3.2);
-  sun.position.set(-4, 6, -7);
+  controls.minPolarAngle = 0.08;
+  controls.maxPolarAngle = 1.39;
+  controls.minDistance = 3;
+  controls.maxDistance = 66;
+  const sun = new T.DirectionalLight(0xffe5bd, 2.05);
+  sun.position.set(-4, 13, 7);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    top: 6,
-    bottom: -6,
-    left: -6,
-    right: 6,
+    left: -23,
+    right: 23,
+    top: 23,
+    bottom: -23,
     near: 0.1,
-    far: 22,
+    far: 65,
   });
   sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.normalBias = 0.012;
-  sun.shadow.bias = -0.00018;
-  sun.shadow.radius = 3;
-  const fill = new T.DirectionalLight(0xc6dfff, 0.93);
-  fill.position.set(1, 4, 5);
-  scene.add(ambient, sun, sun.target, fill);
-  const { shade, set } = bedroom(scene);
-  let frame = 0;
+  sun.shadow.normalBias = 0.026;
+  scene.add(sun, sun.target, new T.HemisphereLight(0xfff6eb, 0xffd1ca, 1.85));
+  renderer.shadowMap.autoUpdate = false;
+  let id = -1,
+    model: ReturnType<typeof apartment>,
+    frame = 0,
+    overview = true,
+    on = true,
+    x = 0,
+    z = 0;
   function draw() {
     if (!frame)
       frame = requestAnimationFrame(() => {
         frame = 0;
-        renderer.render(scene, camera);
+        if (model) {
+          model.slide(x, z);
+          model.cut(camera);
+          renderer.render(scene, camera);
+        }
       });
   }
   controls.addEventListener("change", draw);
-  let heroX = 0;
-  function track(x: number) {
-    heroX = x;
-    if (overview) {
-      const center = T.MathUtils.clamp(
-        x * (camera.aspect < 1 ? 0.72 : 0.28),
-        -2,
-        2,
-      );
-      camera.position.x += center - controls.target.x;
-      controls.target.x = center;
-      controls.update();
-    }
+  function focus(a: number, b: number, y: number) {
+    const v = new T.Vector3(a, y, b);
+    camera.position.add(v.clone().sub(controls.target));
+    controls.target.copy(v);
+    controls.update();
     draw();
   }
-  const player = hero(scene, track);
-  let overview = true;
+  const person = hero(scene, (a, b) => {
+    x = a;
+    z = b;
+    if (!overview) focus(x, z, 0.66);
+    draw();
+  });
   function reset() {
+    if (!model) return;
+    const xs = model.cells.map((c) => c.x),
+      zs = model.cells.map((c) => c.z);
+    const mid = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2;
+    const span = (a: number[]) => Math.max(...a) - Math.min(...a) + 6;
+    const center = new T.Vector3(mid(xs), 0, mid(zs));
+    sun.target.position.copy(center);
+    sun.position.copy(center).add(new T.Vector3(-9, 22, 8));
     if (overview) {
-      controls.minPolarAngle = 0.86;
-      controls.maxDistance = 7.21;
-      controls.target.set(0, 0.58, 0);
-      camera.position.set(0, 5.14, 5.56);
-      controls.update();
-      track(heroX);
-      return;
+      const dist = Math.max(span(xs) / camera.aspect, span(zs)) * 1.65 + 2;
+      controls.maxDistance = Math.max(66, dist * 1.2);
+      controls.target.copy(center);
+      camera.position
+        .copy(center)
+        .add(new T.Vector3(0.09, 0.87, 0.49).normalize().multiplyScalar(dist));
+    } else {
+      controls.target.set(x, 0.66, z);
+      camera.position.set(x, 5.5, z + 5.15);
     }
-    controls.minPolarAngle = 1.17;
-    controls.target.set(0, 1.49, 0);
-    camera.position.set(0, 2.88, 6.48);
     controls.update();
     draw();
   }
   function resize() {
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
-    camera.aspect = w / h;
-    camera.fov = Math.min(
-      67,
-      Math.max(45, 44 * Math.pow(1.65 / camera.aspect, 0.6)),
-    );
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
-    track(heroX);
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    if (overview) reset();
     draw();
   }
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  const ray = new T.Raycaster();
-  function hit(e: PointerEvent) {
-    const b = canvas.getBoundingClientRect();
+  new ResizeObserver(resize).observe(canvas);
+  let start: number[] = [];
+  canvas.onpointerdown = (e) => {
+    start = e.isPrimary ? [e.clientX, e.clientY] : [];
+  };
+  canvas.onpointerup = (e) => {
+    if (
+      !model ||
+      !start.length ||
+      Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6
+    )
+      return;
+    const ray = new T.Raycaster(),
+      b = canvas.getBoundingClientRect();
     ray.setFromCamera(
       new T.Vector2(
-        ((e.clientX - b.left) / b.width) * 2 - 1,
-        1 - ((e.clientY - b.top) / b.height) * 2,
+        (2 * (e.clientX - b.left)) / b.width - 1,
+        1 - (2 * (e.clientY - b.top)) / b.height,
       ),
       camera,
     );
-    return ray.intersectObject(shade).length > 0;
-  }
-  let start = [0, 0];
-  canvas.onpointerdown = (e) => {
-    start = [e.clientX, e.clientY];
+    if (ray.intersectObject(model.shade).length) return activate();
+    const p = ray.ray.intersectPlane(
+      new T.Plane(new T.Vector3(0, 1, 0), 0),
+      new T.Vector3(),
+    );
+    if (p) activate({ type: "walk", x: p.x, z: p.z });
   };
-  canvas.onpointermove = (e) => {
-    canvas.style.cursor = hit(e) ? "pointer" : "grab";
-  };
-  canvas.onpointerup = (e) => {
-    if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 6) {
-      if (hit(e)) return activate();
-      const pos = ray.ray.intersectPlane(
-        new T.Plane(new T.Vector3(0, 1, 0), 0),
-        new T.Vector3(),
-      );
-      if (pos) activate({ type: "walk", x: pos.x, z: pos.z });
-    }
-  };
-  function quality(high: boolean) {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 2 : 1));
-    renderer.shadowMap.enabled = high;
-    renderer.shadowMap.needsUpdate = true;
-    sun.intensity = high ? 3.2 : 0.78;
-    resize();
-  }
-  reset();
+  resize();
   return {
     reset,
-    player,
     toggle() {
       overview = !overview;
       reset();
     },
-    quality,
-    light(on: boolean) {
-      set(on);
+    quality(high: boolean) {
+      renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 1.6 : 1));
+      renderer.shadowMap.enabled = high;
+      renderer.shadowMap.needsUpdate = true;
+      resize();
+    },
+    light(value: boolean) {
+      on = value;
+      model?.light(on);
       draw();
+    },
+    player(p?: Player) {
+      const next = p?.plan ?? 0,
+        changed = next !== id;
+      if (changed) {
+        model?.dispose();
+        model = apartment(next);
+        scene.add(model.root);
+        id = next;
+        model.light(on);
+        renderer.shadowMap.needsUpdate = true;
+      }
+      person(
+        p?.plan === undefined
+          ? { ...spawn, x: 0, z: 0, shirt: p?.shirt ?? 0 }
+          : p,
+        changed,
+      );
+      if (changed) reset();
     },
   };
 }
