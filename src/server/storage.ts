@@ -12,6 +12,7 @@ import { roadNumber, gate } from "../shared/street.js";
 import { trade } from "./market.js";
 import { work } from "./work.js";
 import { initialFund } from "../shared/work.js";
+import { blockPlan } from "../shared/houses.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -31,6 +32,9 @@ const migrations = [
  CREATE TABLE shifts(id serial PRIMARY KEY, worker integer NOT NULL, road integer NOT NULL REFERENCES markets(road),role text NOT NULL,started_at bigint NOT NULL,ends_at bigint NOT NULL CHECK(ends_at>started_at),wage integer NOT NULL CHECK(wage>0),paid_at bigint CHECK(paid_at>=ends_at));
  CREATE UNIQUE INDEX outstanding_shift ON shifts(worker) WHERE paid_at IS NULL;
  CREATE INDEX shifts_by_market ON shifts(road,ends_at);`,
+  `ALTER TABLE sites ADD COLUMN listed boolean NOT NULL DEFAULT true, ADD COLUMN income bigint NOT NULL DEFAULT 0 CHECK(income>=0);
+  CREATE TABLE housing_payments(id serial PRIMARY KEY,tenant integer NOT NULL,site integer NOT NULL REFERENCES sites(id),rent integer NOT NULL CHECK(rent>=0),utilities integer NOT NULL CHECK(utilities>0),paid_at bigint NOT NULL);
+  INSERT INTO sites(builder,plan,floors,ready) VALUES(0,${blockPlan(6)},4,0);`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({

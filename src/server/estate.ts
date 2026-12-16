@@ -6,7 +6,10 @@ import {
   type Site,
   type Estate,
 } from "../shared/estate.js";
-import { detached } from "../shared/houses.js";
+import { atSite } from "../shared/housing.js";
+import { charge, listings } from "./housing.js";
+import { wallet } from "../shared/market.js";
+import { studio, detached } from "../shared/houses.js";
 import { flat, original, entry } from "../shared/flat.js";
 import { lifeAt } from "../shared/life.js";
 import { decide, type State } from "../shared/world.js";
@@ -23,13 +26,39 @@ export async function manage(
     !p ||
     !unit ||
     state.revision !== c.revision ||
-    p.hall ||
+    (p.hall &&
+      !(c.action === "move" && atSite(p, c.site)) &&
+      !["mail", "open", "pay", "withdraw", "list"].includes(c.action)) ||
     p.until > now ||
     lifeAt(p.life, now).sleepUntil > now
   )
     return null;
   let player = { ...p };
   let id = c.site;
+  function changed(player: typeof p) {
+    return {
+      type: "playerChanged" as const,
+      player: player!,
+      revision: state.revision + 1,
+    };
+  }
+  if (c.action === "mail")
+    return changed({ ...p, listings: await listings(db) });
+  if (c.action === "return") {
+    if (!p.lease || p.upstairs || id !== p.lease.site) return null;
+    const result = decide(
+      state,
+      { type: "plan", plan: studio, index: 0, revision: c.revision },
+      now,
+    );
+    if (result?.type !== "playerChanged") return null;
+    await db.query("DELETE FROM leases WHERE tenant=$1", [unit]);
+    return changed({
+      ...result.player,
+      owned: p.owned,
+      listings: await listings(db),
+    });
+  }
   if (c.action === "build") {
     if (id || !approved.includes(c.value) || (p.owned?.length ?? 0) >= 8)
       return null;
@@ -54,15 +83,39 @@ export async function manage(
     floors: row.floors,
     sections: row.sections,
     ready: Number(row.ready),
+    listed: row.listed,
+    income: row.mine ? Number(row.income) : undefined,
     taken: [],
   };
   const here = p.lease?.site === id;
-  if (c.action === "finish") {
+  if (c.action === "pay") {
+    if (
+      !here ||
+      (p.payment?.until ?? 0) > now ||
+      c.value !== (p.payment?.id ?? 0)
+    )
+      return null;
+    const paid = await charge(db, p, s.mine, now);
+    return paid ? changed(paid) : null;
+  }
+  if (c.action === "list" || c.action === "withdraw") {
+    if (!s.mine || s.ready || detached(s.plan)) return null;
+    if (c.action === "list") {
+      if (c.value !== 0 && c.value !== 1) return null;
+      s.listed = !!c.value;
+      await db.query("UPDATE sites SET listed=$2 WHERE id=$1", [id, s.listed]);
+    } else {
+      if (!s.income) return null;
+      player.coins = wallet(p) + s.income;
+      s.income = 0;
+      await db.query("UPDATE sites SET income=0 WHERE id=$1", [id]);
+    }
+  } else if (c.action === "finish") {
     if (!s.mine || !s.ready || now < s.ready) return null;
     s.ready = 0;
   } else if (c.action === "move") {
     const home = resolve(s, c.value);
-    if (!home || p.upstairs) return null;
+    if (!home || p.upstairs || (!s.mine && !s.listed)) return null;
     if (
       (
         await db.query("SELECT 1 FROM leases WHERE site=$1 AND slot=$2", [
@@ -74,7 +127,7 @@ export async function manage(
       return null;
     const index = flat(home.plan).findIndex((q) => q.id === 5);
     const result = decide(
-      state,
+      { ...state, player: { ...p, hall: undefined } },
       {
         type: "plan",
         plan: home.plan,
@@ -84,11 +137,18 @@ export async function manage(
       now,
     );
     if (result?.type !== "playerChanged") return null;
+    const paid = await charge(
+      db,
+      { ...result.player, owned: p.owned, lease: home.lease },
+      s.mine,
+      now,
+    );
+    if (!paid) return null;
+    player = paid;
     await db.query(
       "INSERT INTO leases(tenant,site,slot) VALUES($1,$2,$3) ON CONFLICT(tenant) DO UPDATE SET site=excluded.site,slot=excluded.slot",
       [unit, id, c.value],
     );
-    player = { ...result.player, owned: p.owned, lease: home.lease };
   } else if (c.action === "stairs") {
     if (!here || !detached(s.plan) || s.floors !== 2 || !s.mine) return null;
     const blank = Object.fromEntries(
@@ -122,6 +182,8 @@ export async function manage(
   }
   if (
     s.mine &&
+    c.action !== "withdraw" &&
+    c.action !== "list" &&
     c.action !== "open" &&
     c.action !== "move" &&
     c.action !== "stairs" &&

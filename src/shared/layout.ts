@@ -42,6 +42,8 @@ export type Player = typeof spawn & {
   tasted?: number;
   site?: import("./estate.js").Site;
   owned?: number[];
+  payment?: import("./housing.js").Payment;
+  listings?: import("./housing.js").Listing[];
   lease?: import("./estate.js").Lease;
 
   upstairs?: boolean;

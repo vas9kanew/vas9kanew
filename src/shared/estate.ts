@@ -4,6 +4,11 @@ import { doorstep } from "./building.js";
 export type Estate = {
   type: "estate";
   action:
+    | "mail"
+    | "pay"
+    | "return"
+    | "list"
+    | "withdraw"
     | "build"
     | "open"
     | "finish"
@@ -31,6 +36,8 @@ export type Site = {
   ready: number;
   mine: boolean;
   taken: number[];
+  listed?: boolean;
+  income?: number;
 };
 export function designs(k: number) {
   if (k >= 5) return [blockPlan(k)];

@@ -1,5 +1,6 @@
 import { Jobs, OnDuty } from "./work.js";
 import {
+  plotX,
   by,
   market,
   workshop,
@@ -27,6 +28,7 @@ import "./landing.css";
 import { Shop } from "./shop.js";
 import { wallet } from "../shared/market.js";
 export function Landing({
+  inspect,
   p,
   ru,
   disabled,
@@ -34,6 +36,7 @@ export function Landing({
   now,
   neighbors,
 }: {
+  inspect: (id: number) => void;
   p: Player;
   ru: boolean;
   disabled: boolean;
@@ -259,6 +262,26 @@ export function Landing({
                 ? t("Привет!", "Hello!")
                 : t("Помахать", "Wave")}
             </button>
+            {p.street
+              ?.filter(
+                (l) =>
+                  !l.building && (!detached(l.plan) || p.owned?.includes(l.id)),
+              )
+              .map((l) => (
+                <button
+                  className="hello"
+                  key={l.id}
+                  disabled={disabled}
+                  onClick={() =>
+                    by(p, plotX(l.id)) ? inspect(l.id) : walk(plotX(l.id))
+                  }
+                >
+                  {by(p, plotX(l.id))
+                    ? t("Осмотреть №", "Inspect #")
+                    : t("К дому №", "To house #")}
+                  {l.id}
+                </button>
+              ))}
             {!!p.owned?.length && (
               <select
                 value=""

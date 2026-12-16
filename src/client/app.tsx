@@ -1,3 +1,4 @@
+import { Address } from "./address.js";
 import { Journey } from "./journey.js";
 import { profile } from "../shared/growth.js";
 import { caloriesPerDay } from "../shared/life.js";
@@ -97,6 +98,12 @@ function App({
     act = useRef<(intent?: import("../shared/layout.js").Intent) => void>(
       () => {},
     );
+  const [mail, mailbox] = useState(false);
+  const requestedSite = useRef(0);
+  function inspect(id: number) {
+    requestedSite.current = id;
+    act.current({ type: "estate", action: "open", site: id, value: 0 });
+  }
   const [editing, edit] = useState(false),
     [plan, choosePlan] = useState(0);
   const [placement, place] = useState<{ index: number; kind: string } | null>(
@@ -315,6 +322,14 @@ function App({
             ? { x: 0, z: 0, shirt: state.player?.shirt ?? 0, until: 0, plan: 0 }
             : state.player,
         );
+        if (!b && requestedSite.current) {
+          if (state.player?.site?.id === requestedSite.current) {
+            mailbox(false);
+            edit(true);
+          } else
+            notify(lang === "ru" ? "Дом недоступен" : "Building unavailable");
+          requestedSite.current = 0;
+        }
         if (!b && saving.current) {
           const { room, finish } = saving.current;
           const stored = state.player?.decor?.[room];
@@ -586,6 +601,29 @@ function App({
               <Icon name="bag" />
               {ru ? "Рюкзак" : "Backpack"}
             </button>
+            <button
+              disabled={
+                effectiveBusy ||
+                !ready ||
+                !!resident.shift ||
+                resident.until > now
+              }
+              onClick={() => {
+                mailbox(true);
+                act.current({
+                  type: "estate",
+                  action: "mail",
+                  site: 0,
+                  value: 0,
+                });
+              }}
+            >
+              <Icon name="room" />
+              {ru ? "Мой адрес" : "My address"}
+              {resident.lease && (resident.payment?.until ?? 0) <= now
+                ? " •"
+                : ""}
+            </button>
             <button onClick={() => journey.current?.showModal()}>
               <span>✦</span>
               {ru ? "Свой путь" : "My journey"} · {stats.level}
@@ -674,6 +712,17 @@ function App({
           }}
         />
       )}
+      {mail && (
+        <Address
+          p={resident}
+          ru={ru}
+          busy={effectiveBusy || !!status}
+          now={now}
+          close={() => mailbox(false)}
+          inspect={inspect}
+          send={(cmd) => act.current(cmd)}
+        />
+      )}
       {editing && (
         <Editor
           lang={lang}
@@ -740,6 +789,7 @@ function App({
       )}
       {!status && !sleeping && !editing && !decorating && (
         <Landing
+          inspect={inspect}
           ru={ru}
           p={resident}
           disabled={
@@ -833,7 +883,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.11</small>
+        <small>First Light · 0.0.12</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { houses, project, detached, blockPlan } from "../shared/houses.js";
+import { tariff, atSite } from "../shared/housing.js";
+import { wallet } from "../shared/market.js";
 import { designs, upgrade, slot, type Estate } from "../shared/estate.js";
 import { flat, colors, names } from "../shared/flat.js";
 import { district } from "../shared/street.js";
@@ -29,6 +31,8 @@ export function Editor({
   const [section, S] = useState(current?.section ?? 1),
     [floor, F] = useState(current?.floor ?? 1),
     [door, D] = useState(current?.door ?? 0);
+  const [confirm, setConfirm] = useState("");
+  useEffect(() => setConfirm(""), [floor, door, section, catalog, p.site]);
   const [error, warn] = useState(false);
   const [pending, wait] = useState<{
     action: Estate["action"];
@@ -74,6 +78,10 @@ export function Editor({
     sections = site?.sections ?? 1;
   const selected = solo ? plan : blockPlan(kind, door),
     address = slot(section, floor, door);
+  const price = tariff(selected, !!site?.mine);
+  const key = site?.id + "/" + address;
+  const away = !!p.hall && !atSite(p, site?.id ?? 0);
+  const closed = site && !site.mine && site.listed === false;
   const home =
     p.lease &&
     p.lease.site === site?.id &&
@@ -129,14 +137,16 @@ export function Editor({
             ×
           </button>
         </div>
-        <div className="house-tabs">
-          <button aria-pressed={catalog && solo} onClick={() => pick(0)}>
-            {t("Частные дома", "Houses")}
-          </button>
-          <button aria-pressed={catalog && !solo} onClick={() => pick(5)}>
-            {t("Квартиры", "Apartments")}
-          </button>
-        </div>
+        {!p.hall && (
+          <div className="house-tabs">
+            <button aria-pressed={catalog && solo} onClick={() => pick(0)}>
+              {t("Частные дома", "Houses")}
+            </button>
+            <button aria-pressed={catalog && !solo} onClick={() => pick(5)}>
+              {t("Квартиры", "Apartments")}
+            </button>
+          </div>
+        )}
         {catalog && (
           <div className="house-list">
             {houses.map(
@@ -276,7 +286,7 @@ export function Editor({
           </p>
         ) : site?.ready ? (
           <progress value={Math.max(0, 4000 - site.ready + now)} max={4000} />
-        ) : site?.mine ? (
+        ) : site?.mine && !p.hall ? (
           <>
             <p>
               {options.some(([a]) => upgrade(site, a))
@@ -301,6 +311,24 @@ export function Editor({
               "Only the developer can upgrade this building.",
             )}
           </p>
+        )}
+        {site && site.mine && !site.ready && !solo && (
+          <div className="let-controls">
+            <button
+              disabled={!!pending}
+              onClick={() => run("list", site.listed ? 0 : 1)}
+            >
+              {site.listed
+                ? t("Приостановить сдачу", "Pause rentals")
+                : t("Открыть сдачу", "List apartments")}
+            </button>
+            <button
+              disabled={!!pending || !site.income}
+              onClick={() => run("withdraw")}
+            >
+              {t("Забрать доход", "Collect rent")} · {site.income ?? 0} ●
+            </button>
+          </div>
         )}
         <div className="house-list">
           {Array.from(
@@ -342,6 +370,24 @@ export function Editor({
           </p>
         )}
         <div className="move">
+          {site && !site.ready && !taken && !closed && (
+            <div className="terms">
+              {t("Аренда", "Rent")} {price.rent} + {t("услуги", "utilities")}{" "}
+              {price.utilities} ● / {t("сутки", "day")} ·{" "}
+              {t("Баланс", "Balance")} {wallet(p)} ●
+              {confirm === key && (
+                <p>
+                  {t(
+                    "Оплата за 24 мин. Остаток за прежнее жильё не возвращается. Мебель сохранится.",
+                    "Pay now for 24 min. Previous lease ends without refund. Incompatible furnishings stay saved.",
+                  )}{" "}
+                  <b>
+                    {t("Останется", "Remaining")} {wallet(p) - price.total} ●
+                  </b>
+                </p>
+              )}
+            </div>
+          )}
           {catalog ? (
             <button
               className="action"
@@ -355,14 +401,14 @@ export function Editor({
           ) : site?.ready ? (
             <button
               className="action"
-              disabled={seconds > 0 || !site.mine}
+              disabled={seconds > 0 || !site.mine || !!p.hall}
               onClick={() => run("finish")}
             >
               {seconds
                 ? t("Строится · ", "Building · ") + seconds
                 : t("Сдать дом", "Commission building")}
             </button>
-          ) : home && solo && floors === 2 ? (
+          ) : home && solo && floors === 2 && !p.hall ? (
             <button className="action" onClick={() => run("stairs")}>
               {p.upstairs
                 ? t("На первый этаж", "Go downstairs")
@@ -371,8 +417,17 @@ export function Editor({
           ) : (
             <button
               className="action"
-              disabled={!!taken || p.upstairs}
-              onClick={() => run("move", address)}
+              disabled={
+                !!pending ||
+                !!taken ||
+                !!closed ||
+                away ||
+                p.upstairs ||
+                wallet(p) < price.total
+              }
+              onClick={() =>
+                confirm === key ? run("move", address) : setConfirm(key)
+              }
             >
               {home
                 ? t("Вы дома", "Your home")
@@ -380,7 +435,22 @@ export function Editor({
                   ? t("Занято", "Occupied")
                   : p.upstairs
                     ? t("Сначала спуститесь", "Go downstairs first")
-                    : t("Заселиться", "Move in")}
+                    : closed
+                      ? t("Сдача закрыта", "Not listed")
+                      : away
+                        ? t("Подойдите к дому", "Approach the building")
+                        : wallet(p) < price.total
+                          ? t("Недостаточно монет", "Insufficient funds")
+                          : confirm === key
+                            ? t("Подтвердить · ", "Confirm · ") +
+                              price.total +
+                              " ●"
+                            : (site?.mine
+                                ? t("Заселиться", "Move in")
+                                : t("Снять квартиру", "Rent apartment")) +
+                              " · " +
+                              price.total +
+                              " ●"}
             </button>
           )}
         </div>

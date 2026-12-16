@@ -94,6 +94,11 @@ export function parseCommand(raw: string): Command | null {
       c.type === "estate" &&
       typeof c.action === "string" &&
       [
+        "mail",
+        "pay",
+        "return",
+        "list",
+        "withdraw",
         "build",
         "open",
         "finish",
