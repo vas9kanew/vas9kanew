@@ -1,3 +1,4 @@
+import { lifeAt } from "../shared/life.js";
 import { Pool } from "pg";
 import { room, decide, type State, type Command } from "../shared/world.js";
 
@@ -55,10 +56,21 @@ export function storage(connectionString: string) {
       }),
     health: () => pool.query("SELECT revision FROM rooms LIMIT 1"),
     create: (owner: string) =>
-      pool.query("INSERT INTO rooms(owner_hash,light) VALUES ($1,$2)", [
-        owner,
-        room.initialLight,
-      ]),
+      pool.query(
+        "INSERT INTO rooms(owner_hash,light,player) VALUES ($1,$2,$3)",
+        [
+          owner,
+          room.initialLight,
+          {
+            x: 0,
+            z: 0,
+            shirt: 0,
+            until: 0,
+            plan: 0,
+            life: lifeAt(undefined, Date.now()),
+          },
+        ],
+      ),
     async read(owner: string): Promise<State | undefined> {
       return (
         await pool.query<State>(

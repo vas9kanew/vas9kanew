@@ -1,3 +1,4 @@
+import { gameTime, lifeAt } from "../shared/life.js";
 import { actions, things } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
 import { type Player } from "../shared/layout.js";
@@ -55,7 +56,32 @@ function App() {
   const [failed, fail] = useState(false);
   const [shirt, wear] = useState(0);
   const [top, mode] = useState(true);
-  const [phase, phaseSet] = useState(1);
+  const clock = useRef({ server: Date.now(), local: performance.now() });
+  const [now, setNow] = useState(Date.now);
+  const { phase, hour, minute } = gameTime(now);
+  const life = lifeAt(resident.life, now);
+  const sleeping = life.sleepUntil > now;
+  const ru = lang === "ru";
+  const tutorial = !life.ate
+    ? ru
+      ? "Подойди к холодильнику и поешь."
+      : "Walk to the fridge and eat."
+    : !life.slept
+      ? ru
+        ? "Подойди к кровати и отдохни."
+        : "Walk to the bed and rest."
+      : "";
+  const effectiveBusy = busy || sleeping;
+  useEffect(() => {
+    const timer = window.setInterval(
+      () =>
+        setNow(clock.current.server + performance.now() - clock.current.local),
+      500,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => scene.current?.time(phase), [phase]);
+
   const label = (
     lang === "ru"
       ? ["Утро", "День", "Вечер", "Ночь"]
@@ -78,6 +104,10 @@ function App() {
     }
     act.current = connect((state, b) => {
       lock(b);
+      if (state?.serverNow && !b) {
+        clock.current = { server: state.serverNow, local: performance.now() };
+        setNow(state.serverNow);
+      }
       if (!state) return change("lost");
       change(null);
       scene.current?.light(state.light);
@@ -114,28 +144,42 @@ function App() {
     scene.current?.quality(high);
   }, [high]);
   return (
-    <main>
+    <main className={sleeping ? "sleeping" : undefined}>
       <canvas ref={canvas} aria-label={t.place} />
       <header>
-        <button
-          className="mark"
-          title={lang === "ru" ? "Сменить время суток" : "Change time of day"}
-          onClick={() => {
-            const i = (phase + 1) % 4;
-            phaseSet(i);
-            scene.current?.time(i);
-          }}
-        >
-          <span>{["◒", "☀", "◓", "☾"][phase]}</span>
-          {label}
-        </button>
+        <div className="mark" aria-label={label}>
+          <span aria-hidden="true">{["◒", "☀", "◓", "☾"][phase]}</span>
+          {String(hour).padStart(2, "0")}:{String(minute).padStart(2, "0")}
+        </div>
         <div>
           <small>
-            {t.place} №{plan + 1} · 0.0.4
+            {t.place} №{plan + 1} · 0.0.5
           </small>
           <h1>{t.title}</h1>
         </div>
       </header>
+      {!status && (
+        <aside
+          className="life"
+          aria-label={ru ? "Состояние героя" : "Character status"}
+        >
+          {(
+            [
+              ["hunger", ru ? "Голод" : "Hunger"],
+              ["energy", ru ? "Энергия" : "Energy"],
+              ["health", ru ? "Здоровье" : "Health"],
+            ] as const
+          ).map(([key, title]) => (
+            <label key={key}>
+              {title} <b>{Math.round(life[key])}%</b>
+              <meter min={0} max={100} value={life[key]} />
+            </label>
+          ))}
+          {(sleeping || tutorial) && (
+            <p>{sleeping ? (ru ? "Герой спит…" : "Sleeping…") : tutorial}</p>
+          )}
+        </aside>
+      )}
       <button
         className="settings"
         aria-label={t.settings}
@@ -152,12 +196,16 @@ function App() {
       >
         {top ? t.inside : t.above}
       </button>
-      <button className="edit" disabled={busy} onClick={() => edit(true)}>
+      <button
+        className="edit"
+        disabled={effectiveBusy}
+        onClick={() => edit(true)}
+      >
         {lang === "ru" ? "Планировки" : "Layouts"}
       </button>
       <button
         className="edit furnish"
-        disabled={busy}
+        disabled={effectiveBusy}
         onClick={() => {
           fail(false);
           decorate(true);
@@ -181,7 +229,7 @@ function App() {
           key={plan}
           player={resident}
           lang={lang}
-          busy={busy}
+          busy={effectiveBusy}
           failed={failed}
           close={() => {
             saving.current = null;
@@ -220,20 +268,44 @@ function App() {
                   const active =
                     resident.used?.[o.key] ?? (o.kind === "lamp" && light);
                   return (
-                    <button
-                      key={o.key}
-                      className="action"
-                      disabled={busy}
-                      aria-pressed={active}
-                      onClick={() => act.current({ type: "use", key: o.key })}
-                    >
-                      {o.kind === "lamp" && <Icon name="lamp" />}
-                      {
-                        actions[o.kind][
-                          (lang === "ru" ? 1 : 3) + (active ? 1 : 0)
-                        ]
-                      }
-                    </button>
+                    <React.Fragment key={o.key}>
+                      {(o.kind === "fridge" || o.kind === "bed") && (
+                        <button
+                          className="action life-action"
+                          disabled={
+                            effectiveBusy ||
+                            (o.kind === "fridge" && life.hunger < 15)
+                          }
+                          onClick={() =>
+                            act.current({
+                              type: o.kind === "fridge" ? "eat" : "sleep",
+                              key: o.key,
+                            })
+                          }
+                        >
+                          {o.kind === "fridge"
+                            ? ru
+                              ? "Поесть"
+                              : "Eat"
+                            : ru
+                              ? "Лечь спать"
+                              : "Sleep"}
+                        </button>
+                      )}
+                      <button
+                        className="action"
+                        disabled={effectiveBusy}
+                        aria-pressed={active}
+                        onClick={() => act.current({ type: "use", key: o.key })}
+                      >
+                        {o.kind === "lamp" && <Icon name="lamp" />}
+                        {
+                          actions[o.kind][
+                            (lang === "ru" ? 1 : 3) + (active ? 1 : 0)
+                          ]
+                        }
+                      </button>
+                    </React.Fragment>
                   );
                 })}
               </div>
@@ -283,7 +355,7 @@ function App() {
           {t.shirt}
           <select
             value={shirt}
-            disabled={busy}
+            disabled={effectiveBusy}
             onChange={(e) =>
               act.current({ type: "shirt", shirt: Number(e.target.value) })
             }

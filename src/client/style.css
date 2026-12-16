@@ -329,3 +329,52 @@ header button.mark {
 .mark span {
   font-size: 23px;
 }
+
+header .mark {
+  flex-direction: column;
+  gap: 0;
+  font-size: 12px;
+  line-height: 1;
+}
+.life {
+  position: absolute;
+  z-index: 2;
+  top: calc(max(env(safe-area-inset-top), var(--gap)) + 64px);
+  left: var(--gap);
+  width: min(190px, 47vw);
+  background: #2c201be8;
+  color: #fff5dc;
+  border: 1px solid #fff2ce4a;
+  border-radius: 14px;
+  padding: 9px 12px;
+  font-size: 12px;
+  pointer-events: none;
+}
+.life label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.life meter {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+}
+.life p {
+  margin: 6px 0 0;
+  line-height: 1.35;
+  color: #ffdc9a;
+}
+.near .life-action {
+  background: #28695d;
+  color: white;
+}
+.life-action:disabled {
+  opacity: 0.65;
+}
+main:has(.returnStudio) .life {
+  display: none;
+}
+
+main.sleeping:after {
+  background: #151427ad;
+}

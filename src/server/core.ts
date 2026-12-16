@@ -12,7 +12,14 @@ const ownerOf = (cookie = "") => {
   return token && hash(token);
 };
 function send(ws: WebSocket, data: Reply) {
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+  if (ws.readyState === WebSocket.OPEN)
+    ws.send(
+      JSON.stringify(
+        data.type === "snapshot"
+          ? { ...data, state: { ...data.state, serverNow: Date.now() } }
+          : data,
+      ),
+    );
 }
 export async function launch(
   database: string,

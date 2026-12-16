@@ -61,9 +61,14 @@ test.skipIf(!database)(
       const ws = new WebSocket(base().replace("http", "ws") + "/play", {
         headers: { origin, cookie },
       });
-      expect(await next(ws)).toEqual({
+      expect(await next(ws)).toMatchObject({
         type: "snapshot",
-        state: { player: null, light, revision },
+        state: {
+          player: { life: { hunger: 45 } },
+          light,
+          revision,
+          serverNow: expect.any(Number),
+        },
       });
       return ws;
     }
@@ -344,4 +349,54 @@ test("door swings around a fixed side hinge and clears the opening", () => {
   } finally {
     model.dispose();
   }
+});
+
+import { lifeAt, sleepDuration } from "../src/shared/life.js";
+test("meals and sleep are checked by proximity and survive a snapshot", () => {
+  const now = 10_000;
+  const player = {
+    ...spawn,
+    plan: 0,
+    until: 0,
+    x: 0,
+    z: 0,
+    life: lifeAt(undefined, now),
+  };
+  const fridge = things(player).find((o) => o.kind === "fridge")!;
+  const bed = things(player).find((o) => o.kind === "bed")!;
+  const state = { revision: 0, light: true, player };
+  const eat = { type: "eat", key: fridge.key, revision: 0 } as const;
+  expect(parseCommand(JSON.stringify(eat))).toEqual(eat);
+  expect(decide(state, eat, now)).toBeNull();
+  const kitchen = approach(player, fridge.key)!;
+  const meal = decide(
+    { ...state, player: { ...player, ...kitchen } },
+    eat,
+    now,
+  );
+  if (meal?.type !== "playerChanged") throw Error("Meal rejected");
+  expect(meal.player.life?.hunger).toBe(9);
+  const bedroom = approach(player, bed.key)!;
+  const afterMeal = {
+    ...state,
+    revision: 1,
+    player: { ...meal.player, ...bedroom },
+  };
+  expect(decide(afterMeal, eat, now)).toBeNull();
+  const sleep = decide(
+    afterMeal,
+    { type: "sleep", key: bed.key, revision: 1 },
+    now,
+  );
+  if (sleep?.type !== "playerChanged") throw Error("Sleep rejected");
+  const persisted = JSON.parse(JSON.stringify(sleep.player));
+  expect(lifeAt(persisted.life, now + sleepDuration).energy).toBe(100);
+  expect(lifeAt(persisted.life, now + sleepDuration).slept).toBe(true);
+  expect(
+    decide(
+      { ...state, revision: 2, player: persisted },
+      { type: "plan", index: 0, plan: 0, revision: 2 },
+      now + 1,
+    ),
+  ).toBeNull();
 });

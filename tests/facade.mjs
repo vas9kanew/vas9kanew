@@ -20,13 +20,7 @@ try {
   await p.getByText("Заселиться").click();
   await p.locator("header small").filter({ hasText: "12241" }).waitFor();
   await p.locator(".perspective").click();
-  for (const label of ["День", "Вечер", "Ночь", "Утро"]) {
-    const btn = p.locator(".mark");
-    assert.ok((await btn.innerText()).includes(label));
-    await p.waitForTimeout(650);
-    await p.screenshot({ path: "/tmp/facade" + label + ".png" });
-    await btn.click();
-  }
+  assert.match(await p.locator(".mark").innerText(), /\d{2}:\d{2}/);
   await p.locator(".furnish").click();
   await p.screenshot({ path: "/tmp/angle.png" });
   assert.deepEqual(errors, []);
