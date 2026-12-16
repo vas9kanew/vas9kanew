@@ -1,3 +1,4 @@
+import { replenish } from "./stock.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import {
@@ -46,13 +47,13 @@ export async function trade(
     )
   ).rows[0];
   if (row.day > day) return null;
+  const stock = row.day === day ? row.stock : replenish(row.stock);
   if (row.day < day)
     await db.query("UPDATE markets SET day=$2,stock=$3 WHERE road=$1", [
       road,
       day,
-      supply,
+      stock,
     ]);
-  const stock = row.day === day ? row.stock : { ...supply };
   const quote: Quote = { road, day, stock, revision, result: "open" };
   const player = { ...p, quote, path: undefined, until: 0 };
   const event = { type: "playerChanged" as const, revision, player };

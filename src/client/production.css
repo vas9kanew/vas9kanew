@@ -1,0 +1,55 @@
+.freight .plant-select {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.freight .plant-select button {
+  display: flex;
+  height: auto;
+  min-height: 72px;
+  flex-direction: column;
+  gap: 0;
+  padding: 5px 2px;
+  font-size: 12px;
+  line-height: 1.15;
+}
+.freight .plant-select svg.dish {
+  width: 46px;
+  height: 39px;
+  stroke: none;
+}
+.freight .plant .invoice {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.freight .plant > p {
+  font-size: 13px;
+}
+.freight .plant > b {
+  color: #126558;
+}
+.freight .request20 {
+  background: #f4e4be;
+  border-radius: 14px;
+  padding: 11px 12px;
+}
+.freight .request20 small {
+  margin: 4px 0 8px;
+}
+.freight nav button {
+  font-size: 12px;
+  padding: 0 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .works[data-running="true"] .crates {
+    animation: conveyor20 3s linear infinite;
+  }
+}
+@keyframes conveyor20 {
+  from {
+    transform: translateX(-25px);
+  }
+  to {
+    transform: translateX(33px);
+  }
+}

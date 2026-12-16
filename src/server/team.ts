@@ -70,7 +70,7 @@ export async function team(
     };
     return event;
   }
-  if (p.haul?.clone) return null;
+  if (p.haul?.clone || p.production?.clone) return null;
   if (member.auto && !internal) return null;
   if (c.action === "train") {
     if (member.trainedAt) return null;

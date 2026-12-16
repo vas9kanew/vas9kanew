@@ -1,3 +1,4 @@
+import { plants } from "./production.js";
 import type { PoolClient } from "pg";
 import type { Player } from "../shared/layout.js";
 import type { Load } from "../shared/freight.js";
@@ -35,7 +36,7 @@ export async function dispatch(
   clone: boolean,
   id?: number,
 ): Promise<Player | undefined> {
-  if (!p.unit || p.haul) return;
+  if (!p.unit || p.haul || p.production) return;
   const m = p.member,
     auto = id === undefined;
   if (
@@ -90,7 +91,7 @@ export async function arrive(
   if (settled.rowCount !== 1) throw Error("Delivery receipt mismatch");
   const { road, fee, goods, qty } = settled.rows[0];
   await db.query(
-    "INSERT INTO plant_stock(road,goods,qty) VALUES($1,$2,$3) ON CONFLICT(road,goods) DO UPDATE SET qty=plant_stock.qty+excluded.qty",
+    "INSERT INTO plant_stock(road,goods,qty) VALUES($1,$2,$3) ON CONFLICT(road,goods) DO UPDATE SET qty=plant_stock.qty+excluded.qty,request=NULL",
     [road, goods, qty],
   );
   const player = {
@@ -111,6 +112,7 @@ export async function arrive(
     player.depot = {
       ...p.depot,
       notice: undefined,
+      plants: await plants(db, p.depot.hub),
       routes: await board(db, p.depot.hub),
     };
   return player;

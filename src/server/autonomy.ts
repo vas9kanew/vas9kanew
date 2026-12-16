@@ -1,3 +1,5 @@
+import { shelves } from "./stock.js";
+import { startBatch } from "./production.js";
 import { dispatch } from "./delivery.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
@@ -8,7 +10,6 @@ import {
   wallet,
   products,
   prices,
-  supply,
   type Stock,
 } from "../shared/market.js";
 import { homeRoad } from "../shared/travel.js";
@@ -16,31 +17,6 @@ import { dayMinutes } from "../shared/life.js";
 import { today } from "../shared/street.js";
 import { team } from "./team.js";
 
-export async function shelves(
-  db: PoolClient,
-  road: number,
-  now: number,
-): Promise<Stock> {
-  const day = today(now);
-  await db.query(
-    "INSERT INTO markets(road,day,stock) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-    [road, day, supply],
-  );
-  const row = (
-    await db.query("SELECT stock,day FROM markets WHERE road=$1 FOR UPDATE", [
-      road,
-    ])
-  ).rows[0];
-  if (row.day < day) {
-    await db.query("UPDATE markets SET day=$2,stock=$3 WHERE road=$1", [
-      road,
-      day,
-      supply,
-    ]);
-    return { ...supply };
-  }
-  return row.stock;
-}
 // The owner row is locked by the scheduler. Reserve a meal only with a paid job.
 export async function automatic(db: PoolClient, state: State, now: number) {
   const p = state.player,
@@ -52,6 +28,7 @@ export async function automatic(db: PoolClient, state: State, now: number) {
     reason: NonNullable<Member["auto"]>["reason"],
     next = now + 30000,
   ) => ({ ...p, member: { ...m, auto: { next, reason } } });
+  if (p.production?.clone) return wait(undefined, p.production.end);
   if (p.haul?.clone) return wait(undefined, p.haul.end);
   if (m.duty) {
     if (doneAt(m.duty) > now) return wait(undefined, doneAt(m.duty));
@@ -73,6 +50,8 @@ export async function automatic(db: PoolClient, state: State, now: number) {
   if (!beds) return wait("room");
   const run = await dispatch(db, p, now, true);
   if (run) return run;
+  const batch = await startBatch(db, p, now, true);
+  if (batch) return batch;
   const rent = beds < 2,
     fee = rent ? hostel : 0,
     stock = pantry(p),

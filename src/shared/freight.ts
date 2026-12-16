@@ -32,12 +32,20 @@ export const types = Object.keys(cargo) as Goods[];
 export const slots = 4,
   dailyCrates = 6;
 export type Freight = { type: "freight" } & (
+  | { action: "produce"; goods: Goods; clone: boolean }
   | { action: "view" }
   | { action: "order"; goods: Goods; qty: number; day: number; hub: number }
   | { action: "dispatch"; id: number; clone: boolean }
   | { action: "sell"; id: number }
 );
 export function validFreight(c: Freight, fields: number) {
+  if (c.action === "produce")
+    return (
+      fields === 5 &&
+      typeof c.goods === "string" &&
+      Object.hasOwn(cargo, c.goods) &&
+      typeof c.clone === "boolean"
+    );
   if (c.action === "view") return fields === 3;
   if (c.action === "dispatch")
     return (
@@ -75,9 +83,11 @@ export type Depot = {
   remaining: Record<Goods, number>;
   loads: Load[];
   used: number;
+  plants?: import("./production.js").Plant[];
   routes?: import("./delivery.js").RouteBoard;
   last?: Load;
   notice?:
+    | "unavailable"
     | "taken"
     | "expired"
     | "sent"

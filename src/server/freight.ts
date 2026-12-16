@@ -1,3 +1,4 @@
+import { plants, startBatch } from "./production.js";
 import { publish, dispatch, board } from "./delivery.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
@@ -125,6 +126,12 @@ export async function freight(
     if (start) player = start;
     else depot.notice = "taken";
   }
+  if (c.action === "produce") {
+    const active = await startBatch(db, p, now, c.clone, c.goods);
+    if (active) player = active;
+    else depot.notice = "unavailable";
+  }
+  depot.plants = await plants(db, hub);
   depot.routes = await board(db, hub);
   depot.last = (
     await db.query(

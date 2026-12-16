@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { shelves } from "./autonomy.js";
+import { shelves } from "./stock.js";
 import {
   people,
   output,

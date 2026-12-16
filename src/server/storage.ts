@@ -16,6 +16,7 @@ import { blockPlan } from "../shared/houses.js";
 import { exchange } from "./exchange.js";
 import { team } from "./team.js";
 import { kitchen } from "./kitchen.js";
+import { finishBatch } from "./production.js";
 import { arrive } from "./delivery.js";
 import { freight } from "./freight.js";
 import { automatic } from "./autonomy.js";
@@ -67,6 +68,17 @@ const migrations = [
  CREATE TABLE plant_stock(road integer,goods text,qty integer NOT NULL CHECK(qty>=0),PRIMARY KEY(road,goods));
  CREATE INDEX room_schedule ON rooms ((LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint)));
  DROP INDEX crew_due;`,
+  `CREATE SEQUENCE restock_ticket AS integer;
+ ALTER TABLE plant_stock ADD COLUMN request integer;
+ UPDATE plant_stock SET request=nextval('restock_ticket') WHERE qty=0;
+ CREATE TABLE plant_batches(id serial PRIMARY KEY,road integer NOT NULL,goods text NOT NULL,worker integer NOT NULL,food text NOT NULL,qty integer NOT NULL CHECK(qty>0),wage integer NOT NULL CHECK(wage>0),started bigint NOT NULL,ends bigint NOT NULL CHECK(ends>started),finished bigint CHECK(finished>=ends),FOREIGN KEY(road,goods) REFERENCES plant_stock);
+ CREATE UNIQUE INDEX plant_machine ON plant_batches(road) WHERE finished IS NULL;
+ CREATE UNIQUE INDEX plant_worker ON plant_batches(worker) WHERE finished IS NULL;
+ CREATE INDEX plant_inbound ON delivery_orders(road) WHERE received IS NULL;
+ CREATE INDEX plant_pending ON freight_loads(hub,goods) WHERE sold IS NULL;
+ UPDATE markets SET stock='{"soup":0,"chocolate":0,"latte":0}'::jsonb || stock;
+ DROP INDEX room_schedule;
+ CREATE INDEX room_schedule ON rooms ((LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint)));`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -269,7 +281,7 @@ export function storage(connectionString: string) {
         const update = await transaction(async (db) => {
           const row = (
             await db.query<State & { owner: string }>(
-              `SELECT owner_hash AS owner,revision,light,player FROM rooms WHERE LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint) <= $1 ORDER BY LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint) LIMIT 1 FOR UPDATE SKIP LOCKED`,
+              `SELECT owner_hash AS owner,revision,light,player FROM rooms WHERE LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint) <= $1 ORDER BY LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint) LIMIT 1 FOR UPDATE SKIP LOCKED`,
               [now],
             )
           ).rows[0];
@@ -277,7 +289,9 @@ export function storage(connectionString: string) {
           const player =
             row.player?.haul && row.player.haul.end <= now
               ? await arrive(db, row.player, now)
-              : await automatic(db, row, now);
+              : row.player?.production && row.player.production.end <= now
+                ? await finishBatch(db, row.player, now)
+                : await automatic(db, row, now);
           if (!player) return;
           const revision = row.revision + 1;
           await db.query(
@@ -316,8 +330,8 @@ export function storage(connectionString: string) {
         }
         // Reserve an address on approach so the doorway can stream the public landing.
         if (
-          state.player?.haul &&
-          !state.player.haul.clone &&
+          ((state.player?.haul && !state.player.haul.clone) ||
+            (state.player?.production && !state.player.production.clone)) &&
           !(c.type === "freight" && c.action === "view")
         )
           return { state, event: null };

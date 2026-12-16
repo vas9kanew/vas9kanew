@@ -2,6 +2,46 @@ import React from "react";
 import type { Food } from "../shared/food.js";
 
 const servings: Partial<Record<Food, React.ReactNode>> = {
+  chocolate: (
+    <g transform="rotate(-18 32 28)">
+      <rect x="13" y="17" width="38" height="25" rx="3" fill="#55291e" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <rect
+          key={i}
+          x={15 + (i % 3) * 12}
+          y={17 + Math.floor(i / 3) * 11}
+          width="10"
+          height="9"
+          rx="2"
+          fill="#995134"
+          stroke="#713922"
+        />
+      ))}
+    </g>
+  ),
+  latte: (
+    <>
+      <circle
+        cx="48"
+        cy="25"
+        r="7"
+        stroke="#b2774e"
+        strokeWidth="4"
+        fill="none"
+      />
+      <path d="M14 19h33q0 22-16 22T14 19" fill="#27766c" />
+      <ellipse
+        cx="30"
+        cy="19"
+        rx="17"
+        ry="10"
+        fill="#bb7345"
+        stroke="#fff0cf"
+        strokeWidth="3"
+      />
+      <path fill="#fff3d5" d="M30 25Q15 14 26 15L30 17Q37 11 39 17Z" />
+    </>
+  ),
   omelette: (
     <>
       <path fill="#e38c22" d="M8 34Q30 0 56 29Q43 51 8 34" />
@@ -47,6 +87,7 @@ const servings: Partial<Record<Food, React.ReactNode>> = {
   ),
 };
 const colors: Partial<Record<Food, string[]>> = {
+  soup: ["#edb551", "#fa7d34", "#ffea9b", "#65a04d"],
   oats: ["#dfb977", "#ffdea2", "#f6d292", "#e8c280"],
   seaweed: ["#348058", "#66ac57", "#21674a", "#9bc646"],
   vegetables: ["#ef782c", "#bf4532", "#fcc642", "#66a44a"],

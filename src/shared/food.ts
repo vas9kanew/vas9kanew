@@ -35,6 +35,19 @@ export const foods = {
     calories: 440,
   },
   nuts: { ru: "Орехи", en: "Nuts", vitamins: ["B", "E"], calories: 330 },
+  soup: {
+    ru: "Овощной суп",
+    en: "Vegetable soup",
+    vitamins: ["A", "C", "D"],
+    calories: 360,
+  },
+  chocolate: {
+    ru: "Тёмный шоколад",
+    en: "Dark chocolate",
+    vitamins: ["B", "E"],
+    calories: 320,
+  },
+  latte: { ru: "Латте", en: "Latte", vitamins: ["B", "D"], calories: 180 },
 } satisfies Record<
   string,
   { ru: string; en: string; vitamins: Vitamin[]; calories: number }

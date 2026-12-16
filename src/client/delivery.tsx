@@ -117,7 +117,7 @@ export function Deliveries({
           </small>
         </div>
       )}
-      {!r && d && (
+      {!r && !p.production && d && (
         <>
           {d.jobs.length ? (
             <>

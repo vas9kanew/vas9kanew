@@ -1,3 +1,4 @@
+import { replenish } from "./stock.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import {
@@ -48,7 +49,7 @@ export async function kitchen(
   );
   const m = (
     await db.query(
-      "SELECT day,(payroll+till) AS fund FROM markets WHERE road=$1 FOR UPDATE",
+      "SELECT day,stock,(payroll+till) AS fund FROM markets WHERE road=$1 FOR UPDATE",
       [road],
     )
   ).rows[0];
@@ -57,7 +58,7 @@ export async function kitchen(
     await db.query("UPDATE markets SET day=$2,stock=$3 WHERE road=$1", [
       road,
       day,
-      supply,
+      replenish(m.stock),
     ]);
   const left = { fish: dailyLimit, vegetables: dailyLimit };
   for (const row of (

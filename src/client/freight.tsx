@@ -1,3 +1,4 @@
+import { Factory, Production } from "./production.js";
 import { Van, Deliveries } from "./delivery.js";
 import React, { useState, useEffect, useRef } from "react";
 import type { Player } from "../shared/layout.js";
@@ -71,11 +72,18 @@ export function FreightPanel({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
-    [goods, choose] = useState<Goods>("salt"),
+    [goods, choose] = useState<Goods>(
+      p.production?.goods ?? p.productionReceipt?.goods ?? "salt",
+    ),
     [qty, amount] = useState(1),
-    [stock, show] = useState(false),
-    [routes, openRoutes] = useState(!!p.haul);
-  const driving = !!p.haul && !p.haul.clone;
+    [tab, setTab] = useState(
+      p.production ? "factory" : p.haul ? "routes" : "import",
+    );
+  const routes = tab === "routes",
+    factory = tab === "factory",
+    stock = tab === "stock";
+  const driving =
+    (!!p.haul && !p.haul.clone) || (!!p.production && !p.production.clone);
   const refresh = () => send({ type: "freight", action: "view" });
   useEffect(() => {
     ref.current?.showModal();
@@ -104,6 +112,10 @@ export function FreightPanel({
               ? t("Не хватает монет", "Not enough coins")
               : "";
   const message = {
+    unavailable: t(
+      "Условия смены изменились. Проверьте остатки и занятость.",
+      "Shift unavailable. Check supply and workers.",
+    ),
     taken: t(
       "Рейс уже занят или курьер недоступен.",
       "Trip taken or courier unavailable.",
@@ -124,7 +136,7 @@ export function FreightPanel({
     wait: t("Груз ещё в пути.", "Still in transit."),
   };
   useEffect(() => {
-    if (d?.notice === "sent") show(true);
+    if (d?.notice === "sent") setTab("stock");
   }, [d?.loads.length, d?.notice]);
   return (
     <dialog
@@ -159,7 +171,9 @@ export function FreightPanel({
         </button>
       </div>
       <section>
-        {routes ? (
+        {factory ? (
+          <Factory running={!!p.production} />
+        ) : routes ? (
           <Van
             progress={
               p.haul
@@ -189,33 +203,38 @@ export function FreightPanel({
         <nav>
           <button
             disabled={driving}
-            aria-pressed={!routes && !stock}
-            onClick={() => {
-              show(false);
-              openRoutes(false);
-            }}
+            aria-pressed={tab === "import"}
+            onClick={() => setTab("import")}
           >
             {t("Импорт", "Import")}
           </button>
           <button
             disabled={driving}
-            aria-pressed={!routes && stock}
-            onClick={() => {
-              show(true);
-              openRoutes(false);
-            }}
+            aria-label={t("Мой склад", "Storage") + " · " + used + "/" + slots}
+            aria-pressed={stock}
+            onClick={() => setTab("stock")}
           >
-            {t("Мой склад", "Storage")} · {used}/{slots}
+            {t("Склад", "Storage")} {used}/{slots}
           </button>
           <button
             aria-pressed={routes}
+            disabled={busy || driving}
             onClick={() => {
-              openRoutes(true);
+              setTab("routes");
               refresh();
             }}
-            disabled={busy}
           >
             {t("Рейсы", "Routes")}
+          </button>
+          <button
+            aria-pressed={factory}
+            disabled={busy || driving}
+            onClick={() => {
+              setTab("factory");
+              refresh();
+            }}
+          >
+            {t("Цеха", "Plants")}
           </button>
         </nav>
         {d && (
@@ -223,8 +242,41 @@ export function FreightPanel({
             {d.notice && !(routes && d.notice === "sold") && (
               <strong role="status">{message[d.notice]}</strong>
             )}
-            {routes ? (
-              <Deliveries p={p} now={now} ru={ru} busy={busy} send={send} />
+            {factory ? (
+              <Production
+                p={p}
+                ru={ru}
+                now={now}
+                busy={busy}
+                send={send}
+                goods={goods}
+                select={choose}
+                order={() => {
+                  amount(1);
+                  setTab("import");
+                }}
+                storage={() => setTab("stock")}
+                routes={() => {
+                  setTab("routes");
+                  refresh();
+                }}
+              />
+            ) : routes ? (
+              <>
+                <Deliveries p={p} now={now} ru={ru} busy={busy} send={send} />
+                {!p.haul && p.deliveryReceipt && (
+                  <button
+                    className="routes-link"
+                    onClick={() => {
+                      choose(p.deliveryReceipt!.goods);
+                      setTab("factory");
+                      refresh();
+                    }}
+                  >
+                    {t("К производству", "Production")} →
+                  </button>
+                )}
+              </>
             ) : !stock ? (
               <>
                 <small>
@@ -309,7 +361,7 @@ export function FreightPanel({
                 {(d.notice === "sold" || p.haul) && (
                   <button
                     className="routes-link"
-                    onClick={() => openRoutes(true)}
+                    onClick={() => setTab("routes")}
                   >
                     {t("К рейсам", "View routes")} →
                   </button>

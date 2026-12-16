@@ -38,6 +38,8 @@ export type Player = typeof spawn & {
   trip?: import("./travel.js").Trip;
   coins?: number;
   exchange?: import("./exchange.js").Exchange;
+  production?: import("./production.js").Production;
+  productionReceipt?: import("./production.js").Production;
   haul?: import("./delivery.js").Run;
   deliveryReceipt?: import("./delivery.js").Run;
   depot?: import("./freight.js").Depot;
