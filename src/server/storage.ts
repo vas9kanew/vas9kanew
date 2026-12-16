@@ -16,6 +16,7 @@ import { blockPlan } from "../shared/houses.js";
 import { exchange } from "./exchange.js";
 import { team } from "./team.js";
 import { kitchen } from "./kitchen.js";
+import { freight } from "./freight.js";
 import { automatic } from "./autonomy.js";
 import { cityStep, settleBlock, report } from "./citizens.js";
 const migrations = [
@@ -54,6 +55,11 @@ const migrations = [
  CREATE TABLE city_clones(home integer NOT NULL,room integer NOT NULL,work integer NOT NULL,member jsonb NOT NULL,action text NOT NULL,due bigint NOT NULL,PRIMARY KEY(home,room));
  CREATE INDEX city_due ON city_clones(due,home,room);
  CREATE INDEX crew_due ON rooms (((player#>>'{member,auto,next}')::bigint)) WHERE player#>>'{member,auto,next}' IS NOT NULL;`,
+  `CREATE TABLE freight_supply(hub integer,day integer,remaining jsonb NOT NULL,PRIMARY KEY(hub,day));
+ CREATE TABLE freight_loads(id serial PRIMARY KEY,owner integer NOT NULL,hub integer NOT NULL,day integer NOT NULL,goods text NOT NULL,qty integer NOT NULL CHECK(qty IN (1,2)),paid integer NOT NULL CHECK(paid>0),bid integer NOT NULL CHECK(bid>0),departed bigint NOT NULL,due bigint NOT NULL CHECK(due>departed),sold bigint CHECK(sold>=due),FOREIGN KEY(hub,day) REFERENCES freight_supply);
+ CREATE INDEX freight_active ON freight_loads(owner,due) WHERE sold IS NULL;
+ CREATE INDEX freight_daily ON freight_loads(owner,day);
+ CREATE INDEX freight_receipt ON freight_loads(owner,sold DESC,id DESC) WHERE sold IS NOT NULL;`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -312,40 +318,42 @@ export function storage(connectionString: string) {
           await settleBlock(db, roadNumber(state.player!), Date.now());
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "census"
-            ? {
-                type: "playerChanged" as const,
-                revision: state.revision + 1,
-                player: {
-                  ...state.player!,
-                  citizens: await report(db, roadNumber(state.player!)),
-                },
-              }
-            : c.type === "exchange" || c.type === "commute"
-              ? await exchange(db, state, c)
-              : c.type === "team"
-                ? await team(db, state, c)
-                : c.type === "kitchen"
-                  ? await kitchen(db, state, c)
-                  : c.type === "vacancies" ||
-                      c.type === "startShift" ||
-                      c.type === "finishShift"
-                    ? await work(db, state, c)
-                    : c.type === "buy" || c.type === "browse"
-                      ? await trade(db, state, c)
-                      : c.type === "plan"
-                        ? null
-                        : c.type === "estate"
-                          ? await manage(db, state, c)
-                          : decide(
-                              first && state.player
-                                ? {
-                                    ...state,
-                                    player: { ...state.player, unit: 1 },
-                                  }
-                                : state,
-                              c,
-                            );
+          c.type === "freight"
+            ? await freight(db, state, c)
+            : c.type === "census"
+              ? {
+                  type: "playerChanged" as const,
+                  revision: state.revision + 1,
+                  player: {
+                    ...state.player!,
+                    citizens: await report(db, roadNumber(state.player!)),
+                  },
+                }
+              : c.type === "exchange" || c.type === "commute"
+                ? await exchange(db, state, c)
+                : c.type === "team"
+                  ? await team(db, state, c)
+                  : c.type === "kitchen"
+                    ? await kitchen(db, state, c)
+                    : c.type === "vacancies" ||
+                        c.type === "startShift" ||
+                        c.type === "finishShift"
+                      ? await work(db, state, c)
+                      : c.type === "buy" || c.type === "browse"
+                        ? await trade(db, state, c)
+                        : c.type === "plan"
+                          ? null
+                          : c.type === "estate"
+                            ? await manage(db, state, c)
+                            : decide(
+                                first && state.player
+                                  ? {
+                                      ...state,
+                                      player: { ...state.player, unit: 1 },
+                                    }
+                                  : state,
+                                c,
+                              );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))
@@ -365,6 +373,8 @@ export function storage(connectionString: string) {
           }
         }
         if (!event) return { state, event };
+        if (event.type === "playerChanged" && c.type !== "freight")
+          delete event.player.depot;
         if (
           event.type === "playerChanged" &&
           c.type !== "exchange" &&

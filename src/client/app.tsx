@@ -1,3 +1,4 @@
+import { FreightPanel } from "./freight.js";
 import { CityLife } from "./citylife.js";
 import { Exchange, type Selection } from "./exchange.js";
 import { districtName } from "../shared/travel.js";
@@ -40,6 +41,7 @@ import "./style.css";
 
 import { Team } from "./team.js";
 const paths = {
+  cargo: "M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7 5l9 5",
   exchange: "M2 7H22V20H2ZM8 7V4H16V7M2 12H22M11 12V14H13V12",
   team: "M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7M17 14q5 1 5 7",
   bag: "M5 20V9a7 7 0 0 1 14 0v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1ZM8 20v-6h8v6M10 8h4",
@@ -107,6 +109,7 @@ function App({
     );
   const [savedJob, saveJob] = useState<Selection>();
   const [exchange, showExchange] = useState(false);
+  const [yard, showYard] = useState(false);
   const [city, showCity] = useState(false);
   const [team, showTeam] = useState(false);
   const [mail, mailbox] = useState(false);
@@ -651,6 +654,18 @@ function App({
               {ru ? "Жизнь квартала" : "District life"}
             </button>
             <button
+              disabled={
+                effectiveBusy ||
+                !ready ||
+                !!resident.shift ||
+                resident.until > now
+              }
+              onClick={() => showYard(true)}
+            >
+              <Icon name="cargo" />
+              {ru ? "Грузовой двор" : "Freight yard"}
+            </button>
+            <button
               className="pack-open"
               disabled={effectiveBusy || !ready}
               onClick={() => setPanel("bag")}
@@ -786,6 +801,16 @@ function App({
             showExchange(false);
           }}
           send={(cmd) => act.current(cmd)}
+        />
+      )}
+      {yard && (
+        <FreightPanel
+          p={resident}
+          ru={ru}
+          now={now}
+          busy={effectiveBusy || !!status}
+          send={(c) => act.current(c)}
+          close={() => showYard(false)}
         />
       )}
       {city && (
@@ -979,7 +1004,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.17</small>
+        <small>First Light · 0.0.18</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

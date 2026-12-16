@@ -1,0 +1,209 @@
+.freight {
+  margin: auto;
+  padding: 0;
+  border: none;
+  width: min(94vw, 392px);
+  max-height: 94dvh;
+  border-radius: 24px;
+  background: #fff6e5;
+  color: #442d23;
+  font: 14px system-ui;
+  pointer-events: auto;
+  box-shadow: 0 20px 80px #1c242f50;
+}
+.freight[open] {
+  display: flex;
+  flex-direction: column;
+}
+.freight::backdrop {
+  background: #152120a8;
+}
+.freight section {
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.freight .freight-top,
+.freight nav,
+.freight .goods,
+.freight .count,
+.freight .invoice div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.freight .freight-top {
+  background: #123f43;
+  color: #fff1cb;
+  padding: 13px 16px;
+}
+.freight .freight-top div,
+.freight .count b {
+  margin-right: auto;
+}
+.freight h2 {
+  font:
+    24px Georgia,
+    serif;
+  margin: 3px 0 0;
+}
+.freight small {
+  letter-spacing: normal;
+  text-transform: none;
+  display: block;
+  font: 12px/1.4 system-ui;
+  color: #755443;
+}
+.freight .freight-top small {
+  color: #ffda94;
+  letter-spacing: 1px;
+  font-size: 11px;
+}
+.freight button {
+  min-width: 0;
+  backdrop-filter: none;
+  background: #f1e4cb;
+  color: #422f23;
+  border: none;
+  box-shadow: none;
+  padding: 0 10px;
+  height: 39px;
+  border-radius: 12px;
+  font: bold 14px system-ui;
+}
+.freight .freight-top button {
+  background: #ffffff18;
+  color: white;
+  width: 38px;
+  font-size: 22px;
+  padding: 0;
+}
+.freight .quay {
+  stroke: none;
+  width: 100%;
+  display: block;
+}
+.freight nav {
+  padding: 12px 14px 4px;
+}
+.freight nav button {
+  flex: 1;
+}
+.freight button[aria-pressed="true"],
+.freight button.book {
+  background: #14655b;
+  color: white;
+}
+.freight .manifest {
+  padding: 8px 14px 18px;
+  display: grid;
+  gap: 7px;
+}
+.freight strong {
+  color: #8e4015;
+  font-size: 13px;
+}
+.freight button.goods {
+  height: auto;
+  min-height: 52px;
+  text-align: left;
+  background: #fffdf5;
+  border: 1px solid #ecd5b6;
+  padding: 6px 10px;
+  gap: 10px;
+}
+.freight button.goods[aria-pressed="true"] {
+  border-color: #187365;
+  background: #e4efe1;
+  color: #144e44;
+  box-shadow: inset 0 0 0 1px #187365;
+}
+.freight .goods i {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #86babb;
+  color: white;
+  font: 26px Georgia;
+}
+.freight .goods + .goods i {
+  background: #b26339;
+}
+.freight .goods + .goods + .goods i {
+  background: #537853;
+}
+.freight .goods span {
+  flex: 1;
+  margin-right: auto;
+}
+.freight .count button {
+  width: 45px;
+}
+.freight .invoice,
+.freight article {
+  padding: 11px 13px;
+  background: #f4e6cb;
+  border-radius: 14px;
+  line-height: 1.6;
+}
+.freight .invoice div:last-child,
+.freight article > b {
+  color: #14655b;
+}
+.freight button.book {
+  width: 100%;
+  height: 45px;
+}
+.freight article {
+  background: #fffcf3;
+  border: 1px solid #ead7b9;
+}
+.freight progress {
+  accent-color: #13776a;
+  width: 100%;
+  display: block;
+  margin: 6px 0;
+}
+.freight article h3 {
+  margin: 4px 0;
+  font: 21px Georgia;
+}
+.freight p {
+  margin: 5px 0;
+}
+.freight button:disabled {
+  opacity: 0.62;
+}
+@media (max-height: 680px) {
+  .freight h2 {
+    font-size: 20px;
+  }
+  .freight nav {
+    padding-top: 7px;
+  }
+  .freight .manifest small {
+    font-size: 11px;
+  }
+  .freight button.goods {
+    min-height: 46px;
+    padding: 4px 8px;
+  }
+  .freight .quay {
+    stroke: none;
+    height: 55px;
+    object-fit: cover;
+    background: #f8cd92;
+  }
+  .freight .manifest {
+    gap: 5px;
+  }
+  .freight .invoice {
+    padding: 6px 10px;
+  }
+  .freight .freight-top {
+    padding: 9px 12px;
+  }
+}

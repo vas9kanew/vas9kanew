@@ -1,4 +1,4 @@
-# Как устроена игра · 0.0.17
+# Как устроена игра · 0.0.18
 
 Начните с симптома в таблице. Пути указаны от `src/`. Историю релизов хранит [STATUS.md](STATUS.md). При изменении механики обновите её раздел здесь, укажите версию, данные, команды, ограничения и проверку. Сохраните старые записи в журнале.
 
@@ -13,6 +13,7 @@
 | [Проект, участок, расширение](#дома) | shared/houses.ts, shared/estate.ts, server/estate.ts, client/editor.tsx, client/exterior.tsx | estate.test.ts, facade.mjs |
 | [Свободные квартиры и платежи](#аренда) | shared/housing.ts, server/housing.ts, server/estate.ts, client/address.tsx | housing.test.ts, travel.test.ts, address.mjs |
 | Подъезд, лифт и видимость соседей | shared/building.ts, client/hall.ts, client/beyond.ts, server/neighbors.ts | building.mjs |
+| [Грузовой двор и импорт](#грузовой-двор) | shared/freight.ts, server/freight.ts, client/freight.tsx | freight.test.ts, freight.mjs |
 | [Жизнь квартала и авторежим](#жизнь-квартала) | shared/residents.ts, server/citizens.ts, server/autonomy.ts, client/citylife.tsx | city.test.ts, city.mjs |
 | Улица, прохожие и поручения | shared/street.ts, shared/residents.ts, client/landing.tsx | street.test.ts, residents.test.ts |
 | Лавка, работа и развитие | shared/market.ts, server/market.ts, shared/work.ts, server/work.ts, shared/growth.ts | market.test.ts, work.test.ts, growth.test.ts |
@@ -20,6 +21,22 @@
 | [Клоны и график смен](#команда) | shared/team.ts, server/team.ts, client/team.tsx, client/view.ts | team.test.ts, team.mjs |
 | [Первое дело, наём и выпуск блюд](#кухни) | shared/kitchen.ts, server/kitchen.ts, server/work.ts, client/kitchen.tsx | kitchen.test.ts, kitchen.mjs |
 | [Карта, тарифы и парковка](#транспорт) | shared/travel.ts, client/transit.tsx, client/street.ts, client/traffic.ts | travel.test.ts, travel.mjs |
+
+## Грузовой двор
+
+**0.0.18.** В client/app.tsx открывается FreightPanel из client/freight.tsx. Для трёх кварталов действует общий терминал на Причале. Его номер равен homeRoad, округлённому вверх до кратного трём. Визит в другой квартал не меняет поставщика. Вкладка «Импорт» показывает последний ответ сервера. Нажмите ↻ для свежего остатка. Корабль показывает ближайшее прибытие, отдельные таймеры видны на вкладке «Мой склад».
+
+| Сырьё | Цена + перевозка за ящик | Выкуп | Срок в секундах | Ящиков на линию в сутки |
+|---|---|---|---|---|
+| Морская соль | 6 + 2 | 11 | 20 | 12 |
+| Какао-бобы | 11 + 3 | 20 | 40 | 9 |
+| Зелёный кофе | 17 + 4 | 30 | 60 | 6 |
+
+**Данные.** Миграция 13 в server/storage.ts создаёт freight_supply по паре hub и day и журнал freight_loads. Владелец партии — стабильный player.unit. Каждая запись содержит номер, терминал, сутки, товар, количество, полную стоимость paid, согласованный выкуп bid и времена departed, due и sold в миллисекундах. По sold IS NULL выбираются активные партии, по due определяется прибытие без фонового таймера. Смена суток открывает новый запас без удаления груза. В player.depot хранится снимок для интерфейса. Источник истины — таблицы.
+
+**Команды.** В shared/freight.ts заданы цены, лимиты и проверка полей. В shared/world.ts проверяется команда freight, затем storage.apply блокирует комнату. server/freight.ts обрабатывает view, order и sell. Заказ резервирует 1–2 ящика и право продажи по фиксированной цене. В пути и на складе суммарно до 4 ящиков. На героя до 6 за игровые сутки. При заказе блокируется строка поставщика, сверяются линия, день, остаток, личные лимиты и кошелёк. Списание и партия фиксируются вместе. При продаже сервер сверяет номер, владельца, срок и отсутствие sold. Кооператив является системным покупателем с дневным ограничением по числу ящиков. Его выкуп не списывается с лавок. Доставка курьерами и использование на кухне относятся к следующим версиям.
+
+**Проверка.** В отдельной PostgreSQL с TEST_DATABASE_URL запустить npm test. В tests/freight.test.ts два игрока одновременно заказывают последние ящики. Один получает soldout без списания. Проверить повторную продажу, чужой номер, отказ до прибытия и переход через полночь. На свежей тестовой линии запустить ORIGIN=<адрес> node tests/freight.mjs. После двух ящиков кофе баланс должен измениться со 100 до 58, после выкупа до 118. При спорной выплате проверить owner, due и sold по номеру партии.
 
 ## Жизнь квартала
 
