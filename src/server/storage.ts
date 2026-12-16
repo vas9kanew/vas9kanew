@@ -8,6 +8,7 @@ import { atDoor } from "../shared/building.js";
 import { room, decide, type State, type Command } from "../shared/world.js";
 
 import { manage } from "./estate.js";
+import { roadNumber, gate } from "../shared/street.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -264,6 +265,21 @@ export function storage(connectionString: string) {
           }
         }
         if (!event) return { state, event };
+        if (
+          event.type === "playerChanged" &&
+          (c.type === "outside" || c.type === "survey" || c.type === "visit")
+        ) {
+          const p = event.player,
+            end = roadNumber(p) * 2;
+          p.street = (
+            await db.query(
+              "SELECT id,plan,floors,sections,ready<>0 AS building FROM sites WHERE id BETWEEN $1 AND $2 ORDER BY id",
+              [end - 1, end],
+            )
+          ).rows;
+          if (c.type === "outside" || (c.type === "visit" && !c.site))
+            p.x = gate(p);
+        }
         const next = {
           ...state,
           revision: event.revision,

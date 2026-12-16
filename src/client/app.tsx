@@ -305,24 +305,28 @@ function App({
         </div>
         <div>
           <small>
-            {detached(plan)
-              ? project(plan).house[lang]
-              : resident.hall
-                ? ru
-                  ? "За дверью"
-                  : "Beyond the door"
-                : isStudio(plan)
+            {resident.hall?.floor === 0
+              ? ru
+                ? "Липовая улица"
+                : "Linden Street"
+              : detached(plan)
+                ? project(plan).house[lang]
+                : resident.hall
                   ? ru
-                    ? "Студия"
-                    : "Studio"
-                  : resident.unit
-                    ? project(plan).house[lang] +
-                      " №" +
-                      numberOf(
-                        residence(resident).floor,
-                        residence(resident).door,
-                      )
-                    : t.place}
+                    ? "За дверью"
+                    : "Beyond the door"
+                  : isStudio(plan)
+                    ? ru
+                      ? "Студия"
+                      : "Studio"
+                    : resident.unit
+                      ? project(plan).house[lang] +
+                        " №" +
+                        numberOf(
+                          residence(resident).floor,
+                          residence(resident).door,
+                        )
+                      : t.place}
           </small>
           <h1>{resident.name}</h1>
         </div>
@@ -708,7 +712,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.6d</h2>
+        <h2>{t.settings} · 0.0.7</h2>
         <label>
           {t.language}
           <select

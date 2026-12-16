@@ -1,3 +1,4 @@
+import { onStreet, roadNumber } from "../shared/street.js";
 import { detached, shellId } from "../shared/houses.js";
 import { ahead, address, type Neighbor } from "../shared/building.js";
 import { gear } from "../shared/gear.js";
@@ -60,7 +61,7 @@ export function presence(
     notify(old.zone);
   }
   function update(owner: string, p?: Player) {
-    if (!p?.hall || !p.unit || detached(p.plan)) {
+    if (!p?.hall || !p.unit || (detached(p.plan) && !onStreet(p))) {
       if (current.has(owner)) leave(owner);
       watch(owner, p);
       return [];
@@ -87,9 +88,11 @@ export function presence(
       zone,
       floor,
       public: {
-        id: p.lease
-          ? (p.lease.floor - 1) * 4 + p.lease.door + 1
-          : ((p.unit - 1) % 16) + 1,
+        id: onStreet(p)
+          ? p.unit
+          : p.lease
+            ? (p.lease.floor - 1) * 4 + p.lease.door + 1
+            : ((p.unit - 1) % 16) + 1,
         name: p.name ?? "•",
         x: p.x,
         z: p.z,
@@ -112,6 +115,7 @@ export function presence(
 }
 
 function zoneOf(p: Player) {
+  if (onStreet(p)) return "street." + roadNumber(p);
   return p.lease
     ? "site." + p.lease.site + "." + p.lease.section
     : shellId(p.plan) + "." + address(p.unit!).block;

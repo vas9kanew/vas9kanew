@@ -28,6 +28,11 @@ export const layout = template(base.id, {});
 export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
   unit?: number;
+  visiting?: number;
+  street?: import("./street.js").Lot[];
+  parcel?: boolean;
+  deliveries?: number;
+  tasted?: number;
   site?: import("./estate.js").Site;
   owned?: number[];
   lease?: import("./estate.js").Lease;
@@ -47,6 +52,7 @@ export type Player = typeof spawn & {
   path?: { x: number; z: number }[];
 };
 export type Intent =
+  | import("./street.js").Outdoor
   | import("./estate.js").Estate
   | import("./building.js").HallAction
   | import("./gear.js").EquipmentAction

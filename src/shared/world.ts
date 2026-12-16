@@ -9,6 +9,7 @@ import { things } from "./actions.js";
 import { validProject } from "./houses.js";
 import { entry, route, problem, validFinish } from "./flat.js";
 import { layout, walk, spawn, type Intent, type Player } from "./layout.js";
+import { outdoor, streetAction, type Outdoor } from "./street.js";
 export const room = {
   id: layout.id,
   lamp: "lamp.bedside",
@@ -33,6 +34,9 @@ export type LightChanged = {
   revision: number;
 };
 export type Command = SetLamp | (Intent & { revision: number });
+function isOutdoor(c: Command): c is Outdoor & { revision: number } {
+  return c.type === "visit" || outdoor.some((a) => a === c.type);
+}
 export type Reply =
   | { type: "neighbors"; list: Neighbor[]; floor: number }
   | { type: "snapshot"; state: State }
@@ -46,6 +50,14 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (
+      fields === 3 &&
+      c.type === "visit" &&
+      Number.isSafeInteger(c.site) &&
+      c.site >= 0
+    )
+      return c;
+    if (fields === 2 && outdoor.includes(c.type)) return c;
     if (
       fields === 5 &&
       c.type === "estate" &&
@@ -150,6 +162,12 @@ export function decide(
     const life = lifeAt(current.life, now);
     const p = { ...current, life };
     if (life.sleepUntil > now) return null;
+    if (isOutdoor(c)) {
+      const player = streetAction(p, c, now);
+      return player
+        ? { type: "playerChanged", revision: state.revision + 1, player }
+        : null;
+    }
     if (
       c.type === "exit" ||
       c.type === "enter" ||
@@ -249,6 +267,9 @@ export function decide(
         ...spawn,
         ...entry(c.plan, c.index),
         unit: p.unit,
+        parcel: p.parcel,
+        deliveries: p.deliveries,
+        tasted: p.tasted,
         name: p.name,
         gear: p.gear,
         shirt: p.shirt,

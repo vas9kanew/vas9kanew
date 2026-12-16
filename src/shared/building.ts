@@ -3,6 +3,7 @@ import { flat } from "./flat.js";
 import type { Player } from "./layout.js";
 import type { Look } from "./gear.js";
 
+import { onStreet, pavement } from "./street.js";
 export const levels = [1, 2, 3, 4];
 
 export const available = (p: Player) =>
@@ -57,7 +58,8 @@ export function transit(
     };
   }
   if (!p.hall) return;
-  if (detached(p.plan) && c.type !== "enter") return;
+  if (onStreet(p) ? c.type !== "wave" : detached(p.plan) && c.type !== "enter")
+    return;
   if (c.type === "wave") {
     if ((p.wave ?? 0) + 3000 > now) return;
     return { ...stationary, wave: now };
@@ -95,6 +97,7 @@ export function transit(
   };
 }
 export function hallRoute(p: Player, to: { x: number; z: number }) {
+  if (onStreet(p)) return pavement(p, to);
   if (Math.abs(to.x) > radius(p.plan) - 0.5 || Math.abs(to.z) > 1.5) return [];
   const x = Math.round(to.x * 2) / 2,
     z = Math.round(to.z * 2) / 2;
@@ -107,7 +110,7 @@ export function atDoor(p: Player) {
   return !p.hall && near(p, point.x, point.z);
 }
 export function ahead(p?: Player) {
-  if (!p?.unit || detached(p.plan)) return;
+  if (!p?.unit || onStreet(p) || detached(p.plan)) return;
   if (!p.hall) return residence(p).floor;
   if (near(p, 0))
     return (

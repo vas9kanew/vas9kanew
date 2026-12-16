@@ -6,7 +6,7 @@ import { doorstep, doorPositions } from "../shared/building.js";
 
 type Point = [number, number, number];
 // Both scales of the model use the same wall edges, including sloping bays.
-function model(
+export function model(
   plan: number,
   cut: boolean,
   levels: number,

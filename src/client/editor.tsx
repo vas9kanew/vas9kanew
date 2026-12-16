@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { houses, project, detached, blockPlan } from "../shared/houses.js";
 import { designs, upgrade, slot, type Estate } from "../shared/estate.js";
 import { flat, colors, names } from "../shared/flat.js";
+import { district } from "../shared/street.js";
 import { area } from "../shared/building.js";
 import type { Player } from "../shared/layout.js";
 import { Exterior } from "./exterior.js";
@@ -113,7 +114,13 @@ export function Editor({
           <div>
             <small>
               {site
-                ? t("УЧАСТОК", "SITE") + " №" + site.id
+                ? t("ЛИПОВАЯ", "LINDEN") +
+                  " " +
+                  district(site.id) +
+                  " · " +
+                  t("УЧАСТОК", "SITE") +
+                  " №" +
+                  site.id
                 : t("АРХИТЕКТУРА", "ARCHITECTURE")}
             </small>
             <h2>{site ? house[lang] : t("Проекты домов", "House plans")}</h2>

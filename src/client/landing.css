@@ -138,3 +138,28 @@ button.exit-flat.stairs {
 .levels button {
   padding: 0 2px;
 }
+.hall-panel button.outside {
+  background: #ffcf7e;
+}
+.street .hall-row button {
+  padding: 0 6px;
+  font-size: 13px;
+}
+.street .hall-row button:nth-child(2) {
+  flex: 1.32;
+}
+.street .hall-panel button:disabled {
+  opacity: 0.68;
+}
+.street .landing-info {
+  font-size: 12px;
+}
+.street select {
+  max-width: 88px;
+  color: #ffda9d;
+  background: #ffffff16;
+  border: none;
+  border-radius: 10px;
+  padding: 5px;
+  font-size: 13px;
+}

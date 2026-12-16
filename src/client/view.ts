@@ -1,3 +1,5 @@
+import { street } from "./street.js";
+import { onStreet } from "../shared/street.js";
 import { isStudio } from "../shared/houses.js";
 import { building } from "./beyond.js";
 import { rideMs } from "../shared/building.js";
@@ -108,6 +110,7 @@ export function view(
     x = 0,
     z = 0;
   const block = building(scene);
+  let outside: ReturnType<typeof street> | undefined;
   let layers: ReturnType<typeof block.mount>;
   const localEye = new T.Camera();
   let glide:
@@ -242,23 +245,25 @@ export function view(
         }
         previous = now;
         if (model) {
-          if (model.fadeLamps(now)) draw();
-          model.slide(x, z);
-          model.cut(camera, [
-            controls.target,
-            new T.Vector3(x, 0.7, z),
-            controls.target
-              .clone()
-              .setY(0.15)
-              .add(
-                camera.position
-                  .clone()
-                  .sub(controls.target)
-                  .setY(0)
-                  .normalize()
-                  .multiplyScalar(1.05),
-              ),
-          ]);
+          if (!outside) {
+            if (model.fadeLamps(now)) draw();
+            model.slide(x, z);
+            model.cut(camera, [
+              controls.target,
+              new T.Vector3(x, 0.7, z),
+              controls.target
+                .clone()
+                .setY(0.15)
+                .add(
+                  camera.position
+                    .clone()
+                    .sub(controls.target)
+                    .setY(0)
+                    .normalize()
+                    .multiplyScalar(1.05),
+                ),
+            ]);
+          }
           if (scene.fog instanceof T.Fog) {
             scene.fog.near = camera.position.distanceTo(controls.target) + 12;
             scene.fog.far = scene.fog.near + 50;
@@ -306,7 +311,15 @@ export function view(
         draw();
         return;
       }
-      if (current.hall) focus(hallwayTarget(a), overview ? -0.18 : b, 0.88);
+      if (outside) {
+        focus(a, b - 1, 1);
+        if (Math.abs(sun.target.position.x - a) > 5) {
+          sun.target.position.x = a;
+          sun.position.copy(sun.target.position).add(offset);
+          renderer.shadowMap.needsUpdate = true;
+        }
+      } else if (current.hall)
+        focus(hallwayTarget(a), overview ? -0.18 : b, 0.88);
       else if (!trial && !overview) focus(x, z, 0.66);
       draw();
     },
@@ -316,6 +329,27 @@ export function view(
   function reset() {
     reveal = 0;
     if (!model) return;
+    controls.minPolarAngle = outside ? 0.18 : 0.08;
+    controls.maxPolarAngle = outside ? 1.14 : 1.39;
+    if (outside) {
+      controls.target.set(x, 1, z - 1);
+      controls.maxDistance = 52;
+      camera.position
+        .copy(controls.target)
+        .add(
+          overview
+            ? new T.Vector3(6, 15, 19).multiplyScalar(
+                Math.min(1.52, Math.max(1, 0.72 / camera.aspect)),
+              )
+            : new T.Vector3(1.6, 5.1, 7),
+        );
+      sun.target.position.set(x, 0, 0);
+      sun.position.copy(sun.target.position).add(offset);
+      renderer.shadowMap.needsUpdate = true;
+      controls.update();
+      draw();
+      return;
+    }
     const xs = model.cells.map((c) => c.x),
       zs = model.cells.flatMap((c) => [c.z, c.z - Math.max(c.left, c.right)]);
     const mid = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2;
@@ -392,6 +426,10 @@ export function view(
       new T.Plane(new T.Vector3(0, 1, 0), 0),
       new T.Vector3(),
     );
+    if (outside) {
+      if (hit) activate({ type: "walk", x: hit.x, z: hit.z });
+      return;
+    }
     const doors = doorPositions(current.plan),
       span = radius(current.plan);
     if (hit && current.unit) {
@@ -565,6 +603,8 @@ export function view(
       const next = p?.hall ? -10 - p.hall.floor : (p?.plan ?? 0),
         changed = next !== id;
       const version = [
+        p?.visiting,
+        JSON.stringify(p?.street),
         p?.upstairs,
         JSON.stringify(p?.lease),
         p?.unit,
@@ -590,9 +630,16 @@ export function view(
           };
           controls.enabled = false;
         }
-        if (changed && !pass) visitorsHere([]);
+        if ((changed && !pass) || p?.visiting !== current.visiting)
+          visitorsHere([]);
         layers = block.mount(p ?? { ...spawn, plan: 0 });
-        model = p?.hall ? layers.landing! : layers.room;
+        outside?.dispose();
+        outside = undefined;
+        if (p && onStreet(p)) {
+          outside = street(p);
+          scene.add(outside.root);
+        }
+        model = p?.hall && !outside ? layers.landing! : layers.room;
         crowd.position.copy(layers.landing?.root.position ?? new T.Vector3());
         model.skyline(windows);
         id = next;
@@ -601,7 +648,7 @@ export function view(
       }
       current = p?.plan === undefined ? { ...spawn, x: 0, z: 0, plan: 0 } : p;
 
-      model.apply(current.used ?? {}, on, current.x, current.z);
+      if (!outside) model.apply(current.used ?? {}, on, current.x, current.z);
       draw();
       if (pass && p) {
         reveal = 0;
