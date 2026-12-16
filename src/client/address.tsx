@@ -160,6 +160,14 @@ export function Address({
             </span>
             <b>{bill.total} ●</b>
           </div>
+          {rented && (
+            <p>
+              {t(
+                "Платёж за услуги финансирует ремонт. Биржа труда → Городские службы.",
+                "Utilities fund repairs. Job board → City services.",
+              )}
+            </p>
+          )}
           {!rented ? (
             <p>
               {returned

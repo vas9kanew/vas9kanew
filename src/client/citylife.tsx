@@ -20,6 +20,7 @@ const time = (v: number) =>
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 export function CityLife({
+  homes,
   p,
   ru,
   now,
@@ -28,6 +29,7 @@ export function CityLife({
   suggest,
   busy,
 }: {
+  homes?: boolean;
   p: Player;
   ru: boolean;
   now: number;
@@ -37,7 +39,9 @@ export function CityLife({
   busy: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [tab, showTab] = useState<"people" | "shop" | "homes">("people");
+  const [tab, showTab] = useState<"people" | "shop" | "homes">(
+    homes ? "homes" : "people",
+  );
   const [index, select] = useState(0);
   useEffect(() => {
     ref.current?.showModal();

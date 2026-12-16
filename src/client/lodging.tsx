@@ -254,7 +254,8 @@ export function PersonalBed({
     active = q.pass > now,
     beds = housing(p).beds;
   const [confirm, set] = useState(false);
-  const locked = m.duty || p.haul?.clone || p.production?.clone;
+  const locked =
+    p.repair?.clone || m.duty || p.haul?.clone || p.production?.clone;
   const room = m.duty ? m.duty.room : q.room;
   return (
     <details className="personal22">

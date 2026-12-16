@@ -59,7 +59,11 @@ export async function startBatch(
     auto = goods === undefined;
   if (
     clone &&
-    (!m?.trainedAt || m.trainedAt > now || m.duty || !!m.auto !== auto)
+    (p.repair?.clone ||
+      !m?.trainedAt ||
+      m.trainedAt > now ||
+      m.duty ||
+      !!m.auto !== auto)
   )
     return;
   const hub = Math.ceil(homeRoad(p) / 3) * 3;

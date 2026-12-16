@@ -142,15 +142,17 @@ export function Team({
             {m ? (
               <>
                 <b>
-                  {p.production?.clone
-                    ? t("Оператор", "Operator")
-                    : p.haul?.clone
-                      ? t("Курьер", "Courier")
-                      : m.experience >= 2
-                        ? t("Кассир", "Cashier")
-                        : m.trainedAt && now >= m.trainedAt
-                          ? t("Упаковщик", "Packer")
-                          : t("Стажёр", "Trainee")}
+                  {p.repair?.clone
+                    ? t("Мастер", "Technician")
+                    : p.production?.clone
+                      ? t("Оператор", "Operator")
+                      : p.haul?.clone
+                        ? t("Курьер", "Courier")
+                        : m.experience >= 2
+                          ? t("Кассир", "Cashier")
+                          : m.trainedAt && now >= m.trainedAt
+                            ? t("Упаковщик", "Packer")
+                            : t("Стажёр", "Trainee")}
                 </b>
                 <p>
                   {t("Смен", "Shifts")} · {m.experience}
@@ -195,8 +197,8 @@ export function Team({
                     (m.spent ?? 0) +
                     " 🪙"
                   : t(
-                      "До 3 рейсов или смен за сутки, даже офлайн. Сначала рейсы, затем цеха, потом лавка. Расходы только в лавке. Обед из холодильника или покупка до 6 монет. Общежитие до 3 монет за смену. Доход поступает автоматически.",
-                      "Up to 3 jobs per game day, even offline. Deliveries, then plants, then shop shifts. Shop costs only: One meal from home or up to 6 coins at the shop. Lodging up to 3 per shift. Automatic payout.",
+                      "До 3 рейсов или смен за сутки, даже офлайн. Сначала рейсы, затем цеха, потом лавка. Если смена недоступна, клон ищет ремонт в домашнем квартале. Расходы только в лавке. Обед из холодильника или покупка до 6 монет. Общежитие до 3 монет за смену. Доход поступает автоматически.",
+                      "Up to 3 jobs per game day, even offline. Deliveries, then plants, then shop shifts. If unavailable, look for local repairs. Shop costs only: One meal from home or up to 6 coins at the shop. Lodging up to 3 per shift. Automatic payout.",
                     )}
               </p>
               <button
@@ -237,6 +239,15 @@ export function Team({
                 {t("Пригласить", "Invite")}
               </button>
             </>
+          ) : p.repair?.clone ? (
+            <div className="team-card">
+              <b>
+                {t("Ремонт", "Repair")} №{p.repair.id}
+              </b>
+              <p>
+                {seconds(p.repair.end)} · +{p.repair.wage} 🪙
+              </p>
+            </div>
           ) : p.production?.clone ? (
             <>
               <h3>

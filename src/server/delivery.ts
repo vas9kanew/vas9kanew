@@ -41,7 +41,11 @@ export async function dispatch(
     auto = id === undefined;
   if (
     clone &&
-    (!m?.trainedAt || m.trainedAt > now || m.duty || auto !== !!m.auto)
+    (p.repair?.clone ||
+      !m?.trainedAt ||
+      m.trainedAt > now ||
+      m.duty ||
+      auto !== !!m.auto)
   )
     return;
   const hub = Math.ceil(homeRoad(p) / 3) * 3;

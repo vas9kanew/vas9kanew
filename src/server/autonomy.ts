@@ -1,6 +1,7 @@
 import { pricing, checkout } from "./retail.js";
 import { marketRow } from "./stock.js";
 import { startBatch } from "./production.js";
+import { claim } from "./services.js";
 import { dispatch } from "./delivery.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
@@ -24,6 +25,7 @@ export async function automatic(db: PoolClient, state: State, now: number) {
     reason: NonNullable<Member["auto"]>["reason"],
     next = now + 30000,
   ) => ({ ...p, member: { ...m, auto: { next, reason } } });
+  if (p.repair?.clone) return wait(undefined, p.repair.end);
   if (p.production?.clone) return wait(undefined, p.production.end);
   if (p.haul?.clone) return wait(undefined, p.haul.end);
   if (m.duty) {
@@ -52,7 +54,9 @@ export async function automatic(db: PoolClient, state: State, now: number) {
     rent = !!fee,
     stock = pantry(p),
     road = homeRoad(p);
-  if (wallet(p) < fee) return wait("fund");
+  const fallback = async (reason: "work" | "fund" | "food") =>
+    (await claim(db, p, now, true)) ?? wait(reason);
+  if (wallet(p) < fee) return fallback("fund");
   let food = products.find((id) => stock[id] > 0);
   let price = 0;
   let shelf: Stock | undefined;
@@ -66,7 +70,7 @@ export async function automatic(db: PoolClient, state: State, now: number) {
       (id) =>
         shelf![id] > 0 && prices[id] <= 6 && prices[id] + fee <= wallet(p),
     );
-    if (!food) return wait(wallet(p) < fee + 4 ? "fund" : "food");
+    if (!food) return fallback(wallet(p) < fee + 4 ? "fund" : "food");
     price = prices[food];
     stock[food]++;
   }
@@ -104,5 +108,5 @@ export async function automatic(db: PoolClient, state: State, now: number) {
     worker.auto = { next: doneAt(worker.duty) };
     return out;
   }
-  return wait("work");
+  return fallback("work");
 }

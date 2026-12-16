@@ -58,6 +58,7 @@ export async function team(
   if (c.action === "lodge") {
     if (
       member.duty ||
+      p.repair?.clone ||
       p.haul?.clone ||
       p.production?.clone ||
       (member.passUntil ?? 0) > now
@@ -92,7 +93,7 @@ export async function team(
     };
     return event;
   }
-  if (p.haul?.clone || p.production?.clone) return null;
+  if (p.repair?.clone || p.haul?.clone || p.production?.clone) return null;
   if (member.auto && !internal) return null;
   if (c.action === "train") {
     if (member.trainedAt) return null;

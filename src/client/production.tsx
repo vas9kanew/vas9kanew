@@ -86,7 +86,12 @@ export function Production({
     spec = recipes[g];
   if (!x) return null;
   const name = foods[spec.food][ru ? "ru" : "en"],
-    canSend = m?.trainedAt && m.trainedAt <= now && !m.duty && !m.auto;
+    canSend =
+      !p.repair?.clone &&
+      m?.trainedAt &&
+      m.trainedAt <= now &&
+      !m.duty &&
+      !m.auto;
   const seconds = (end: number) =>
     Math.max(0, Math.ceil((end - now) / 1000)) + t(" с", " s");
   const local = d?.loads.find((load) => load.goods === g);

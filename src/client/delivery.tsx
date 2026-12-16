@@ -78,7 +78,12 @@ export function Deliveries({
       </small>
     </>
   );
-  const canSend = m?.trainedAt && m.trainedAt <= now && !m.duty && !m.auto;
+  const canSend =
+    !p.repair?.clone &&
+    m?.trainedAt &&
+    m.trainedAt <= now &&
+    !m.duty &&
+    !m.auto;
   const courier = (clone: boolean) => (clone ? m?.name : t("Вы", "You"));
   return (
     <>

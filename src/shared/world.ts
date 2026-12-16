@@ -74,6 +74,16 @@ export function parseCommand(raw: string): Command | null {
     )
       return c;
     if (fields === 2 && c.type === "census") return c;
+    if (fields === 2 && c.type === "services") return c;
+    if (
+      fields === 4 &&
+      c.type === "repair" &&
+      typeof c.clone === "boolean" &&
+      Number.isInteger(c.id) &&
+      c.id > 0 &&
+      c.id <= 2147483647
+    )
+      return c;
     if (fields === 2 && c.type === "exchange") return c;
     if (fields === 5 && c.type === "commute" && validCommute(c)) return c;
     if (c.type === "team" && validTeam(c, fields)) return c;
@@ -231,6 +241,8 @@ export function decide(
     c.type === "freight" ||
     c.type === "census" ||
     c.type === "recommend" ||
+    c.type === "services" ||
+    c.type === "repair" ||
     c.type === "exchange" ||
     c.type === "commute" ||
     c.type === "team" ||
@@ -375,6 +387,10 @@ export function decide(
         ...entry(c.plan, c.index),
         unit: p.unit,
         member: p.member,
+        repair: p.repair,
+        repairReceipt: p.repairReceipt,
+        production: p.production,
+        haul: p.haul,
         car: p.car,
         career: p.career,
         completed: p.completed,

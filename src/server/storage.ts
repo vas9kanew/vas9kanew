@@ -23,6 +23,7 @@ import { automatic } from "./autonomy.js";
 import { recommend, vacancies } from "./lodging.js";
 import { cityStep, settleBlock, report } from "./citizens.js";
 import { retailReport } from "./retail.js";
+import { serviceSchema, services, completeRepair } from "./services.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -90,6 +91,7 @@ const migrations = [
   `ALTER TABLE city_clones ADD COLUMN resident serial UNIQUE, ADD COLUMN rent_due bigint;
  CREATE INDEX resident_schedule ON city_clones (LEAST(due,rent_due),home,room);
  DROP INDEX city_due;`,
+  serviceSchema,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -293,17 +295,19 @@ export function storage(connectionString: string) {
         const update = await transaction(async (db) => {
           const row = (
             await db.query<State & { owner: string }>(
-              `SELECT owner_hash AS owner,revision,light,player FROM rooms WHERE LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint) <= $1 ORDER BY LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint) LIMIT 1 FOR UPDATE SKIP LOCKED`,
+              `SELECT owner_hash AS owner,revision,light,player FROM rooms WHERE LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint,(player#>>'{repair,end}')::bigint) <= $1 ORDER BY LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint,(player#>>'{repair,end}')::bigint) LIMIT 1 FOR UPDATE SKIP LOCKED`,
               [now],
             )
           ).rows[0];
           if (!row) return;
           const player =
-            row.player?.haul && row.player.haul.end <= now
-              ? await arrive(db, row.player, now)
-              : row.player?.production && row.player.production.end <= now
-                ? await finishBatch(db, row.player, now)
-                : await automatic(db, row, now);
+            row.player?.repair && row.player.repair.end <= now
+              ? await completeRepair(db, row.player, now)
+              : row.player?.haul && row.player.haul.end <= now
+                ? await arrive(db, row.player, now)
+                : row.player?.production && row.player.production.end <= now
+                  ? await finishBatch(db, row.player, now)
+                  : await automatic(db, row, now);
           if (!player) return;
           const revision = row.revision + 1;
           await db.query(
@@ -355,6 +359,12 @@ export function storage(connectionString: string) {
           !(c.type === "freight" && c.action === "view")
         )
           return { state, event: null };
+        if (
+          state.player?.repair &&
+          !state.player.repair.clone &&
+          c.type !== "services"
+        )
+          return { state, event: null };
         if (state.player?.shift && c.type !== "finishShift")
           return { state, event: null };
         if (
@@ -377,54 +387,56 @@ export function storage(connectionString: string) {
         }
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "freight"
-            ? await freight(db, state, c)
-            : census
-              ? {
-                  type: "playerChanged" as const,
-                  revision: state.revision + 1,
-                  player: {
-                    ...state.player!,
-                    recommendation: recommendation?.outcome,
-                    vacantStudios: await vacancies(
-                      db,
-                      roadNumber(state.player!),
-                    ),
-                    citizens: await report(db, roadNumber(state.player!)),
-                    retail:
-                      recommendation?.retail ??
-                      (await retailReport(
+          c.type === "services" || c.type === "repair"
+            ? await services(db, state, c)
+            : c.type === "freight"
+              ? await freight(db, state, c)
+              : census
+                ? {
+                    type: "playerChanged" as const,
+                    revision: state.revision + 1,
+                    player: {
+                      ...state.player!,
+                      recommendation: recommendation?.outcome,
+                      vacantStudios: await vacancies(
                         db,
                         roadNumber(state.player!),
-                        Date.now(),
-                      )),
-                  },
-                }
-              : c.type === "exchange" || c.type === "commute"
-                ? await exchange(db, state, c)
-                : c.type === "team"
-                  ? await team(db, state, c)
-                  : c.type === "kitchen"
-                    ? await kitchen(db, state, c)
-                    : c.type === "vacancies" ||
-                        c.type === "startShift" ||
-                        c.type === "finishShift"
-                      ? await work(db, state, c)
-                      : c.type === "buy" || c.type === "browse"
-                        ? await trade(db, state, c)
-                        : c.type === "plan"
-                          ? null
-                          : c.type === "estate"
-                            ? await manage(db, state, c)
-                            : decide(
-                                first && state.player
-                                  ? {
-                                      ...state,
-                                      player: { ...state.player, unit: 1 },
-                                    }
-                                  : state,
-                                c,
-                              );
+                      ),
+                      citizens: await report(db, roadNumber(state.player!)),
+                      retail:
+                        recommendation?.retail ??
+                        (await retailReport(
+                          db,
+                          roadNumber(state.player!),
+                          Date.now(),
+                        )),
+                    },
+                  }
+                : c.type === "exchange" || c.type === "commute"
+                  ? await exchange(db, state, c)
+                  : c.type === "team"
+                    ? await team(db, state, c)
+                    : c.type === "kitchen"
+                      ? await kitchen(db, state, c)
+                      : c.type === "vacancies" ||
+                          c.type === "startShift" ||
+                          c.type === "finishShift"
+                        ? await work(db, state, c)
+                        : c.type === "buy" || c.type === "browse"
+                          ? await trade(db, state, c)
+                          : c.type === "plan"
+                            ? null
+                            : c.type === "estate"
+                              ? await manage(db, state, c)
+                              : decide(
+                                  first && state.player
+                                    ? {
+                                        ...state,
+                                        player: { ...state.player, unit: 1 },
+                                      }
+                                    : state,
+                                  c,
+                                );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))
@@ -493,7 +505,11 @@ export function storage(connectionString: string) {
             owner,
             next.light,
             next.revision,
-            census ? state.player : next.player,
+            census
+              ? state.player
+              : next.player?.services
+                ? { ...next.player, services: undefined }
+                : next.player,
           ],
         );
         return { state: next, event };

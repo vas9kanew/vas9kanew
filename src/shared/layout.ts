@@ -37,6 +37,9 @@ export type Player = typeof spawn & {
   car?: number;
   trip?: import("./travel.js").Trip;
   coins?: number;
+  services?: import("./services.js").ServiceBoard;
+  repair?: import("./services.js").Repair;
+  repairReceipt?: import("./services.js").Repair;
   exchange?: import("./exchange.js").Exchange;
   production?: import("./production.js").Production;
   productionReceipt?: import("./production.js").Production;
@@ -86,6 +89,7 @@ export type Intent =
   | import("./lodging.js").Recommendation
   | import("./freight.js").Freight
   | { type: "census" }
+  | import("./services.js").ServiceCommand
   | import("./exchange.js").ExchangeCommand
   | import("./team.js").TeamCommand
   | import("./kitchen.js").Kitchen

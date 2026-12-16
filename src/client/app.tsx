@@ -108,9 +108,9 @@ function App({
       () => {},
     );
   const [savedJob, saveJob] = useState<Selection>();
-  const [exchange, showExchange] = useState(false);
+  const [exchange, showExchange] = useState<boolean | "services">(false);
   const [yard, showYard] = useState(false);
-  const [city, showCity] = useState(false);
+  const [city, showCity] = useState<boolean | "housing">(false);
   const [team, showTeam] = useState(false);
   const [mail, mailbox] = useState(false);
   const requestedSite = useRef(0);
@@ -348,6 +348,8 @@ function App({
           (state.player?.production && !state.player.production.clone)
         )
           showYard(true);
+        if (state.player?.repair && !state.player.repair.clone)
+          showExchange(true);
         updateResident(
           state.player?.plan === undefined
             ? { x: 0, z: 0, shirt: state.player?.shirt ?? 0, until: 0, plan: 0 }
@@ -792,6 +794,11 @@ function App({
       )}
       {exchange && (
         <Exchange
+          serviceTab={exchange === "services"}
+          housing={() => {
+            showExchange(false);
+            showCity("housing");
+          }}
           p={resident}
           ru={ru}
           now={now}
@@ -820,11 +827,15 @@ function App({
       )}
       {city && (
         <CityLife
+          homes={city === "housing"}
           p={resident}
           ru={ru}
           now={now}
           busy={effectiveBusy || !!status}
-          close={() => showCity(false)}
+          close={() => {
+            if (city === "housing") showExchange("services");
+            showCity(false);
+          }}
           suggest={(road, room) =>
             act.current({ type: "recommend", road, room })
           }
@@ -1012,7 +1023,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.22</small>
+        <small>First Light · 0.0.23</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

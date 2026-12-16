@@ -1,0 +1,147 @@
+.hiring .job-tabs,
+.repair-actions,
+.repair-terms,
+.service-banner,
+.hiring .repair-entry {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.hiring .job-tabs {
+  background: #174f4a;
+  padding: 0 12px 10px;
+}
+.hiring .job-tabs button {
+  flex: 1;
+  color: #fff8e8;
+  background: #ffffff18;
+  min-height: 39px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+.hiring .job-tabs button + button {
+  flex: 1.85;
+}
+.hiring .job-tabs button[aria-pressed="true"] {
+  background: #ffdd96;
+  color: #4a2d1a;
+}
+.service-banner {
+  background: #1d6057;
+  border-radius: 17px;
+  color: #fff3d8;
+  padding: 12px 8px 12px 15px;
+}
+.service-list small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.service-banner strong {
+  font: bold 26px Georgia;
+  color: #ffda84;
+  display: block;
+  margin: 4px 0;
+}
+.service-banner span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.hiring .service-house {
+  width: 40%;
+  height: auto;
+  stroke: none;
+}
+.repair-active,
+.repair-pick,
+.repair-empty {
+  background: #fffdf5;
+  padding: 14px;
+  border: 1px solid #e5cfac;
+  margin-top: 10px;
+  border-radius: 17px;
+}
+.service-list strong {
+  display: block;
+}
+.repair-pick strong,
+.repair-active strong,
+.repair-empty strong {
+  font: 22px Georgia;
+  margin: 4px 0 9px;
+}
+.repair-terms {
+  font-size: 14px;
+  color: #176259;
+  margin-bottom: 12px;
+}
+.repair-terms b {
+  font-size: 18px;
+}
+.hiring .repair-actions button {
+  flex: 1;
+  line-height: 1.2;
+}
+.hiring .repair-actions button:first-child {
+  color: white;
+  background: #196455;
+}
+.repair-active progress {
+  width: 100%;
+  accent-color: #238361;
+  display: block;
+  margin: 9px 0;
+  height: 14px;
+}
+.hiring .repair-entry {
+  margin: 6px 0;
+  background: #fffbef;
+  border: 1px solid #e4cead;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.hiring .repair-entry[aria-pressed="true"] {
+  background: #ffebbf;
+  border-color: #bd7e34;
+}
+.repair-entry b {
+  white-space: nowrap;
+  color: #175b52;
+}
+.service-list h3 {
+  font-size: 14px;
+  margin: 16px 0 8px;
+}
+.service-list p {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #68503e;
+  margin: 9px 0 0;
+}
+.repair-paid {
+  background: #d5ead0;
+  color: #1a5442;
+  border-radius: 13px;
+  margin-top: 10px;
+  padding: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .service-house .fixing path {
+    transform-origin: 20px 22px;
+    animation: fixturn 0.85s ease-in-out infinite alternate;
+  }
+}
+@keyframes fixturn {
+  to {
+    transform: rotate(-32deg);
+  }
+}
+.hiring .repair-empty button {
+  margin-top: 12px;
+  width: 100%;
+  background: #1c645a;
+  color: white;
+}
