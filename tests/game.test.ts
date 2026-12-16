@@ -380,7 +380,7 @@ test("meals and sleep are checked by proximity and survive a snapshot", () => {
     now,
   );
   if (meal?.type !== "playerChanged") throw Error("Meal rejected");
-  expect(meal.player.life?.hunger).toBe(9);
+  expect(meal.player.life?.hunger).toBe(39);
   const bedroom = approach(player, bed.key)!;
   const afterMeal = {
     ...state,
@@ -416,7 +416,7 @@ test("vitamin gaps reduce mood and the satiety gained from a meal", () => {
   const nutrition = initialNutrition();
   nutrition.nutrients.D = 0;
   const first = meal(nutrition, "seaweed");
-  expect(first.satiety).toBeLessThan(25);
+  expect(first.calories).toBeLessThan(250);
   expect(mood(first.nutrition, 20, 80).deficit).toEqual(["D"]);
   const balanced = meal(first.nutrition, "omelette");
   expect(mood(balanced.nutrition, 20, 80).value).toBeGreaterThan(
@@ -443,4 +443,39 @@ test("mood has a comfort range and still accounts for diet", () => {
   expect(mood(n, 11, 60).value).toBeLessThan(100);
   n.nutrients.A = 0;
   expect(mood(n, 11, 80).value).toBe(88);
+});
+
+test("old saves, one game day and upgraded calorie capacity", () => {
+  const full = { ...lifeAt(undefined, 0), hunger: 0, calories: undefined };
+  expect(lifeAt(full, 0).calories).toBe(10000);
+  const next = lifeAt(full, 1440000);
+  expect(next.calories).toBeCloseTo(6000);
+  expect(next.hunger).toBeCloseTo(40);
+  const upgraded = lifeAt({ ...next, capacityBonus: 2000 }, next.at);
+  expect(upgraded.hunger).toBe(50);
+  expect(lifeAt(upgraded, 2880000).calories).toBeCloseTo(2000);
+});
+test("full heroes can keep eating for vitamins without exceeding the cap", () => {
+  const initial = { ...spawn, plan: 0, x: 0, z: 0, until: 0 };
+  const fridge = things(initial).find((o) => o.kind === "fridge")!;
+  const life = lifeAt(undefined, 0);
+  life.nutrition.nutrients.C = 0;
+  let player: import("../src/shared/layout.js").Player = {
+    ...initial,
+    ...approach(initial, fridge.key),
+    life: { ...life, calories: 10000, hunger: 0 },
+  };
+  for (let revision = 0; revision < 4; revision++) {
+    const result = decide(
+      { light: true, revision, player },
+      { type: "eat", key: fridge.key, food: "berries", revision },
+      0,
+    );
+    if (result?.type !== "playerChanged") throw Error("Rejected meal");
+    player = result.player;
+    expect(player.life?.calories).toBe(10000);
+    expect(player.life?.nutrition?.nutrients.C).toBe(
+      Math.min(100, 42 * (revision + 1)),
+    );
+  }
 });

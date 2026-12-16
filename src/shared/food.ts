@@ -7,37 +7,37 @@ export const foods = {
     ru: "Салат из водорослей",
     en: "Seaweed salad",
     vitamins: ["A", "C", "E"],
-    satiety: 25,
+    calories: 250,
   },
   oats: {
     ru: "Овсяная каша",
     en: "Oatmeal",
     vitamins: ["B", "E"],
-    satiety: 35,
+    calories: 550,
   },
   omelette: {
     ru: "Омлет",
     en: "Omelette",
     vitamins: ["A", "B", "D"],
-    satiety: 36,
+    calories: 600,
   },
-  berries: { ru: "Ягоды", en: "Berries", vitamins: ["C"], satiety: 18 },
+  berries: { ru: "Ягоды", en: "Berries", vitamins: ["C"], calories: 180 },
   fish: {
     ru: "Рыба с рисом",
     en: "Fish with rice",
     vitamins: ["B", "D"],
-    satiety: 44,
+    calories: 850,
   },
   vegetables: {
     ru: "Овощное рагу",
     en: "Vegetable stew",
     vitamins: ["A", "C"],
-    satiety: 39,
+    calories: 440,
   },
-  nuts: { ru: "Орехи", en: "Nuts", vitamins: ["B", "E"], satiety: 26 },
+  nuts: { ru: "Орехи", en: "Nuts", vitamins: ["B", "E"], calories: 330 },
 } satisfies Record<
   string,
-  { ru: string; en: string; vitamins: Vitamin[]; satiety: number }
+  { ru: string; en: string; vitamins: Vitamin[]; calories: number }
 >;
 export type Food = keyof typeof foods;
 export function isFood(id: unknown): id is Food {
@@ -81,8 +81,8 @@ export function meal(n: Nutrition, id: Food) {
   const nutrition = { ...n, nutrients, recent };
   return {
     nutrition,
-    satiety: Math.round(
-      dish.satiety * (1 - 0.09 * missingVitamins(nutrition).length),
+    calories: Math.round(
+      dish.calories * (1 - 0.09 * missingVitamins(nutrition).length),
     ),
   };
 }

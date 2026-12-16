@@ -6,7 +6,7 @@ import {
   vitaminNames,
   type Food,
 } from "../shared/food.js";
-import { gameTime, lifeAt } from "../shared/life.js";
+import { capacity, gameTime, lifeAt } from "../shared/life.js";
 import { actions, things } from "../shared/actions.js";
 import { Decorator } from "./decor.js";
 import { type Player } from "../shared/layout.js";
@@ -345,7 +345,8 @@ function App() {
         <Fridge
           ru={ru}
           nutrition={life.nutrition}
-          hunger={life.hunger}
+          calories={life.calories}
+          limit={capacity(life)}
           busy={effectiveBusy}
           close={() => {
             openFridge(null);

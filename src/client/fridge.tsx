@@ -1,3 +1,4 @@
+import { dailyCalories } from "../shared/life.js";
 import { Dish } from "./dish.js";
 import React, { useEffect, useRef } from "react";
 import {
@@ -15,21 +16,27 @@ const productIds = Object.keys(foods) as Food[];
 export function Fridge({
   ru,
   nutrition,
-  hunger,
+  calories,
+  limit,
   busy,
   eat,
   close,
 }: {
   ru: boolean;
   nutrition: Nutrition;
-  hunger: number;
+  calories: number;
+  limit: number;
   busy: boolean;
   eat: (food: Food) => void;
   close: () => void;
 }) {
   const needs = vitaminNeeds(nutrition.activity);
   const missing = missingVitamins(nutrition);
-  const satiety = Math.round(100 - hunger);
+  const satiety = Math.round((100 * calories) / limit);
+  const format = new Intl.NumberFormat(ru ? "ru-RU" : "en-US", {
+    maximumFractionDigits: 0,
+  });
+  const unit = ru ? "ккал" : "kcal";
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -61,6 +68,14 @@ export function Fridge({
             <i style={{ width: satiety + "%" }} />
           </div>
           <b>{satiety}%</b>
+        </div>
+        <div className="calorie-line">
+          <span>
+            {format.format(calories)} / {format.format(limit)} {unit}
+          </span>
+          <span>
+            {format.format(dailyCalories)} {ru ? "ккал/сутки" : "kcal/day"}
+          </span>
         </div>
         <div className="vitamins">
           {vitamins.map((v) => {
@@ -97,27 +112,24 @@ export function Fridge({
       <div className="dish-heading">
         <h3>{ru ? "Блюда" : "Meals"}</h3>
         <span>
-          {hunger < 15
+          {satiety === 100
             ? ru
-              ? "Герой уже сыт"
-              : "Already full"
+              ? "Можно пополнить витамины"
+              : "You can top up vitamins"
             : ru
-              ? "Прибавка к сытости"
-              : "Satiety gain"}
+              ? "Ккал за порцию"
+              : "Kcal per serving"}
         </span>
       </div>
       <div className="fridge-products">
         {productIds.map((id) => {
           const product = foods[id];
-          const gain = Math.min(
-            Math.round(hunger),
-            meal(nutrition, id).satiety,
-          );
+          const gain = meal(nutrition, id).calories;
           return (
             <button
               key={id}
               type="button"
-              disabled={busy || hunger < 15}
+              disabled={busy}
               onClick={() => eat(id)}
             >
               <Dish id={id} />
@@ -131,7 +143,9 @@ export function Fridge({
                   ))}
                 </div>
               </div>
-              <b className="gain">+{gain}%</b>
+              <b className="gain">
+                {gain} {unit}
+              </b>
             </button>
           );
         })}

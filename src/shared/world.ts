@@ -1,5 +1,5 @@
 import { isFood, meal } from "./food.js";
-import { lifeAt, sleepDuration } from "./life.js";
+import { reserve, lifeAt, sleepDuration } from "./life.js";
 import { flat, fits, rect } from "./flat.js";
 import { things } from "./actions.js";
 import { count, entry, route, problem, validFinish } from "./flat.js";
@@ -126,7 +126,7 @@ export function decide(
           path: undefined,
         };
       } else if (c.type === "eat") {
-        if (target.kind !== "fridge" || life.hunger < 15) return null;
+        if (target.kind !== "fridge") return null;
         if (!isFood(c.food)) return null;
         const dish = meal(life.nutrition, c.food);
         player = {
@@ -134,7 +134,7 @@ export function decide(
           life: {
             ...life,
             nutrition: dish.nutrition,
-            hunger: Math.max(0, life.hunger - dish.satiety),
+            ...reserve(life, life.calories + dish.calories),
             health: Math.min(100, life.health + 8),
             ate: true,
           },
