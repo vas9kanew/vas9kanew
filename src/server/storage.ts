@@ -24,6 +24,8 @@ import { recommend, vacancies } from "./lodging.js";
 import { cityStep, settleBlock, report } from "./citizens.js";
 import { retailReport } from "./retail.js";
 import { serviceSchema, services, completeRepair } from "./services.js";
+import { balanceReport, review, reserveSchema } from "./balance/index.js";
+
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -92,6 +94,7 @@ const migrations = [
  CREATE INDEX resident_schedule ON city_clones (LEAST(due,rent_due),home,room);
  DROP INDEX city_due;`,
   serviceSchema,
+  reserveSchema,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -288,6 +291,7 @@ export function storage(connectionString: string) {
         )
       ).rows[0];
     },
+    review: (now = Date.now()) => transaction((db) => review(db, now)),
     async advance(now = Date.now()) {
       const changed: { owner: string; state: State }[] = [];
       const limit = 32;
@@ -338,6 +342,7 @@ export function storage(connectionString: string) {
         if (!state) throw Error("Session expired");
         // District reports are a response to census, never part of a save.
         if (state.player) {
+          delete state.player.balance;
           delete state.player.vacantStudios;
           delete state.player.recommendation;
           delete state.player.citizens;
@@ -374,6 +379,23 @@ export function storage(connectionString: string) {
             state.player.until > Date.now())
         )
           return { state, event: null };
+        if (c.type === "balance") {
+          const p = state.player,
+            now = Date.now();
+          if (!p?.unit || p.until > now || state.revision !== c.revision)
+            return { state, event: null };
+          const road = roadNumber(p);
+          await settleBlock(db, road, now);
+
+          // A read-only report does not advance the room revision or persist a city snapshot.
+          return {
+            state: {
+              ...state,
+              player: { ...p, balance: await balanceReport(db, road, now) },
+            },
+            event: null,
+          };
+        }
         const census = c.type === "census" || c.type === "recommend";
         let recommendation;
         if (census) {

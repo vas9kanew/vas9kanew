@@ -49,6 +49,7 @@ export type Player = typeof spawn & {
   vacantStudios?: number;
   recommendation?: import("./lodging.js").Outcome;
   retail?: import("./demand.js").Retail;
+  balance?: import("./balance/policy.js").Balance;
   citizens?: import("./residents.js").Register[];
   member?: import("./team.js").Member;
   teamError?: import("./team.js").TeamError;
@@ -88,6 +89,7 @@ export type Player = typeof spawn & {
 export type Intent =
   | import("./lodging.js").Recommendation
   | import("./freight.js").Freight
+  | { type: "balance" }
   | { type: "census" }
   | import("./services.js").ServiceCommand
   | import("./exchange.js").ExchangeCommand

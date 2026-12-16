@@ -1,3 +1,4 @@
+import { interval, staples } from "../shared/balance/policy.js";
 import { checkout, pricing } from "./retail.js";
 import { marketRow } from "./stock.js";
 import type { PoolClient } from "pg";
@@ -47,6 +48,27 @@ export async function trade(
     revision,
     result: "open",
   };
+  // The relief window belongs to a district and a specific product. A fresh
+  // quote, two tabs, or a round trip must not clear the allowance.
+  const limited = staples.filter((k) => row.aid[k] + interval > now);
+  if (limited.length) {
+    const records = (
+      await db.query(
+        "SELECT items,paid_at FROM sales WHERE buyer=$1 AND road=$2 AND paid_at>=$3",
+        [p.unit, road, now - interval],
+      )
+    ).rows;
+    quote.limits = Object.fromEntries(
+      limited.map((k) => [
+        k,
+        records.some(
+          (r) => Number(r.paid_at) >= row.aid[k] && r.items.includes(k),
+        )
+          ? 0
+          : 1,
+      ]),
+    );
+  }
   const player = { ...p, quote, path: undefined, until: 0 };
   const event = { type: "playerChanged" as const, revision, player };
   if (c.type === "browse") return event;
@@ -64,6 +86,12 @@ export async function trade(
     !c.items.some((id) => stock[id] === 0)
   )
     quote.result = "price";
+  else if (
+    limited.some(
+      (k) => c.items.filter((x) => x === k).length > quote.limits![k]!,
+    )
+  )
+    quote.result = "limit";
   else if (total > balance) quote.result = "funds";
   else if (c.items.some((id) => --next[id] < 0)) quote.result = "stock";
   else {

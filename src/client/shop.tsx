@@ -10,6 +10,7 @@ import {
 } from "../shared/food.js";
 import { coolerLimit, gear } from "../shared/gear.js";
 import { lifeAt } from "../shared/life.js";
+import { districtName } from "../shared/travel.js";
 import { today } from "../shared/street.js";
 import { Dish } from "./dish.js";
 import "./shop.css";
@@ -41,15 +42,27 @@ export function Shop({
   const shortage = products.some(
     (id) => items.filter((x) => x === id).length > (q?.stock[id] ?? 0),
   );
-  const warning = expired
-    ? t("Новый день. Обнови витрину", "New day. Refresh stock")
-    : shortage
-      ? t("Уменьши количество или обнови витрину", "Reduce quantity or refresh")
-      : total > cash
-        ? t("Не хватает монет", "Insufficient funds")
-        : used + items.length > coolerLimit || used === coolerLimit
-          ? t("Мини-холодильник полон", "Cooler full")
-          : "";
+  const overLimit = products.some(
+    (id) =>
+      items.filter((k) => k === id).length > (q?.limits?.[id] ?? Infinity),
+  );
+  const warning = overLimit
+    ? t(
+        "Резерв · одна порция на героя. Уменьши заказ или обнови витрину.",
+        "Reserve · one per hero. Reduce order or refresh.",
+      )
+    : expired
+      ? t("Новый день. Обнови витрину", "New day. Refresh stock")
+      : shortage
+        ? t(
+            "Уменьши количество или обнови витрину",
+            "Reduce quantity or refresh",
+          )
+        : total > cash
+          ? t("Не хватает монет", "Insufficient funds")
+          : used + items.length > coolerLimit || used === coolerLimit
+            ? t("Мини-холодильник полон", "Cooler full")
+            : "";
   function refresh(reset = true) {
     start(p.quote?.revision);
     if (reset) set([]);
@@ -71,7 +84,7 @@ export function Shop({
           <div className="grocer-head">
             <div>
               <small>
-                {t("ЛИПОВАЯ", "LINDEN")} · {q?.road}
+                {districtName(q?.road ?? 1, ru).toUpperCase()} · {q?.road}
               </small>
               <h2>{t("Лавка", "Market")}</h2>
             </div>
@@ -114,7 +127,7 @@ export function Shop({
           ) : (
             <>
               <div className="grocer-note">
-                {t("Общий запас на день", "Shared daily stock")}
+                {t("Остатки квартала", "District stock")}
                 <button disabled={disabled} onClick={() => refresh(false)}>
                   {t("Обновить", "Refresh")} ↻
                 </button>
@@ -149,6 +162,12 @@ export function Shop({
                             : ""}
                         </b>{" "}
                         · {t("ост.", "left")} {q.stock[id]}
+                        {q.limits?.[id] !== undefined && (
+                          <div>
+                            {t("Резерв · можно взять ", "Relief · limit ")}
+                            {q.limits[id]} · 30 {t("с", "s")}
+                          </div>
+                        )}
                       </div>
                       <button
                         aria-label={t("Убрать ", "Remove ") + name}
@@ -166,6 +185,7 @@ export function Shop({
                           disabled ||
                           expired ||
                           count >= q.stock[id] ||
+                          count >= (q.limits?.[id] ?? Infinity) ||
                           used + items.length >= coolerLimit
                         }
                         onClick={() => set([...items, id])}

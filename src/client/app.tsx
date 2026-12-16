@@ -828,6 +828,7 @@ function App({
       {city && (
         <CityLife
           homes={city === "housing"}
+          audit={() => act.current({ type: "balance" })}
           p={resident}
           ru={ru}
           now={now}
@@ -1023,7 +1024,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.23</small>
+        <small>First Light · 0.0.24</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

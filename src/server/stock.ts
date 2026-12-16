@@ -3,6 +3,9 @@ import { today } from "../shared/street.js";
 import { supply, type Stock } from "../shared/market.js";
 export const replenish = (old: Stock): Stock => ({
   ...supply,
+  oats: old.oats,
+  berries: old.berries,
+  vegetables: old.vegetables,
   soup: old.soup ?? 0,
   chocolate: old.chocolate ?? 0,
   latte: old.latte ?? 0,
@@ -13,6 +16,7 @@ type Row = {
   day: number;
   basis: string;
   fund: number;
+  aid: Record<string, number>;
   retail: import("../shared/demand.js").Ledger | null;
 };
 // A reader gets one committed version of stock and sales. Writers and
@@ -25,7 +29,7 @@ export async function marketRow(
 ): Promise<Row> {
   const day = today(now);
   const query =
-    "SELECT day,stock,retail,basis,(payroll+till)::float8 AS fund FROM markets WHERE road=$1";
+    "SELECT day,stock,retail,basis,aid,(payroll+till)::float8 AS fund FROM markets WHERE road=$1";
   const read = async (lock: boolean) =>
     (await db.query<Row>(query + (lock ? " FOR UPDATE" : ""), [road])).rows[0];
   let row = await read(!readOnly);

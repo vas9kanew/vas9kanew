@@ -50,12 +50,21 @@ export type Receipt = {
   at: number;
 };
 export type Quote = {
+  limits?: Partial<Record<Food, number>>;
   rates?: Stock;
   road: number;
   day: number;
   stock: Stock;
   revision: number;
-  result: "open" | "sold" | "funds" | "full" | "stock" | "expired" | "price";
+  result:
+    | "limit"
+    | "open"
+    | "sold"
+    | "funds"
+    | "full"
+    | "stock"
+    | "expired"
+    | "price";
 };
 export type Trade =
   | { type: "browse" }

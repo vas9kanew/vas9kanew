@@ -73,6 +73,7 @@ export function parseCommand(raw: string): Command | null {
       c.room <= 8
     )
       return c;
+    if (fields === 2 && c.type === "balance") return c;
     if (fields === 2 && c.type === "census") return c;
     if (fields === 2 && c.type === "services") return c;
     if (
@@ -239,6 +240,7 @@ export function decide(
     c.type === "finishShift" ||
     state.player?.shift ||
     c.type === "freight" ||
+    c.type === "balance" ||
     c.type === "census" ||
     c.type === "recommend" ||
     c.type === "services" ||

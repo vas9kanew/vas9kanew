@@ -28,10 +28,12 @@ test("machines take only a recipe and operator, never client output or wages", (
   ])
     expect(parseCommand(JSON.stringify({ ...c, ...patch }))).toBeNull();
 });
-test("midnight replenishes staples but retains only existing local output", () => {
+test("midnight preserves depleted local staples as well as manufactured food", () => {
   const stock = { ...pantry(spawn), soup: 4, chocolate: 2, latte: 3, oats: 0 };
   expect(replenish(stock)).toMatchObject({
-    oats: 24,
+    oats: 0,
+    berries: stock.berries,
+    vegetables: stock.vegetables,
     soup: 4,
     chocolate: 2,
     latte: 3,

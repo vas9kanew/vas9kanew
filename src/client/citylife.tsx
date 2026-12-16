@@ -14,12 +14,14 @@ import { Demand } from "./demand.js";
 import { foods, vitaminNames } from "../shared/food.js";
 import type { Player } from "../shared/layout.js";
 import "./citylife.css";
+import { Planner } from "./balance.js";
 
 const time = (v: number) =>
   [Math.floor(v / 60) % 24, Math.floor(v) % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 export function CityLife({
+  audit,
   homes,
   p,
   ru,
@@ -29,6 +31,7 @@ export function CityLife({
   suggest,
   busy,
 }: {
+  audit: () => void;
   homes?: boolean;
   p: Player;
   ru: boolean;
@@ -39,9 +42,13 @@ export function CityLife({
   busy: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [tab, showTab] = useState<"people" | "shop" | "homes">(
+  const [tab, showTab] = useState<"balance" | "people" | "shop" | "homes">(
     homes ? "homes" : "people",
   );
+  const [snapshot, save] = useState(p.balance);
+  React.useEffect(() => {
+    if (p.balance) save(p.balance);
+  }, [p.balance]);
   const [index, select] = useState(0);
   useEffect(() => {
     ref.current?.showModal();
@@ -101,7 +108,7 @@ export function CityLife({
         </div>
         <button
           aria-label={t("Обновить отчёт", "Refresh report")}
-          onClick={refresh}
+          onClick={tab === "balance" ? audit : refresh}
           disabled={busy}
         >
           ↻
@@ -140,9 +147,27 @@ export function CityLife({
         >
           {t("Жильё", "Housing")}
         </button>
+        <button
+          disabled={busy}
+          aria-pressed={tab === "balance"}
+          onClick={() => {
+            showTab("balance");
+            audit();
+          }}
+        >
+          {t("Баланс", "Balance")}
+        </button>
       </div>
       <div className="cityscroll" key={tab}>
-        {tab === "homes" ? (
+        {tab === "balance" ? (
+          snapshot ? (
+            <Planner b={snapshot} ru={ru} now={now} />
+          ) : (
+            <p>
+              {t("Загрузка отчёта · обновить ↻", "Loading report · refresh ↻")}
+            </p>
+          )
+        ) : tab === "homes" ? (
           <HousingBoard
             road={road}
             ru={ru}
