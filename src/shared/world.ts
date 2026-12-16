@@ -5,7 +5,8 @@ import { isFood, meal } from "./food.js";
 import { reserve, lifeAt, sleepDuration } from "./life.js";
 import { studio, starterFinish, flat, fits, rect } from "./flat.js";
 import { things } from "./actions.js";
-import { count, entry, route, problem, validFinish } from "./flat.js";
+import { validProject } from "./houses.js";
+import { entry, route, problem, validFinish } from "./flat.js";
 import { layout, walk, spawn, type Intent, type Player } from "./layout.js";
 export const room = {
   id: layout.id,
@@ -77,7 +78,8 @@ export function parseCommand(raw: string): Command | null {
       Object.keys(c).length === 4 &&
       Number.isInteger(c.plan) &&
       c.plan >= 0 &&
-      (c.plan < count || (c.plan === studio && c.index === 0)) &&
+      validProject(c.plan) &&
+      (c.plan !== studio || c.index === 0) &&
       Number.isInteger(c.index) &&
       c.index >= 0 &&
       c.index < 6
@@ -191,6 +193,7 @@ export function decide(
         player = { ...p, used: { ...p.used, [c.key]: !active } };
       }
     } else if (c.type === "plan") {
+      if (!validProject(c.plan) || !flat(c.plan)[c.index]) return null;
       const decor = { ...p.decor },
         storage = { ...p.storage },
         used = { ...p.used };
@@ -211,7 +214,9 @@ export function decide(
       }
       const slot = (c: import("./flat.js").Cell) =>
         [c.id, c.left, c.right].join("/");
-      const previous = flat(p.plan ?? 0);
+      const previous = flat(
+        p.plan === studio ? (p.previousPlan ?? 0) : (p.plan ?? 0),
+      );
       for (const cell of flat(c.plan)) {
         const old = previous.find((q) => q.id === cell.id) ?? {
             id: cell.id,
@@ -221,7 +226,7 @@ export function decide(
             right: 0,
           },
           f = decor[cell.id];
-        if (c.plan === studio || (cell.id === 0 && p.plan === studio)) continue;
+        if (c.plan === studio) continue;
         const saved = storage[slot(cell)];
         if (!saved && (!f || f.items.every((item) => fits(cell, rect(item)))))
           continue;
@@ -241,6 +246,12 @@ export function decide(
         shirt: p.shirt,
         life,
         plan: c.plan,
+        previousPlan:
+          c.plan === studio
+            ? p.plan === studio
+              ? p.previousPlan
+              : p.plan
+            : undefined,
         decor,
         storage,
         used,

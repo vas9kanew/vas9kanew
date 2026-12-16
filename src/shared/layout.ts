@@ -35,6 +35,7 @@ export type Player = typeof spawn & {
   gear?: import("./gear.js").Gear;
   life?: import("./life.js").Life;
   plan?: number;
+  previousPlan?: number;
   used?: Record<string, boolean>;
   storage?: Record<string, import("./flat.js").Finish>;
   decor?: import("./flat.js").Decor;

@@ -1,3 +1,4 @@
+import { detached, shellId } from "../shared/houses.js";
 import { ahead, address, type Neighbor } from "../shared/building.js";
 import { gear } from "../shared/gear.js";
 import type { Player } from "../shared/layout.js";
@@ -30,7 +31,10 @@ export function presence(
   }
   function watch(owner: string, p?: Player) {
     const floor = ahead(p),
-      key = floor && p?.unit ? address(p.unit).block + "/" + floor : undefined;
+      key =
+        floor && p?.unit
+          ? shellId(p.plan) + "." + address(p.unit).block + "/" + floor
+          : undefined;
     if (key === watching.get(owner)) return;
     unwatch(owner);
     if (!key || !floor) return;
@@ -59,7 +63,7 @@ export function presence(
     notify(old.zone);
   }
   function update(owner: string, p?: Player) {
-    if (!p?.hall || !p.unit) {
+    if (!p?.hall || !p.unit || detached(p.plan)) {
       if (current.has(owner)) leave(owner);
       watch(owner, p);
       return [];
@@ -67,7 +71,8 @@ export function presence(
     // Do not announce passengers to the destination until the cabin arrives.
     if (!p.path && p.until > Date.now()) {
       leave(owner);
-      const key = address(p.unit).block + "/" + p.hall.floor;
+      const key =
+        shellId(p.plan) + "." + address(p.unit).block + "/" + p.hall.floor;
       arriving.set(
         owner,
         setTimeout(() => {
@@ -78,7 +83,7 @@ export function presence(
       return list(key, owner);
     }
     const { floor } = p.hall,
-      zone = address(p.unit).block + "/" + floor;
+      zone = shellId(p.plan) + "." + address(p.unit).block + "/" + floor;
     const previous = current.get(owner);
     if (previous?.zone !== zone) leave(owner);
     watch(owner, p);

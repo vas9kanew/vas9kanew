@@ -1,9 +1,10 @@
+import { detached, project } from "../shared/houses.js";
 import React from "react";
 import {
   rideMs,
   ahead,
-  address,
-  doors,
+  residence,
+  doorPositions,
   numberOf,
   near,
   levels,
@@ -27,7 +28,9 @@ export function Landing({
   neighbors: Neighbor[];
 }) {
   const t = (a: string, b: string) => (ru ? a : b);
-  const home = p.unit && address(p.unit);
+  const home = p.unit && residence(p),
+    solo = detached(p.plan),
+    doors = doorPositions(p.plan);
   if (!p.hall || !home) {
     return (
       <button
@@ -35,10 +38,35 @@ export function Landing({
         disabled={disabled}
         onClick={() => send({ type: "exit" })}
       >
-        {t("В подъезд →", "Exit →")}
+        {solo ? t("В сад →", "Garden →") : t("В подъезд →", "Exit →")}
       </button>
     );
   }
+  if (solo)
+    return (
+      <section className="landing">
+        <div className="landing-info">
+          {t("Сад", "Garden")} · {project(p.plan!).house[ru ? "ru" : "en"]}
+        </div>
+        <div className="hall-panel">
+          <button
+            className="home"
+            disabled={disabled}
+            onClick={() =>
+              send(
+                near(p, 0)
+                  ? { type: "enter", door: 0 }
+                  : { type: "walk", x: 0, z: -1 },
+              )
+            }
+          >
+            {near(p, 0)
+              ? t("Войти домой", "Enter home")
+              : t("К крыльцу", "To porch")}
+          </button>
+        </div>
+      </section>
+    );
   const level = p.hall.floor;
   if (!p.path && p.until > now)
     return (

@@ -34,10 +34,10 @@ try {
     await p.waitForTimeout(1200);
     await p.screenshot({ path: "/tmp/room" + width + ".png" });
     await p.locator(".edit:not(.furnish)").tap();
-    await p.locator(".plans button").nth(4).tap();
+    await p.getByRole("button", { name: "Дворы", exact: true }).tap();
     await p.locator(".blueprint button").nth(2).tap();
-    await p.locator(".row .action").tap();
-    await p.getByText(/№2881/).waitFor();
+    await p.locator(".move .action").tap();
+    await p.locator("header small").filter({ hasText: "Дворы" }).waitFor();
     await p.reload();
     await p.locator(".begin:enabled").first().tap();
     await p.locator(".tool-toggle").tap();

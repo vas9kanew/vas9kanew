@@ -15,10 +15,12 @@ try {
     console.error(e);
   });
   await p.goto(process.env.ORIGIN || "http://localhost:3000");
+  await p.locator(".selection .begin:enabled").tap();
+  await p.locator(".tool-toggle").tap();
   await p.locator(".edit:not(.furnish):enabled").click();
-  await p.locator(".plans button").nth(17).click();
+  await p.getByRole("button", { name: "Террасы", exact: true }).click();
   await p.getByText("Заселиться").click();
-  await p.locator("header small").filter({ hasText: "12241" }).waitFor();
+  await p.locator("header small").filter({ hasText: "Террасы" }).waitFor();
   await p.locator(".perspective").click();
   assert.match(await p.locator(".mark").innerText(), /\d{2}:\d{2}/);
   await p.locator(".furnish").click();

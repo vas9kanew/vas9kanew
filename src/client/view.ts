@@ -2,8 +2,15 @@ import { building } from "./beyond.js";
 import { rideMs } from "../shared/building.js";
 import { hall } from "./hall.js";
 import { visitors } from "./neighbors.js";
-import { address, doors, doorstep } from "../shared/building.js";
-import { studio, flat } from "../shared/flat.js";
+import { detached } from "../shared/houses.js";
+import {
+  address,
+  residence,
+  doorPositions,
+  radius,
+  doorstep,
+} from "../shared/building.js";
+import { studio, flat, contains } from "../shared/flat.js";
 import { things, approach } from "../shared/actions.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -284,6 +291,7 @@ export function view(
   scene.add(actor, crowd);
   const visitorsHere = visitors(crowd, draw);
   function hallwayTarget(a: number) {
+    if (radius(current.plan) > 6) return a;
     return overview
       ? T.MathUtils.clamp(a, -3.35, 3.35) *
           T.MathUtils.clamp((1.65 - camera.aspect) * 1.55, 0, 1)
@@ -384,31 +392,29 @@ export function view(
       new T.Plane(new T.Vector3(0, 1, 0), 0),
       new T.Vector3(),
     );
+    const doors = doorPositions(current.plan),
+      span = radius(current.plan);
     if (hit && current.unit) {
-      const home = address(current.unit),
+      const home = residence(current),
         shift = layers.shift,
         plan = current.plan ?? 0;
       if (
         !current.hall &&
-        Math.abs(hit.x - shift.x) < 6.1 &&
+        Math.abs(hit.x - shift.x) < span + 0.1 &&
         Math.abs(hit.z - shift.z) < 2.61
       ) {
         return travel(
           doorstep(plan),
           { type: "exit" },
           {
-            x: T.MathUtils.clamp(hit.x - shift.x, -5.5, 5.5),
+            x: T.MathUtils.clamp(hit.x - shift.x, 0.5 - span, span - 0.5),
             z: T.MathUtils.clamp(hit.z - shift.z, -1.5, 1.5),
           },
         );
       }
       if (current.hall?.floor === home.floor) {
         const dest = { x: hit.x + shift.x, z: hit.z + shift.z };
-        if (
-          flat(plan).some(
-            (c) => Math.abs(c.x - dest.x) < 3 && Math.abs(c.z - dest.z) < 3,
-          )
-        ) {
+        if (flat(plan).some((c) => contains(c, dest.x - c.x, dest.z - c.z))) {
           return travel(
             { x: doors[home.door], z: -1 },
             { type: "enter", door: home.door },
@@ -417,7 +423,7 @@ export function view(
         }
       }
     }
-    if (current.hall && camera.position.z > -2.25) {
+    if (current.hall && !detached(current.plan) && camera.position.z > -2.25) {
       const pt = ray.ray.intersectPlane(
         new T.Plane(new T.Vector3(0, 0, 1), 1.9),
         new T.Vector3(),
@@ -427,7 +433,7 @@ export function view(
           (a) => Math.abs(a - pt.x) < 0.92,
         );
         if (destination !== undefined && current.unit) {
-          const h = address(current.unit);
+          const h = residence(current);
           if (h.floor === current.hall.floor && destination === doors[h.door])
             return travel(
               { x: destination, z: -1 },

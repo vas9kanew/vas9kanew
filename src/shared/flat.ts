@@ -109,7 +109,8 @@ export function contains(c: Cell, x: number, z: number, pad = 0) {
     z >= north(c, x) + pad * Math.hypot(1, (c.right - c.left) / 6)
   );
 }
-export const studio = 20000;
+export { studio } from "./houses.js";
+import { project, studio } from "./houses.js";
 export const starterFinish: Finish = {
   paint: 0,
   floor: 0,
@@ -133,16 +134,17 @@ export const partitions = [
 ];
 export function flat(plan: number) {
   if (plan === studio) return [{ id: 0, x: 0, z: 0, left: 0, right: 0 }];
-  const face =
-    profiles[Math.floor(plan / 720) - (shapes.length - profiles.length)];
-  const seq = order(plan % 720),
+  const { form, base, house, expanded } = project(plan);
+  const add = expanded ? house.extra : 0,
+    face = profiles[form - (shapes.length - profiles.length)];
+  const seq = order(base % 720),
     cells: Cell[] = [];
-  shapes[Math.floor(plan / 720)].split("/").forEach((row, z) =>
+  shapes[form].split("/").forEach((row, z) =>
     [...row].forEach((c, x) => {
       if (c === "1")
         cells.push({
-          left: z ? 0 : (face?.[x] ?? 0),
-          right: z ? 0 : (face?.[x + 1] ?? 0),
+          left: z ? 0 : add + (face?.[x] ?? 0),
+          right: z ? 0 : add + (face?.[x + 1] ?? 0),
           x: x * 6,
           z: z * 6,
           id: seq[cells.length],

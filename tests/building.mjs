@@ -67,11 +67,7 @@ try {
   await page
     .getByRole("button", { name: "Войти домой", exact: true, disabled: false })
     .waitFor();
-  const n =
-    Number(
-      await page.locator(".hall-doors button[data-home=true]").innerText(),
-    ) % 100;
-  await page.touchscreen.tap([0, 133, 195, 195, 257][n], 308);
+  await page.touchscreen.tap(195, 308);
   await exit.waitFor();
   console.log("home");
 } finally {

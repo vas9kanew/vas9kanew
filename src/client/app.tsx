@@ -1,3 +1,4 @@
+import { project, detached } from "../shared/houses.js";
 import { address, numberOf } from "../shared/building.js";
 import { Landing } from "./landing.js";
 import type { Neighbor } from "../shared/building.js";
@@ -303,22 +304,24 @@ function App({
         </div>
         <div>
           <small>
-            {resident.hall
-              ? ru
-                ? "За дверью"
-                : "Beyond the door"
-              : plan === studio
+            {detached(plan)
+              ? project(plan).house[lang]
+              : resident.hall
                 ? ru
-                  ? "Студия"
-                  : "Studio"
-                : resident.unit
-                  ? t.place +
-                    " №" +
-                    numberOf(
-                      address(resident.unit).floor,
-                      address(resident.unit).door,
-                    )
-                  : t.place}
+                  ? "За дверью"
+                  : "Beyond the door"
+                : plan === studio
+                  ? ru
+                    ? "Студия"
+                    : "Studio"
+                  : resident.unit
+                    ? project(plan).house[lang] +
+                      " №" +
+                      numberOf(
+                        address(resident.unit).floor,
+                        address(resident.unit).door,
+                      )
+                    : t.place}
           </small>
           <h1>{resident.name}</h1>
         </div>
@@ -550,8 +553,8 @@ function App({
           apply={(plan, index) => {
             act.current({ type: "plan", plan, index });
             edit(false);
-            if (top !== (plan === studio)) {
-              mode(plan === studio);
+            if (!top) {
+              mode(true);
               scene.current?.toggle();
             }
           }}
@@ -710,7 +713,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <h2>{t.settings} · 0.0.6b</h2>
+        <h2>{t.settings} · 0.0.6c</h2>
         <label>
           {t.language}
           <select

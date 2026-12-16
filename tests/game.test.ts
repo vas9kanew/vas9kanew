@@ -709,14 +709,14 @@ test("private doors, lift proximity and floor-scoped neighbors", () => {
     decor: { 0: starterFinish },
   };
   const hall = transit(p, { type: "exit" }, 5000)!;
-  expect(hall.x).toBe(-4.5);
+  expect(hall.x).toBe(-10.5);
   expect(
-    transit({ ...hall, x: -2 }, { type: "enter", door: 1 }, 5000),
+    transit({ ...hall, x: -4.5 }, { type: "enter", door: 1 }, 5000),
   ).toBeUndefined();
   expect(transit(hall, { type: "lift", floor: 2 }, 5000)).toBeUndefined();
   const other = transit({ ...hall, x: 0 }, { type: "lift", floor: 2 }, 5000)!;
   expect(
-    transit({ ...other, x: -4.5 }, { type: "enter", door: 0 }, 5000),
+    transit({ ...other, x: -10.5 }, { type: "enter", door: 0 }, 5000),
   ).toBeUndefined();
   expect(transit(hall, { type: "enter", door: 0 }, 5000)).toMatchObject(p);
   expect(address(17)).toEqual({ block: 2, floor: 1, door: 0 });
@@ -731,7 +731,7 @@ test("private doors, lift proximity and floor-scoped neighbors", () => {
   expect(near.update("b", { ...hall, unit: 2 })[0]).toEqual({
     id: 1,
     name: hall.name ?? "•",
-    x: -4.5,
+    x: -10.5,
     z: -1,
     look: expect.any(Object),
     wave: 0,
@@ -745,7 +745,7 @@ import {
   rideMs,
   doorstep,
   joinPoint,
-  doors,
+  doorPositions,
 } from "../src/shared/building.js";
 test("a doorway watches one public floor without revealing its occupant", () => {
   const events: { owner: string; floor: number; names: string[] }[] = [];
@@ -784,7 +784,7 @@ test("a doorway watches one public floor without revealing its occupant", () => 
 test("all four thresholds meet the landing without overlapping rooms", () => {
   for (const plan of [studio, ...shapes.map((_, i) => i * 720)]) {
     const door = doorstep(plan);
-    for (const [index, x] of doors.entries()) {
+    for (const [index, x] of doorPositions(plan).entries()) {
       const offset = joinPoint(plan, index + 1);
       expect(offset.x + x).toBe(door.x);
       expect(offset.z - 2.625).toBe(
@@ -792,4 +792,85 @@ test("all four thresholds meet the landing without overlapping rooms", () => {
       );
     }
   }
+});
+import {
+  houses,
+  project,
+  projectId,
+  validProject,
+  detached,
+} from "../src/shared/houses.js";
+import { area, radius } from "../src/shared/building.js";
+test("all legacy plans and 8 building families share one footprint contract", () => {
+  for (let plan = 0; plan < count; plan++)
+    if (!validProject(plan)) throw Error(String(plan));
+  expect(houses).toHaveLength(8);
+  for (const [kind, h] of houses.entries())
+    for (const f of h.forms) {
+      const original = projectId(kind, f, 0, 0);
+      expect(project(original).kind).toBe(kind);
+      expect(detached(original)).toBe(kind < 5);
+      for (let tier = 0; tier < 4; tier++) {
+        const id = projectId(kind, f, 0, tier);
+        expect(validProject(id)).toBe(true);
+        expect(area(id)).toBeCloseTo(
+          area(original) +
+            (tier >= 2
+              ? h.extra * 6 * flat(original).filter((c) => c.z === 0).length
+              : 0),
+        );
+        expect(route(id, entry(id, 0), doorstep(id)).length).toBeGreaterThan(0);
+        expect(doorstep(id)).toEqual(doorstep(id + 719));
+        const doors = doorPositions(id);
+        for (const d of doors)
+          expect(Math.abs(d)).toBeLessThan(radius(id) - 0.5);
+        expect(
+          parseCommand(
+            JSON.stringify({ type: "plan", plan: id, index: 5, revision: 0 }),
+          ),
+        ).toBeTruthy();
+      }
+    }
+  for (const bad of [count, 999999, 100000 + 720, 180000, 20001, -1, 1.2])
+    expect(validProject(bad)).toBe(false);
+});
+test("gardens are private and detached from lifts, block geometry separates zones", () => {
+  const plan = projectId(0, 0, 0, 3),
+    p = { ...spawn, unit: 12, plan, ...doorstep(plan) };
+  const yard = transit(p, { type: "exit" }, 100)!;
+  expect(yard.x).toBe(0);
+  expect(ahead(p)).toBeUndefined();
+  expect(transit(yard, { type: "lift", floor: 3 }, 500)).toBeUndefined();
+  expect(transit(yard, { type: "enter", door: 0 }, 500)).toMatchObject(p);
+  const pool = presence(() => {});
+  pool.update("a", yard);
+  expect(pool.update("b", { ...yard, unit: 11 })).toEqual([]);
+  pool.update("a", { ...yard, plan: 0 });
+  expect(pool.update("b", { ...yard, unit: 11, plan: 1 })).toHaveLength(1);
+  expect(pool.update("b", { ...yard, unit: 11, plan: 720 })).toEqual([]);
+});
+test("furnishings in a new wing survive a studio and a smaller house", () => {
+  const wide = projectId(0, 0, 0, 2);
+  const finish: import("../src/shared/flat.js").Finish = {
+    paint: 1,
+    items: [["seat", 1, -4, 0]],
+  };
+  let p: import("../src/shared/layout.js").Player = {
+    ...spawn,
+    unit: 7,
+    plan: wide,
+    decor: { 0: finish },
+  };
+  for (const plan of [studio, 0, wide]) {
+    const result = decide(
+      { revision: 0, light: true, player: p },
+      { type: "plan", plan, index: 0, revision: 0 },
+      100,
+    );
+    if (result?.type !== "playerChanged") throw Error("move failed");
+    p = result.player;
+    expect(p.unit).toBe(7);
+    if (plan === 0) expect(p.decor?.[0]).toBeUndefined();
+  }
+  expect(p.decor?.[0]).toEqual(finish);
 });

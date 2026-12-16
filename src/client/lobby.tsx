@@ -9,6 +9,8 @@ import {
   type Job,
 } from "../shared/intro.js";
 import { spawn, type Player } from "../shared/layout.js";
+import { area } from "../shared/building.js";
+import { project } from "../shared/houses.js";
 import { studio } from "../shared/flat.js";
 import { gear, wardrobe } from "../shared/gear.js";
 import { language } from "./locale.js";
@@ -245,7 +247,10 @@ export function Lobby({
           <p>
             {!profile || profile.plan === studio
               ? t("Студия · 36 м²", "Studio · 36 m²")
-              : t("Квартира", "Apartment") + " №" + (profile.plan + 1)}
+              : project(profile.plan).house[ru ? "ru" : "en"] +
+                " · " +
+                Math.round(area(profile.plan)) +
+                t(" м²", " m²")}
           </p>
           {error && !mode && <p role="alert">{error}</p>}
           <button

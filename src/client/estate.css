@@ -1,0 +1,135 @@
+.editor.estate {
+  width: min(520px, 96vw);
+  padding: 16px 18px 0;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.estate-title,
+.spec,
+.house-tabs,
+.house-list,
+.outlines,
+.upgrades {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.estate-title,
+.spec {
+  justify-content: space-between;
+}
+.estate-title small {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #966334;
+}
+.estate-title h2 {
+  font-size: 26px;
+  font-family: Georgia, serif;
+  margin: 0 0 9px;
+}
+.estate .close {
+  position: static;
+  float: none;
+}
+.estate
+  :is(.house-tabs, .house-list, .outlines, .upgrades, .spec, .maquette)
+  button {
+  padding: 6px 10px;
+  font-size: 13px;
+  min-width: 0;
+  min-height: 32px;
+  height: auto;
+  color: #573c29;
+  background: #eddcbc;
+  box-shadow: none;
+  border: none;
+  border-radius: 12px;
+}
+.estate .house-list,
+.estate .outlines {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.estate .house-tabs button,
+.estate .upgrades button {
+  flex: 1;
+  min-height: 39px;
+}
+.estate .house-list button {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.estate
+  :is(.house-tabs, .house-list, .outlines, .upgrades)
+  [aria-pressed="true"] {
+  background: #235f54;
+  color: #fff3cd;
+}
+.maquette {
+  position: relative;
+  overflow: hidden;
+  border-radius: 17px;
+  background: radial-gradient(ellipse at 50% 62%, #d7e1be, #a3beae);
+}
+canvas.house-preview {
+  display: block;
+  position: static;
+  width: 100%;
+  height: clamp(178px, 27dvh, 260px);
+  cursor: grab;
+  touch-action: none;
+}
+.estate .maquette button,
+.maquette small {
+  position: absolute;
+  bottom: 8px;
+  background: #233e39df;
+  color: white;
+  right: 8px;
+}
+.maquette small {
+  right: auto;
+  left: 8px;
+  border-radius: 9px;
+  padding: 5px;
+  font-size: 11px;
+}
+.estate .spec {
+  margin: 9px 0;
+  font-size: 14px;
+}
+.estate .spec b {
+  font-size: 18px;
+  color: #215e54;
+}
+.estate .outlines button {
+  padding: 2px;
+  fill: currentColor;
+}
+.estate .upgrades button {
+  display: grid;
+  gap: 2px;
+  min-height: 51px;
+}
+.estate label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.estate p {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.estate .move {
+  position: sticky;
+  bottom: 0;
+  background: #fff3da;
+  padding: 9px 0 14px;
+}
+.estate .move .action {
+  width: 100%;
+}

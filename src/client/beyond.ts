@@ -1,20 +1,22 @@
 import * as T from "three";
 import { hall } from "./hall.js";
 import { apartment } from "./flat.js";
-import { address, levels, joinPoint } from "../shared/building.js";
+import { detached, shellId, studio } from "../shared/houses.js";
+import { residence, levels, joinPoint } from "../shared/building.js";
 import type { Player } from "../shared/layout.js";
 
 // The building stays resident. Only the local player's apartment ever exists here.
 export function building(scene: T.Scene) {
   const floors = new Map<number, ReturnType<typeof hall>>();
   let unit = 0,
+    active = studio,
     signature = "",
     room: ReturnType<typeof apartment> | undefined,
     queued = 0;
   function get(f: number) {
     let layer = floors.get(f);
     if (!layer) {
-      layer = hall(unit, f);
+      layer = hall(unit, f, active);
       layer.root.visible = false;
       scene.add(layer.root);
       floors.set(f, layer);
@@ -29,12 +31,13 @@ export function building(scene: T.Scene) {
     }
   }
   function mount(p: Player) {
-    if (unit !== (p.unit ?? 0)) {
+    if (unit !== (p.unit ?? 0) || shellId(active) !== shellId(p.plan)) {
       cancelAnimationFrame(queued);
       for (const floor of floors.values()) floor.dispose();
       floors.clear();
       unit = p.unit ?? 0;
-      if (unit) queued = requestAnimationFrame(warm);
+      active = p.plan ?? 0;
+      if (unit && !detached(active)) queued = requestAnimationFrame(warm);
     }
     const plan = p.plan ?? 0,
       key = plan + JSON.stringify(p.decor ?? {});
@@ -45,7 +48,7 @@ export function building(scene: T.Scene) {
       signature = key;
     }
     for (const layer of floors.values()) layer.root.visible = false;
-    const home = unit ? address(unit).floor : 0,
+    const home = unit ? residence(p).floor : 0,
       level = p.hall?.floor ?? home;
     const shift = unit ? joinPoint(plan, unit) : { x: 0, z: 0 };
     const landing = level ? get(level) : undefined;
