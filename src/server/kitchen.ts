@@ -22,6 +22,7 @@ export async function kitchen(
   state: State,
   c: Kitchen & { revision: number },
   now = Date.now(),
+  crewStart?: number,
 ) {
   const p = state.player;
   if (
@@ -29,8 +30,9 @@ export async function kitchen(
     state.revision !== c.revision ||
     !validKitchen(c) ||
     p.shift ||
-    !onStreet(p) ||
-    !by(p, market) ||
+    (crewStart === undefined
+      ? !onStreet(p) || !by(p, market)
+      : c.action !== "cook") ||
     p.until > now ||
     lifeAt(p.life, now).sleepUntil > now
   )
@@ -146,11 +148,18 @@ export async function kitchen(
           [...keys, meal],
         );
       } else {
-        const ends = now + packing.seconds * 1000;
+        const started = crewStart ?? now,
+          ends = started + packing.seconds * 1000;
         const { id } = (
           await db.query(
             "INSERT INTO shifts(worker,road,role,started_at,ends_at,wage) VALUES($1,$2,'pack',$3,$4,$5) RETURNING id",
-            [unit, road, now, ends, packing.wage],
+            [
+              crewStart === undefined ? unit : -unit,
+              road,
+              started,
+              ends,
+              packing.wage,
+            ],
           )
         ).rows[0];
         await db.query(
@@ -179,7 +188,7 @@ export async function kitchen(
           id,
           role: "pack",
           road,
-          started: now,
+          started,
           ends,
           wage: packing.wage,
         };

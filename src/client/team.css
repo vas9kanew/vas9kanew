@@ -1,0 +1,220 @@
+.team {
+  margin: auto;
+  padding: 0;
+  background: #fff6e5;
+  color: #462e27;
+  border: 0;
+  border-radius: 24px;
+  width: min(398px, 94vw);
+  max-height: 92dvh;
+  pointer-events: auto;
+  font: 14px system-ui;
+  box-shadow: 0 18px 50px #28160655;
+}
+.team[open] {
+  display: flex;
+  flex-direction: column;
+}
+.team::backdrop {
+  background: #1c1614b5;
+}
+.team-scroll {
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.team-top,
+.team-town,
+.team-route div,
+.team-picks,
+.team-bio {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.team-top,
+.team-town,
+.team-route div {
+  justify-content: space-between;
+}
+.team-top {
+  padding: 9px 14px 9px 20px;
+  background: #154f49;
+  color: #ffefd1;
+}
+.team-top b {
+  font:
+    22px Georgia,
+    serif;
+}
+.team-top span {
+  margin-left: auto;
+  color: #ffda8f;
+  font-weight: 700;
+}
+.team button,
+.team input,
+.team select {
+  font: inherit;
+  min-height: 43px;
+  border-radius: 13px;
+  border: 0;
+  padding: 8px 12px;
+  width: 100%;
+}
+.team button {
+  color: white;
+  background: #15665a;
+  font-weight: 700;
+}
+.team button:disabled {
+  opacity: 0.5;
+}
+.team .team-top button {
+  width: 42px;
+  font-size: 21px;
+  background: #ffffff21;
+}
+.team-bio {
+  background:
+    radial-gradient(circle at 20% 65%, #fff3d4 0 22%, transparent 22.5%),
+    linear-gradient(120deg, #efb370, #fce4b5);
+  padding: 0 14px;
+  gap: 16px;
+}
+.team canvas.portrait {
+  position: static;
+  display: block;
+  width: 36%;
+  height: auto;
+  max-height: 158px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.team h2 {
+  font:
+    26px Georgia,
+    serif;
+  margin: 5px 0 8px;
+  overflow-wrap: anywhere;
+}
+.team small {
+  font-weight: 750;
+  letter-spacing: 2px;
+  color: #824520;
+}
+.team-town {
+  background: #f5deb2;
+  padding: 9px 18px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.team-body {
+  padding: 16px 19px;
+}
+.team p {
+  line-height: 1.45;
+  margin: 9px 0 13px;
+}
+.team h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+.team label {
+  display: block;
+  margin-bottom: 11px;
+  font-weight: 650;
+}
+.team input,
+.team select {
+  margin-top: 5px;
+  border: 1px solid #dec69f;
+  background: #fffdf5;
+  color: inherit;
+  font-size: 16px;
+}
+.team-picks button[aria-pressed="false"] {
+  background: #fff8e8;
+  color: #693c26;
+  border: 1px solid #e5c495;
+}
+.team-route,
+.team-report,
+.team [role="alert"] {
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #fae7c6;
+}
+.team-route div {
+  padding: 8px;
+  color: #836550;
+  font-size: 13px;
+}
+.team-route div[data-state="now"] {
+  background: #16635a;
+  color: #fff4d4;
+  border-radius: 9px;
+}
+.team-route div[data-state="past"],
+.team .team-report {
+  color: #126251;
+}
+.team [role="alert"] {
+  color: #94311d;
+}
+.team progress {
+  width: 100%;
+  accent-color: #15665a;
+  margin-bottom: 10px;
+}
+.team button {
+  min-width: 0;
+  height: auto;
+}
+.team-bio > div {
+  flex: 1;
+  min-width: 0;
+  padding-block: 8px;
+}
+.team-bio .team-picks {
+  gap: 5px;
+}
+.team-bio .team-picks button {
+  padding-inline: 4px;
+}
+.team-bio p {
+  margin: 4px 0;
+}
+.team-scroll {
+  overflow-x: hidden;
+}
+.team-top span {
+  white-space: nowrap;
+}
+@media (max-height: 700px) {
+  .team-body {
+    padding: 12px 16px;
+  }
+  .team-route div {
+    padding: 5px;
+  }
+  .team h2 {
+    font-size: 22px;
+    margin: 2px 0 6px;
+  }
+  .team-top b {
+    font-size: 20px;
+  }
+  .team canvas.portrait {
+    max-height: 105px;
+  }
+  .team-body label {
+    margin-bottom: 6px;
+  }
+  .team p {
+    margin: 5px 0 7px;
+  }
+  .team-town {
+    padding-block: 6px;
+  }
+}

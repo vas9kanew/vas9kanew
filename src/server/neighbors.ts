@@ -1,3 +1,4 @@
+import { commutePose } from "../shared/team.js";
 import { onStreet, roadNumber } from "../shared/street.js";
 import { detached, shellId } from "../shared/houses.js";
 import { ahead, address, type Neighbor } from "../shared/building.js";
@@ -100,6 +101,9 @@ export function presence(
             ? (p.lease.floor - 1) * 4 + p.lease.door + 1
             : (((p.studioUnit ?? p.unit) - 1) % 16) + 1,
         name: p.name ?? "•",
+        companion: onStreet(p)
+          ? commutePose(p.member, roadNumber(p), Date.now())
+          : undefined,
         x: p.x,
         z: p.z,
         look: gear(p).look,

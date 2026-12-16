@@ -30,6 +30,7 @@ export type HallAction =
   | { type: "enter"; door: number }
   | { type: "wave" };
 export type Neighbor = {
+  companion?: import("./team.js").CommutePose;
   id: number;
   name: string;
   x: number;

@@ -1,0 +1,125 @@
+import type { PoolClient } from "pg";
+import type { State } from "../shared/world.js";
+import {
+  commute,
+  doneAt,
+  hostel,
+  lunch,
+  tuitionTime,
+  validTeam,
+  type TeamCommand,
+  type TeamError,
+} from "../shared/team.js";
+import { housing } from "../shared/housing.js";
+import { pantry, wallet } from "../shared/market.js";
+import { gate } from "../shared/street.js";
+import { lifeAt } from "../shared/life.js";
+import { meals } from "../shared/kitchen.js";
+import { work } from "./work.js";
+import { kitchen } from "./kitchen.js";
+
+// One trial slot per household. Negative worker ids are reserved for its clone.
+export async function team(
+  db: PoolClient,
+  state: State,
+  c: TeamCommand & { revision: number },
+  now = Date.now(),
+) {
+  const p = state.player;
+  if (
+    !p?.unit ||
+    p.shift ||
+    state.revision !== c.revision ||
+    p.until > now ||
+    lifeAt(p.life, now).sleepUntil > now ||
+    !validTeam(c, Object.keys(c).length)
+  )
+    return null;
+  const player = { ...p },
+    member = p.member,
+    revision = c.revision;
+  delete player.teamError;
+  const event = {
+    type: "playerChanged" as const,
+    revision: revision + 1,
+    player,
+  };
+  function fail(error: TeamError) {
+    player.teamError = error;
+    return event;
+  }
+  if (c.action === "invite") {
+    if (member) return null;
+    player.member = { name: c.name, look: c.look, experience: 0, earned: 0 };
+    return event;
+  }
+  if (!member) return null;
+  if (c.action === "train") {
+    if (member.trainedAt) return null;
+    player.member = { ...member, trainedAt: now + tuitionTime };
+    return event;
+  }
+  if (c.action === "collect") {
+    const d = member.duty;
+    if (!d || now < doneAt(d)) return null;
+    const paid = await db.query(
+      "UPDATE shifts SET paid_at=$3 WHERE worker=$1 AND id=$2 AND paid_at IS NULL AND ends_at<=$3 RETURNING wage",
+      [-p.unit, d.shift.id, now],
+    );
+    if (paid.rowCount !== 1 || paid.rows[0].wage !== d.shift.wage)
+      throw Error("Team payroll mismatch");
+    player.coins = wallet(p) + d.shift.wage;
+    player.member = {
+      ...member,
+      duty: undefined,
+      last: d,
+      experience: member.experience + 1,
+      earned: member.earned + d.shift.wage,
+    };
+    return event;
+  }
+  if (c.action !== "assign" || member.duty) return null;
+  if (!member.trainedAt || member.trainedAt > now) return fail("skill");
+  const beds = housing(p).beds;
+  if (!beds) return fail("room");
+  const fee = beds < 2 ? hostel : 0;
+  if (!!fee !== c.rent || wallet(p) < fee) return fail("rent");
+  const food = pantry(p);
+  if (food[c.food] < 1) return fail("food");
+  const started = now + c.delay * 1000 + lunch + commute;
+  // Always dispatch from home even if the owner is visiting a different street.
+  const home = { ...state, player: { ...p, visiting: undefined } };
+  const result =
+    c.job === "pack" || c.job === "till"
+      ? await work(
+          db,
+          home,
+          { type: "startShift", role: c.job, revision },
+          now,
+          started,
+        )
+      : await kitchen(
+          db,
+          home,
+          {
+            type: "kitchen",
+            action: "cook",
+            value: meals.indexOf(c.job),
+            revision,
+          },
+          now,
+          started,
+        );
+  const shift = result?.player.shift;
+  if (!shift) return fail(result?.player.board?.error ?? "kitchen");
+  food[c.food]--;
+  player.pantry = food;
+  player.coins = wallet(p) - fee;
+  player.member = {
+    ...member,
+    duty: { shift, job: c.job, food: c.food, fee, gate: gate(p) },
+  };
+  delete player.counter;
+  delete player.board;
+  return event;
+}

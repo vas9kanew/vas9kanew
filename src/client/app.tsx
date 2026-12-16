@@ -36,7 +36,9 @@ import { connect } from "./network.js";
 import { language, locales } from "./locale.js";
 import "./style.css";
 
+import { Team } from "./team.js";
 const paths = {
+  team: "M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a4 4 0 0 1 0 7M17 14q5 1 5 7",
   bag: "M5 20V9a7 7 0 0 1 14 0v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1ZM8 20v-6h8v6M10 8h4",
   room: "M3 3h18v18H3zM11 3v8H3M15 14h6M11 17v4",
   decor:
@@ -100,6 +102,7 @@ function App({
     act = useRef<(intent?: import("../shared/layout.js").Intent) => void>(
       () => {},
     );
+  const [team, showTeam] = useState(false);
   const [mail, mailbox] = useState(false);
   const requestedSite = useRef(0);
   function inspect(id: number) {
@@ -594,6 +597,18 @@ function App({
             }}
           >
             <button
+              disabled={
+                effectiveBusy ||
+                !ready ||
+                !!resident.shift ||
+                resident.until > now
+              }
+              onClick={() => showTeam(true)}
+            >
+              <Icon name="team" />
+              {ru ? "Моя команда" : "My team"}
+            </button>
+            <button
               className="pack-open"
               disabled={effectiveBusy || !ready}
               onClick={() => setPanel("bag")}
@@ -711,6 +726,16 @@ function App({
               });
             } else act.current(cmd);
           }}
+        />
+      )}
+      {team && (
+        <Team
+          p={resident}
+          now={now}
+          ru={ru}
+          busy={effectiveBusy || !!status}
+          close={() => showTeam(false)}
+          send={(cmd) => act.current(cmd)}
         />
       )}
       {mail && (
@@ -884,7 +909,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.14</small>
+        <small>First Light · 0.0.15</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

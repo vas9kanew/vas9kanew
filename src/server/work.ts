@@ -10,13 +10,15 @@ export async function work(
   state: State,
   c: Work & { revision: number },
   now = Date.now(),
+  crewStart?: number,
 ) {
   const p = state.player;
   if (
     !p?.unit ||
     state.revision !== c.revision ||
-    !onStreet(p) ||
-    !by(p, market) ||
+    (crewStart === undefined
+      ? !onStreet(p) || !by(p, market)
+      : c.type !== "startShift") ||
     p.until > now ||
     lifeAt(p.life, now).sleepUntil > now
   )
@@ -60,20 +62,38 @@ export async function work(
     fund: Number(fund),
     free: { pack: roles.pack.slots, till: roles.till.slots },
   };
+  const started = crewStart ?? now;
   const active = await db.query(
-    "SELECT role FROM shifts WHERE road=$1 AND ends_at>$2 AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
-    [road, now],
+    "SELECT role,started_at,ends_at FROM shifts WHERE road=$1 AND ends_at>$2 AND started_at < $2::bigint + CASE WHEN role='pack' THEN $3::int ELSE $4::int END AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
+    [road, started, roles.pack.seconds * 1000, roles.till.seconds * 1000],
   );
-  for (const { role } of active.rows) if (isRole(role)) board.free[role]--;
+  // Count simultaneous reservations, not every booking touching this window.
+  for (const role of ["pack", "till"] as const) {
+    const shifts = active.rows.filter((s) => s.role === role);
+    const peak = shifts.reduce((max, s) => {
+      const time = Math.max(started, Number(s.started_at));
+      return Math.max(
+        max,
+        shifts.filter(
+          (r) => Number(r.started_at) <= time && Number(r.ends_at) > time,
+        ).length,
+      );
+    }, 0);
+    board.free[role] = Math.max(0, roles[role].slots - peak);
+  }
   player.board = board;
   if (c.type === "vacancies") return event;
   if (!isRole(c.role)) return null;
   const job = roles[c.role];
-  if ((p.career?.experience ?? 0) < job.required) board.error = "skill";
+  if (
+    ((crewStart === undefined ? p.career : p.member)?.experience ?? 0) <
+    job.required
+  )
+    board.error = "skill";
   else if (board.free[c.role] <= 0) board.error = "busy";
   else if (board.fund < job.wage) board.error = "fund";
   else {
-    const ends = now + job.seconds * 1000;
+    const ends = started + job.seconds * 1000;
     await db.query("UPDATE markets SET payroll=payroll-$2 WHERE road=$1", [
       road,
       job.wage,
@@ -81,14 +101,21 @@ export async function work(
     const { id } = (
       await db.query(
         "INSERT INTO shifts(worker,road,role,started_at,ends_at,wage) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
-        [p.unit, road, c.role, now, ends, job.wage],
+        [
+          crewStart === undefined ? p.unit : -p.unit,
+          road,
+          c.role,
+          started,
+          ends,
+          job.wage,
+        ],
       )
     ).rows[0];
     player.shift = {
       id,
       role: c.role,
       road,
-      started: now,
+      started,
       ends,
       wage: job.wage,
     };

@@ -1,3 +1,9 @@
+import {
+  commutePose,
+  type CommutePose,
+  candidates,
+  commute,
+} from "../shared/team.js";
 import { residents } from "../shared/residents.js";
 import { street } from "./street.js";
 import { onStreet, roadNumber } from "../shared/street.js";
@@ -329,6 +335,34 @@ export function view(
           wave,
         };
       });
+    function companion(id: number, d?: CommutePose) {
+      if (!d || now < d.started - commute || now >= d.ends + commute) return;
+      const returning = now >= d.ends,
+        walking = returning || now < d.started;
+      const progress = returning
+        ? 1 - (now - d.ends) / commute
+        : Math.min(1, 1 - (d.started - now) / commute);
+      const target = -5.2 + ((id % 3) - 1) * 0.65,
+        dir = Math.sign(target - d.gate) * (returning ? -1 : 1);
+      const at = d.gate + (target - d.gate) * progress;
+      if (Math.abs(at - x) > 32) return;
+      moving ||= walking;
+      list.push({
+        id: -100 - id,
+        name: d.name,
+        look: candidates[d.look],
+        x: at,
+        z: -3.1 + (id % 2) * 0.48,
+        heading: walking ? (dir * Math.PI) / 2 : Math.PI,
+        stride: walking ? Math.sin(now / 90) : 0,
+        wave: 0,
+      });
+    }
+    companion(
+      current.unit ?? 0,
+      commutePose(current.member, roadNumber(current), now),
+    );
+    for (const n of others) companion(n.id, n.companion);
     locals(list);
     outside.drive(now);
     draw();
