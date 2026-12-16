@@ -1,3 +1,4 @@
+import { concurrentTick } from "./tick.js";
 import { test, expect, vi } from "vitest";
 import { randomUUID, randomInt } from "node:crypto";
 import { Pool } from "pg";
@@ -76,7 +77,7 @@ test.skipIf(!url)(
       let now = p.member!.trainedAt!;
       const tick = async () => {
         vi.setSystemTime(now);
-        await Promise.all([db.advance(now), db.advance(now)]);
+        await concurrentTick(db, now);
         return (await read()).player!;
       };
       for (let i = 0; i < 3; i++) {
@@ -140,7 +141,7 @@ test.skipIf(!url)(
         "UPDATE city_clones SET due=$1,action='finish' WHERE home=$2 AND room=1",
         [t, road],
       );
-      await Promise.all([db.advance(t), db.advance(t)]);
+      await concurrentTick(db, t);
       expect((await report())[0]).toMatchObject({ shifts: 1, units: 2 });
       await pool.query(
         "UPDATE city_clones SET due=$1,action='purchase' WHERE home=$2 AND room=1",

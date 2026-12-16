@@ -1,4 +1,6 @@
 import type { PoolClient } from "pg";
+import { rentStudio, renew } from "./lodging.js";
+import { fareFor, type Rental } from "../shared/lodging.js";
 import { marketRow } from "./stock.js";
 import {
   people,
@@ -19,6 +21,7 @@ import { roles } from "../shared/work.js";
 import type { Food } from "../shared/food.js";
 const day = dayMinutes * 1000;
 type Citizen = Member & {
+  rental?: Rental;
   cash: number;
   decision?: Decision;
   supplied?: Food;
@@ -69,14 +72,14 @@ export async function settleBlock(db: PoolClient, road: number, now: number) {
       });
     }
   await db.query(
-    `INSERT INTO city_clones SELECT * FROM jsonb_to_recordset($1) AS c(home integer,room integer,work integer,member jsonb,action text,due bigint)`,
+    `INSERT INTO city_clones(home,room,work,member,action,due) SELECT * FROM jsonb_to_recordset($1) AS c(home integer,room integer,work integer,member jsonb,action text,due bigint)`,
     [JSON.stringify(rows)],
   );
 }
 export async function cityStep(db: PoolClient, now: number) {
   const row = (
     await db.query(
-      "SELECT * FROM city_clones WHERE due<=$1 ORDER BY due,home,room LIMIT 1 FOR UPDATE SKIP LOCKED",
+      "SELECT * FROM city_clones WHERE LEAST(due,rent_due)<=$1 ORDER BY LEAST(due,rent_due),home,room LIMIT 1 FOR UPDATE SKIP LOCKED",
       [now],
     )
   ).rows[0];
@@ -84,6 +87,16 @@ export async function cityStep(db: PoolClient, now: number) {
   const { home, room, work } = row,
     i = room - 1,
     m: Citizen = row.member;
+  if (
+    m.rental &&
+    m.rental.until <= now &&
+    (row.action !== "finish" ||
+      Number(row.due) > now ||
+      now - Number(row.due) >= day)
+  ) {
+    await renew(db, row, now);
+    return true;
+  }
   if (now - Number(row.due) >= day) {
     const next = nextEvent(home, i, now - day + 1);
     await db.query(
@@ -96,7 +109,16 @@ export async function cityStep(db: PoolClient, now: number) {
   const stock: Stock = market.stock;
   if (row.action === "finish") {
     const pay = roles.pack.wage,
-      net = pay - hostel;
+      fare = fareFor(home, work);
+    // Keep the old dorm subsidy: 3 coins go back to the municipal fund.
+    // Apartment rent goes to the landlord instead.
+    if (market.fund >= pay && !m.rental) {
+      m.cash += pay - fare;
+      await rentStudio(db, row, now);
+      m.cash -= pay - fare;
+    }
+    const lodging = m.rental ? 0 : hostel,
+      net = pay - lodging;
     const regular = output[people[i].job];
     const product =
       (["oats", "vegetables", "berries"] as Food[])
@@ -110,8 +132,8 @@ export async function cityStep(db: PoolClient, now: number) {
     m.unpaid = !result.rowCount;
     if (result.rowCount) {
       m.earned += pay;
-      m.spent = (m.spent ?? 0) + hostel;
-      m.cash += net;
+      m.spent = (m.spent ?? 0) + lodging + fare;
+      m.cash += net - fare;
       m.experience++;
       m.units += 2;
       m.supplied = product;
@@ -148,15 +170,15 @@ export async function cityStep(db: PoolClient, now: number) {
   // Skip missed cycles across downtime rather than replaying days of sales on fresh stock.
   const next = nextEvent(home, i, Number(row.due));
   await db.query(
-    "UPDATE city_clones SET member=$3,action=$4,due=$5 WHERE home=$1 AND room=$2",
-    [home, room, m, next.action, next.due],
+    "UPDATE city_clones SET member=$3,action=$4,due=$5,rent_due=$6 WHERE home=$1 AND room=$2",
+    [home, room, m, next.action, next.due, m.rental?.until ?? null],
   );
   return true;
 }
 export async function report(db: PoolClient, road: number) {
   return (
     await db.query(
-      `SELECT home,room,work,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
+      `SELECT home,room,work,member->'rental' AS rental,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
       [road],
     )
   ).rows;

@@ -1,0 +1,170 @@
+.lease-board {
+  padding: 12px;
+  color: #473625;
+  font-size: 13px;
+}
+.lease-board .rent-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #1d5d53;
+  border-radius: 17px;
+  color: #fff4dc;
+  padding: 8px 12px;
+}
+.lease-board .rent-top strong {
+  display: block;
+  font:
+    bold 25px Georgia,
+    serif;
+  color: #ffdc87;
+  margin: 3px 0;
+}
+.lease-board .rent-top small {
+  letter-spacing: 0;
+  font-size: 12px;
+}
+.lease-board .home-art {
+  height: auto;
+  width: 38%;
+  max-width: 115px;
+}
+.tenants {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 10px 0;
+}
+.citylife .tenants button {
+  font: bold 12px system-ui;
+  background: #efdfc1;
+  color: #573d26;
+  width: 100%;
+  height: 39px;
+}
+.tenants i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: #bd8253;
+  border-radius: 50%;
+  margin-right: 3px;
+  vertical-align: 2px;
+}
+.tenants [data-flat="true"] {
+  background: #218373;
+}
+.citylife .tenants [aria-pressed="true"] {
+  background: #ffdf94;
+  box-shadow: inset 0 0 0 2px #b4712e;
+}
+.lease-board article {
+  border: 1px solid #edd7ae;
+  background: #fffefa;
+  border-radius: 16px;
+  padding: 11px 12px;
+}
+.lease-board h2,
+.fare22 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.lease-board h2 b {
+  font: bold 14px system-ui;
+  color: #1c645a;
+}
+.fare22 {
+  border-top: 1px dashed #dbbf97;
+  padding-top: 9px;
+  margin-top: 10px;
+}
+.fare22 b {
+  color: #206658;
+}
+.options22 {
+  display: flex;
+  gap: 7px;
+}
+.options22 section {
+  padding: 8px 9px;
+  border-radius: 12px;
+  flex: 1;
+  background: #f7eddb;
+  font-size: 12px;
+}
+.options22 section[data-live="true"] {
+  background: #d8efe3;
+  color: #164e46;
+  box-shadow: inset 0 0 0 1px #82b8a5;
+}
+.options22 b {
+  display: block;
+  font-size: 16px;
+  margin: 3px 0;
+}
+.lease-board p,
+.team .personal22 p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #775339;
+  margin: 5px 0 9px;
+}
+.lease-board [role="status"] {
+  display: block;
+  color: #1b675a;
+  margin: 6px 0;
+}
+.citylife .suggest22,
+.team .personal22 button {
+  width: 100%;
+  height: auto;
+  min-height: 42px;
+  padding: 7px;
+  background: #1b6257;
+  color: #fff7e3;
+  font: bold 14px system-ui;
+  border-radius: 14px;
+  margin-top: 4px;
+}
+.lease-board button:disabled {
+  opacity: 0.65;
+}
+.team .personal22 {
+  padding: 0 12px;
+  margin-bottom: 11px;
+  border-radius: 14px;
+  background: #ffebbb;
+}
+.personal22 summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 13px 0;
+  overflow-wrap: anywhere;
+}
+.team .personal22[open] {
+  padding-bottom: 10px;
+}
+.team .personal22 button + button {
+  color: #664126;
+  background: #fff8e5;
+}
+@media (max-width: 355px) {
+  .citylife .retail-tabs {
+    padding: 7px;
+    gap: 4px;
+  }
+  .citylife .retail-tabs button {
+    font-size: 12px;
+  }
+  .citylife .retail-tabs button:nth-child(2) {
+    flex: 1.4;
+  }
+  .citylife .tenants button {
+    font-size: 11px;
+  }
+  .lease-board {
+    padding: 9px;
+  }
+}

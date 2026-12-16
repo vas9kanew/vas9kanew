@@ -1,3 +1,4 @@
+import { concurrentTick } from "./tick.js";
 import { test, expect, vi } from "vitest";
 import { Pool } from "pg";
 import { randomUUID, randomInt } from "node:crypto";
@@ -120,7 +121,7 @@ test.skipIf(!url)(
         "UPDATE city_clones SET action='purchase',due=$1 WHERE home=$2 AND room=1",
         [Date.now(), road],
       );
-      await Promise.all([db.advance(Date.now()), db.advance(Date.now())]);
+      await concurrentTick(db, Date.now());
       const p = await cmd(0, census);
       const ledger = p.retail!.ledger;
       expect(ledger).toMatchObject({

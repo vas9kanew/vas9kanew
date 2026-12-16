@@ -3,14 +3,14 @@ import type { State } from "../shared/world.js";
 import {
   commute,
   doneAt,
-  hostel,
   lunch,
   tuitionTime,
   validTeam,
   type TeamCommand,
   type TeamError,
 } from "../shared/team.js";
-import { housing } from "../shared/housing.js";
+import { quarters, dayPass } from "../shared/lodging.js";
+import { housing, term } from "../shared/housing.js";
 import { pantry, wallet } from "../shared/market.js";
 import { gate } from "../shared/street.js";
 import { lifeAt } from "../shared/life.js";
@@ -55,6 +55,28 @@ export async function team(
     return event;
   }
   if (!member) return null;
+  if (c.action === "lodge") {
+    if (
+      member.duty ||
+      p.haul?.clone ||
+      p.production?.clone ||
+      (member.passUntil ?? 0) > now
+    )
+      return fail("rent");
+    if (c.choice === "pass") {
+      if (wallet(p) < dayPass || !housing(p).beds) return fail("rent");
+      player.coins = wallet(p) - dayPass;
+      player.member = { ...member, passUntil: now + term, preferDorm: false };
+    } else {
+      if (c.choice === "home" && housing(p).beds < 2) return fail("room");
+      player.member = {
+        ...member,
+        preferDorm: c.choice === "dorm",
+        passUntil: undefined,
+      };
+    }
+    return event;
+  }
   if (c.action === "automatic") {
     if (c.enabled === !!member.auto) return null;
     const trainedAt = member.trainedAt ?? now + tuitionTime;
@@ -100,7 +122,7 @@ export async function team(
   if (!member.trainedAt || member.trainedAt > now) return fail("skill");
   const beds = housing(p).beds;
   if (!beds) return fail("room");
-  const fee = beds < 2 ? hostel : 0;
+  const { fee, room } = quarters(p, now + c.delay * 1000);
   if (!!fee !== c.rent || wallet(p) < fee) return fail("rent");
   const food = pantry(p);
   if (food[c.food] < 1) return fail("food");
@@ -138,7 +160,7 @@ export async function team(
   player.coins = wallet(p) - fee;
   player.member = {
     ...member,
-    duty: { shift, job: c.job, food: c.food, fee, gate: gate(p) },
+    duty: { shift, job: c.job, food: c.food, fee, room, gate: gate(p) },
   };
   if (!internal) {
     delete player.counter;

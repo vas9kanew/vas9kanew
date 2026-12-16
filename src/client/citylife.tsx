@@ -7,6 +7,7 @@ import {
   residents,
   routines,
 } from "../shared/residents.js";
+import { HousingBoard, address } from "./lodging.js";
 import { districtName } from "../shared/travel.js";
 import { roadNumber } from "../shared/street.js";
 import { Demand } from "./demand.js";
@@ -24,6 +25,7 @@ export function CityLife({
   now,
   close,
   refresh,
+  suggest,
   busy,
 }: {
   p: Player;
@@ -31,10 +33,11 @@ export function CityLife({
   now: number;
   close: () => void;
   refresh: () => void;
+  suggest: (road: number, room: number) => void;
   busy: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [shop, showShop] = useState(false);
+  const [tab, showTab] = useState<"people" | "shop" | "homes">("people");
   const [index, select] = useState(0);
   useEffect(() => {
     ref.current?.showModal();
@@ -45,13 +48,18 @@ export function CityLife({
     l = ru ? 0 : 1;
   // A scheduled payday may replace the player while this dialog is open.
   const [report, saveReport] = useState({
+    vacant: p.vacantStudios,
     citizens: p.citizens,
     retail: p.retail,
   });
   useEffect(() => {
     if (p.retail && p.citizens)
-      saveReport({ citizens: p.citizens, retail: p.retail });
-  }, [p.retail, p.citizens]);
+      saveReport({
+        vacant: p.vacantStudios,
+        citizens: p.citizens,
+        retail: p.retail,
+      });
+  }, [p.retail, p.citizens, p.vacantStudios]);
   const all = residents(road, now),
     n = all[index],
     stats = report.citizens?.find((c) => c.room === n.room && c.home === road);
@@ -102,22 +110,49 @@ export function CityLife({
         </button>
       </div>
       <div className="retail-tabs">
-        <button aria-pressed={!shop} onClick={() => showShop(false)}>
+        <button
+          aria-pressed={tab === "people"}
+          onClick={() => showTab("people")}
+        >
           {t("Жители", "Residents")}
         </button>
         <button
-          aria-pressed={shop}
+          aria-pressed={tab === "shop"}
           onClick={() => {
-            showShop(true);
+            showTab("shop");
             refresh();
           }}
           disabled={busy}
         >
           {t("Покупатели", "Buyers")}
         </button>
+        <button
+          disabled={busy}
+          aria-pressed={tab === "homes"}
+          onClick={() => {
+            showTab("homes");
+            refresh();
+          }}
+        >
+          {t("Жильё", "Housing")}
+        </button>
       </div>
-      <div className="cityscroll" key={String(shop)}>
-        {shop ? (
+      <div className="cityscroll" key={tab}>
+        {tab === "homes" ? (
+          <HousingBoard
+            road={road}
+            ru={ru}
+            all={all}
+            vacant={report.vacant}
+            rows={report.citizens ?? []}
+            now={now}
+            selected={index}
+            select={select}
+            offer={(room) => suggest(road, room)}
+            busy={busy}
+            outcome={p.recommendation}
+          />
+        ) : tab === "shop" ? (
           report.retail?.road === road ? (
             <Demand data={report.retail} ru={ru} now={now} />
           ) : (
@@ -151,7 +186,7 @@ export function CityLife({
               </div>
             </div>
             <div className="cityinner">
-              <b>{t("Городское общежитие", "City dormitory")}</b>
+              <b>{t("Жители квартала", "Local residents")}</b>
               <div className="city-roster">
                 {all.map((r, i) => (
                   <button
@@ -166,9 +201,7 @@ export function CityLife({
               <article>
                 <div className="citizen">
                   <div>
-                    <small>
-                      {t("Комната", "Room")} №{101 + index}
-                    </small>
+                    <small>{address(stats?.rental, index + 1, ru)}</small>
                     <h2>{n.name[l]}</h2>
                   </div>
                   <strong>{activities[n.activity][l]}</strong>

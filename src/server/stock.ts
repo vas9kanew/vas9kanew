@@ -12,6 +12,7 @@ type Row = {
   stock: Stock;
   day: number;
   basis: string;
+  fund: number;
   retail: import("../shared/demand.js").Ledger | null;
 };
 // A reader gets one committed version of stock and sales. Writers and
@@ -23,7 +24,8 @@ export async function marketRow(
   readOnly = false,
 ): Promise<Row> {
   const day = today(now);
-  const query = "SELECT day,stock,retail,basis FROM markets WHERE road=$1";
+  const query =
+    "SELECT day,stock,retail,basis,(payroll+till)::float8 AS fund FROM markets WHERE road=$1";
   const read = async (lock: boolean) =>
     (await db.query<Row>(query + (lock ? " FOR UPDATE" : ""), [road])).rows[0];
   let row = await read(!readOnly);

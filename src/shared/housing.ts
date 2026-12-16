@@ -26,13 +26,17 @@ export function housing(p: Player) {
   const items = cells.flatMap(
     (c) => (p.decor?.[c.id] ?? (solo ? starterFinish : original(c.id))).items,
   );
-  const beds = cells.filter(
-    (c) =>
-      (solo || c.id === 1 || c.id === 2) &&
-      (p.decor?.[c.id] ?? (solo ? starterFinish : original(c.id))).items.some(
-        (i) => i[0] === "bed",
-      ),
-  ).length;
+  const bedrooms = cells
+    .filter(
+      (c) =>
+        (solo || c.id === 1 || c.id === 2) &&
+        (p.decor?.[c.id] ?? (solo ? starterFinish : original(c.id))).items.some(
+          (i) => i[0] === "bed",
+        ),
+    )
+    .map((c) => c.id)
+    .sort();
+  const beds = bedrooms.length;
   const comforts = [
     beds > 0,
     ...["fridge", "chest", "lamp"].map((k) => items.some((i) => i[0] === k)),
@@ -46,6 +50,7 @@ export function housing(p: Player) {
     mine,
     bill,
     beds,
+    bedrooms,
     comforts,
     score: comforts.filter(Boolean).length * 25,
   };

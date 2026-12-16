@@ -253,9 +253,13 @@ export async function manage(
     );
   if (here && player.lease)
     player.lease = { ...player.lease, floors: s.floors };
-  s.taken = (
-    await db.query("SELECT slot FROM leases WHERE site=$1", [id])
-  ).rows.map((r) => r.slot);
+  const occupied = (
+    await db.query("SELECT slot,tenant<0 AS worker FROM leases WHERE site=$1", [
+      id,
+    ])
+  ).rows;
+  s.taken = occupied.map((r) => r.slot);
+  if (s.mine) s.workers = occupied.filter((r) => r.worker).map((r) => r.slot);
   player.site = s;
   return {
     type: "playerChanged" as const,

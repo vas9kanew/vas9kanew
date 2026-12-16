@@ -5,12 +5,13 @@ import { gear } from "../shared/gear.js";
 import { foods, type Food } from "../shared/food.js";
 import { validName } from "../shared/intro.js";
 import { pantry, products, wallet } from "../shared/market.js";
+import { PersonalBed } from "./lodging.js";
+import { quarters } from "../shared/lodging.js";
 import { housing } from "../shared/housing.js";
 import { districtName, homeRoad } from "../shared/travel.js";
 import { roles } from "../shared/work.js";
 import {
   candidates,
-  hostel,
   phase,
   jobs,
   stages,
@@ -54,7 +55,8 @@ export function Team({
   const title = (j: Job) =>
     j === "pack" || j === "till" ? roles[j][lang] : foods[j][lang];
   const road = d?.shift.road ?? homeRoad(p),
-    fee = beds < 2 ? hostel : 0,
+    bed = quarters(p, now + delay * 1000),
+    fee = bed.fee,
     role = job === "till" ? roles.till : roles.pack;
   const seconds = (end: number) =>
     Math.max(0, Math.ceil((end - now) / 1000)) + t(" с", " s");
@@ -178,6 +180,7 @@ export function Team({
           </span>
         </div>
         <div className="team-body">
+          {m && <PersonalBed p={p} now={now} busy={busy} ru={ru} send={send} />}
           {m && (
             <section className="autonomy" data-on={!!auto}>
               <b>
@@ -427,7 +430,9 @@ export function Team({
                       " −" +
                       fee +
                       " 🪙"
-                    : t("Своя спальня · бесплатно", "Spare bedroom · free")}
+                    : bed.room !== undefined
+                      ? t("Своя спальня · бесплатно", "Spare bedroom · free")
+                      : t("Общежитие оплачено", "Dorm paid")}
                 <br />
                 {t(
                   "Обед, дорога, смена и отдых",

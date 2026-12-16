@@ -63,6 +63,16 @@ export function parseCommand(raw: string): Command | null {
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
     if (c.type === "freight" && validFreight(c, fields)) return c;
+    if (
+      fields === 4 &&
+      c.type === "recommend" &&
+      Number.isSafeInteger(c.road) &&
+      c.road > 0 &&
+      Number.isInteger(c.room) &&
+      c.room >= 1 &&
+      c.room <= 8
+    )
+      return c;
     if (fields === 2 && c.type === "census") return c;
     if (fields === 2 && c.type === "exchange") return c;
     if (fields === 5 && c.type === "commute" && validCommute(c)) return c;
@@ -220,6 +230,7 @@ export function decide(
     state.player?.shift ||
     c.type === "freight" ||
     c.type === "census" ||
+    c.type === "recommend" ||
     c.type === "exchange" ||
     c.type === "commute" ||
     c.type === "team" ||

@@ -5,7 +5,8 @@ import { dispatch } from "./delivery.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import { housing } from "../shared/housing.js";
-import { doneAt, hostel, type Member } from "../shared/team.js";
+import { quarters } from "../shared/lodging.js";
+import { doneAt, type Member } from "../shared/team.js";
 import { pantry, wallet, products, type Stock } from "../shared/market.js";
 import { homeRoad } from "../shared/travel.js";
 import { dayMinutes } from "../shared/life.js";
@@ -47,8 +48,8 @@ export async function automatic(db: PoolClient, state: State, now: number) {
   if (run) return run;
   const batch = await startBatch(db, p, now, true);
   if (batch) return batch;
-  const rent = beds < 2,
-    fee = rent ? hostel : 0,
+  const { fee } = quarters(p, now),
+    rent = !!fee,
     stock = pantry(p),
     road = homeRoad(p);
   if (wallet(p) < fee) return wait("fund");

@@ -825,6 +825,9 @@ function App({
           now={now}
           busy={effectiveBusy || !!status}
           close={() => showCity(false)}
+          suggest={(road, room) =>
+            act.current({ type: "recommend", road, room })
+          }
           refresh={() => act.current({ type: "census" })}
         />
       )}
@@ -1009,7 +1012,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.21a</small>
+        <small>First Light · 0.0.22</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

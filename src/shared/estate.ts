@@ -37,6 +37,7 @@ export type Site = {
   ready: number;
   mine: boolean;
   taken: number[];
+  workers?: number[];
   listed?: boolean;
   income?: number;
 };

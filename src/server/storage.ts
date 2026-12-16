@@ -20,6 +20,7 @@ import { finishBatch } from "./production.js";
 import { arrive } from "./delivery.js";
 import { freight } from "./freight.js";
 import { automatic } from "./autonomy.js";
+import { recommend, vacancies } from "./lodging.js";
 import { cityStep, settleBlock, report } from "./citizens.js";
 import { retailReport } from "./retail.js";
 const migrations = [
@@ -86,6 +87,9 @@ const migrations = [
  UPDATE plant_stock SET raw_cost=qty*100*CASE goods WHEN 'salt' THEN 21 WHEN 'cocoa' THEN 28 ELSE 36 END;
  UPDATE plant_batches SET raw_cost=100*CASE goods WHEN 'salt' THEN 21 WHEN 'cocoa' THEN 28 ELSE 36 END WHERE finished IS NULL;
  UPDATE markets SET basis=700*(stock->>'soup')::int+1125*(stock->>'chocolate')::int+round(5500.0*(stock->>'latte')::int/6);`,
+  `ALTER TABLE city_clones ADD COLUMN resident serial UNIQUE, ADD COLUMN rent_due bigint;
+ CREATE INDEX resident_schedule ON city_clones (LEAST(due,rent_due),home,room);
+ DROP INDEX city_due;`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -330,6 +334,8 @@ export function storage(connectionString: string) {
         if (!state) throw Error("Session expired");
         // District reports are a response to census, never part of a save.
         if (state.player) {
+          delete state.player.vacantStudios;
+          delete state.player.recommendation;
           delete state.player.citizens;
           delete state.player.retail;
         }
@@ -352,30 +358,46 @@ export function storage(connectionString: string) {
         if (state.player?.shift && c.type !== "finishShift")
           return { state, event: null };
         if (
-          c.type === "census" &&
+          (c.type === "census" || c.type === "recommend") &&
           (!state.player?.unit ||
             state.revision !== c.revision ||
             state.player.until > Date.now())
         )
           return { state, event: null };
-        if (c.type === "census")
-          await settleBlock(db, roadNumber(state.player!), Date.now());
+        const census = c.type === "census" || c.type === "recommend";
+        let recommendation;
+        if (census) {
+          const road = roadNumber(state.player!),
+            now = Date.now();
+          if (c.type === "recommend" && road !== c.road)
+            return { state, event: null };
+          await settleBlock(db, road, now);
+          if (c.type === "recommend")
+            recommendation = await recommend(db, road, c.room, now);
+        }
         const first = c.type === "exit" && !state.player?.unit;
         const event =
           c.type === "freight"
             ? await freight(db, state, c)
-            : c.type === "census"
+            : census
               ? {
                   type: "playerChanged" as const,
                   revision: state.revision + 1,
                   player: {
                     ...state.player!,
-                    citizens: await report(db, roadNumber(state.player!)),
-                    retail: await retailReport(
+                    recommendation: recommendation?.outcome,
+                    vacantStudios: await vacancies(
                       db,
                       roadNumber(state.player!),
-                      Date.now(),
                     ),
+                    citizens: await report(db, roadNumber(state.player!)),
+                    retail:
+                      recommendation?.retail ??
+                      (await retailReport(
+                        db,
+                        roadNumber(state.player!),
+                        Date.now(),
+                      )),
                   },
                 }
               : c.type === "exchange" || c.type === "commute"
@@ -471,7 +493,7 @@ export function storage(connectionString: string) {
             owner,
             next.light,
             next.revision,
-            c.type === "census" ? state.player : next.player,
+            census ? state.player : next.player,
           ],
         );
         return { state: next, event };

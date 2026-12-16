@@ -314,22 +314,28 @@ export function Editor({
           </p>
         )}
         {site && site.mine && !site.ready && !solo && (
-          <div className="let-controls">
-            <button
-              disabled={!!pending}
-              onClick={() => run("list", site.listed ? 0 : 1)}
-            >
-              {site.listed
-                ? t("Приостановить сдачу", "Pause rentals")
-                : t("Открыть сдачу", "List apartments")}
-            </button>
-            <button
-              disabled={!!pending || !site.income}
-              onClick={() => run("withdraw")}
-            >
-              {t("Забрать доход", "Collect rent")} · {site.income ?? 0} ●
-            </button>
-          </div>
+          <>
+            <p>
+              {t("Студий у работников", "Studios rented by workers")} ·{" "}
+              {site.workers?.length ?? 0} / {site.floors * site.sections}
+            </p>
+            <div className="let-controls">
+              <button
+                disabled={!!pending}
+                onClick={() => run("list", site.listed ? 0 : 1)}
+              >
+                {site.listed
+                  ? t("Приостановить сдачу", "Pause rentals")
+                  : t("Открыть сдачу", "List apartments")}
+              </button>
+              <button
+                disabled={!!pending || !site.income}
+                onClick={() => run("withdraw")}
+              >
+                {t("Забрать доход", "Collect rent")} · {site.income ?? 0} ●
+              </button>
+            </div>
+          </>
         )}
         <div className="house-list">
           {Array.from(
@@ -433,7 +439,9 @@ export function Editor({
               {home
                 ? t("Вы дома", "Your home")
                 : taken
-                  ? t("Занято", "Occupied")
+                  ? site?.workers?.includes(address)
+                    ? t("Живёт работник", "Worker tenant")
+                    : t("Занято", "Occupied")
                   : p.upstairs
                     ? t("Сначала спуститесь", "Go downstairs first")
                     : closed

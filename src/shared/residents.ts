@@ -311,6 +311,7 @@ export const output = {
   patrol: "berries",
 } as const;
 export type Register = {
+  rental?: import("./lodging.js").Rental;
   decision?: Omit<import("./demand.js").Decision, "nutrition">;
   supplied?: import("./food.js").Food;
   cash: number;
