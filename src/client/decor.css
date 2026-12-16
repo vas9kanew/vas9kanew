@@ -119,19 +119,6 @@
 .floor > * {
   position: absolute;
 }
-.floor i {
-  inset: 0;
-  pointer-events: none;
-}
-.floor i:after {
-  content: "";
-  position: absolute;
-  left: 38%;
-  width: 24%;
-  top: -9px;
-  height: 11px;
-  background: #a7714c;
-}
 .floor .tree,
 .floor b {
   pointer-events: none;
@@ -151,7 +138,7 @@
 }
 .floor b {
   width: 7%;
-  height: 7%;
+  aspect-ratio: 1;
   color: #ffc083;
   background: #603729;
   border: 3px solid #fff6cd;

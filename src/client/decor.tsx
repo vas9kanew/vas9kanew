@@ -2,7 +2,8 @@ import React, { useRef, useState } from "react";
 import {
   catalogue,
   flat,
-  footprint,
+  rect,
+  contains,
   names,
   original,
   paints,
@@ -150,11 +151,11 @@ export function Decorator({
   const plan = player.plan ?? 0,
     cells = flat(plan);
   const [room, choose] = useState(
-    cells.find(
-      (c) => Math.abs(player.x - c.x) <= 3 && Math.abs(player.z - c.z) <= 3,
-    )?.id ?? 0,
+    cells.find((c) => contains(c, player.x - c.x, player.z - c.z))?.id ?? 0,
   );
   const cell = cells.find((c) => c.id === room)!;
+  const ext = Math.max(cell.left, cell.right),
+    depth = 6 + ext;
   const saved = player.decor?.[room] ?? original(room);
   const [draft, change] = useState<Finish>(saved);
   const [past, undo] = useState<Finish[]>([]),
@@ -209,18 +210,18 @@ export function Decorator({
     const r = board.current!.getBoundingClientRect();
     return {
       x: ((e.clientX - r.left) / r.width) * 6 - 3,
-      z: ((e.clientY - r.top) / r.height) * 6 - 3,
+      z: ((e.clientY - r.top) / r.height) * depth - 3 - ext,
     };
   }
   function move(id: number, x: number, z: number) {
     const [kind, , , turn] = draft.items[id];
-    const snap = (n: number) =>
-      Math.min(2.75, Math.max(-2.75, Math.round(n * 4) / 4));
-    replace(id, [kind, snap(x), snap(z), turn]);
+    const snap = (n: number, min = -2.75) =>
+      Math.min(2.75, Math.max(min, Math.round(n * 4) / 4));
+    replace(id, [kind, snap(x), snap(z, -2.75 - ext), turn]);
   }
   function add(kind: string) {
     let next: Piece = [kind, 0, 0, 0];
-    search: for (let j = -5; j <= 5; j++)
+    search: for (let j = -5 - Math.floor(ext * 2); j <= 5; j++)
       for (let i = -5; i <= 5; i++) {
         const candidate: Piece = [kind, i / 2, j / 2, 0];
         if (
@@ -295,8 +296,12 @@ export function Decorator({
               ref={board}
               className="floor"
               style={{
-                borderColor: paints[draft.paint],
-                background: sample(floor),
+                aspectRatio: "6/" + depth,
+                maxWidth:
+                  "min(" + (390 * 6) / depth + "px," + 240 / depth + "dvh)",
+                border: 0,
+                outline: "none",
+                background: "transparent",
               }}
               onPointerDown={(e) => {
                 if (item && e.target === board.current) {
@@ -314,12 +319,56 @@ export function Decorator({
               onLostPointerCapture={() => (drag.current = null)}
               onPointerUp={() => (drag.current = null)}
             >
-              {[0, 1, 2, 3].map((i) => (
-                <i key={i} style={{ transform: "rotate(" + i * 90 + "deg)" }} />
-              ))}
-
+              <div
+                style={{
+                  pointerEvents: "none",
+                  inset: 0,
+                  ...{
+                    clipPath: ext
+                      ? "polygon(0 " +
+                        (100 * (ext - cell.left)) / depth +
+                        "%,100% " +
+                        (100 * (ext - cell.right)) / depth +
+                        "%,100% 100%,0 100%)"
+                      : undefined,
+                    background: sample(floor),
+                  },
+                }}
+              />
+              <svg
+                viewBox={"0 0 6 " + depth}
+                preserveAspectRatio="none"
+                style={{
+                  pointerEvents: "none",
+                  width: "100%",
+                  height: "100%",
+                  inset: 0,
+                }}
+              >
+                <polygon
+                  points={`0,${ext - cell.left} 6,${ext - cell.right} 6,${depth} 0,${depth}`}
+                  style={{
+                    stroke: paints[draft.paint],
+                    strokeWidth: 0.24,
+                    fill: "none",
+                  }}
+                />
+                {cells
+                  .filter((c) => Math.hypot(cell.x - c.x, cell.z - c.z) === 6)
+                  .map((c) => {
+                    const x = 3 + (c.x - cell.x) / 2,
+                      z = 3 + ext + (c.z - cell.z) / 2;
+                    return (
+                      <path
+                        key={c.id}
+                        d={x === 3 ? `M2.2 ${z}h1.6` : `M${x} ${z - 0.8}v1.6`}
+                        style={{ stroke: "#a7714c", strokeWidth: 0.3 }}
+                      />
+                    );
+                  })}
+              </svg>
               {draft.items.map((p, i) => {
-                const [k, x, z, w, d] = footprint(p);
+                const { k, x, z, w, d } = rect(p);
                 return (
                   <button
                     key={i}
@@ -328,10 +377,12 @@ export function Decorator({
                     aria-pressed={selected === i}
                     className={selected === i && error ? "clash" : ""}
                     style={{
+                      transform:
+                        "translate(-50%,-50%) rotate(" + p[3] * 90 + "deg)",
                       left: ((x + 3) * 100) / 6 + "%",
-                      top: ((z + 3) * 100) / 6 + "%",
+                      top: ((z + 3 + ext) * 100) / depth + "%",
                       width: (w * 100) / 6 + "%",
-                      height: (d * 100) / 6 + "%",
+                      height: (d * 100) / depth + "%",
                     }}
                     onPointerDown={(e) => {
                       e.currentTarget.setPointerCapture(e.pointerId);
@@ -344,10 +395,9 @@ export function Decorator({
                   >
                     <span
                       style={{
-                        width: (p[3] % 2 ? d / w : 1) * 100 + "%",
-                        height: (p[3] % 2 ? w / d : 1) * 100 + "%",
-                        transform:
-                          "translate(-50%,-50%) rotate(" + p[3] * 90 + "deg)",
+                        width: 100 + "%",
+                        height: 100 + "%",
+                        transform: "translate(-50%,-50%)",
                       }}
                     >
                       <Icon kind={k} />
@@ -355,10 +405,10 @@ export function Decorator({
                   </button>
                 );
               })}
-              {Math.max(Math.abs(heroX), Math.abs(heroZ)) < 3 && (
+              {contains(cell, heroX, heroZ) && (
                 <b
                   style={{
-                    top: ((heroZ + 3) * 100) / 6 + "%",
+                    top: ((heroZ + 3 + ext) * 100) / depth + "%",
                     left: ((heroX + 3) * 100) / 6 + "%",
                   }}
                 >
@@ -367,7 +417,11 @@ export function Decorator({
               )}
             </div>
             <div className="tools">
-              <span>{item ? labels[item[0]][l] : t("Выбор", "Select")}</span>
+              <span>
+                {item
+                  ? labels[item[0]][l] + " " + item[3] * 90 + "°"
+                  : t("Выбор", "Select")}
+              </span>
               <button
                 disabled={!item}
                 onClick={() =>
@@ -375,11 +429,11 @@ export function Decorator({
                     item[0],
                     item[1],
                     item[2],
-                    (item[3] + 1) % 4,
+                    (item[3] + 0.25) % 4,
                   ])
                 }
               >
-                ↻ 90°
+                {t("↻ 22,5°", "↻ 22.5°")}
               </button>
               <button
                 disabled={!item}

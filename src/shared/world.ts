@@ -1,3 +1,4 @@
+import { flat, fits, rect } from "./flat.js";
 import { things } from "./actions.js";
 import { count, entry, route, problem, validFinish } from "./flat.js";
 import { layout, walk, spawn, type Intent, type Player } from "./layout.js";
@@ -103,16 +104,36 @@ export function decide(
       if (!target) return null;
       const active = p.used?.[c.key] ?? (target.kind === "lamp" && state.light);
       player = { ...p, used: { ...p.used, [c.key]: !active } };
-    } else if (c.type === "plan")
+    } else if (c.type === "plan") {
+      const decor = { ...p.decor },
+        storage = { ...p.storage },
+        used = { ...p.used };
+      const slot = (c: import("./flat.js").Cell) =>
+        [c.id, c.left, c.right].join("/");
+      const previous = flat(p.plan ?? 0);
+      for (const cell of flat(c.plan)) {
+        const old = previous.find((q) => q.id === cell.id)!,
+          f = decor[cell.id];
+        const saved = storage[slot(cell)];
+        if (!saved && (!f || f.items.every((item) => fits(cell, rect(item)))))
+          continue;
+        if (f) storage[slot(old)] = f;
+        if (saved) decor[cell.id] = saved;
+        else delete decor[cell.id];
+        delete storage[slot(cell)];
+        for (const key of Object.keys(used))
+          if (key.startsWith(cell.id + ":")) delete used[key];
+      }
       player = {
         ...spawn,
         ...entry(c.plan, c.index),
         shirt: p.shirt,
         plan: c.plan,
-        decor: p.decor,
-        used: p.used,
+        decor,
+        storage,
+        used,
       };
-    else if (c.type === "furnish") {
+    } else if (c.type === "furnish") {
       if (now < p.until || problem(p.plan!, c.room, c.finish, p, p.decor))
         return null;
       const used = { ...p.used };

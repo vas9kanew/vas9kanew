@@ -1,3 +1,12 @@
+// Extra facade depth at each column boundary, in metres.
+export const profiles = [
+  [2, 2, 2, 2],
+  [0, 6 / Math.sqrt(3), 6 / Math.sqrt(3), 0],
+  [6, 0, 0, 6],
+  [0, 6 * Math.tan(Math.PI / 8), 6 * Math.tan(Math.PI / 8), 0],
+  [0, 2, 4, 4],
+  [3, 3, 0, 0],
+];
 export const shapes = [
   "111/111",
   "1111/1100",
@@ -15,6 +24,7 @@ export const shapes = [
   "010/111/101",
   "110/110/011",
   "011/011/110",
+  ...profiles.map(() => "111/111"),
 ];
 export const names = {
   ru: ["Гостиная", "Спальня", "Кабинет", "Кухня", "Ванная", "Прихожая"],
@@ -82,12 +92,38 @@ export const objects: [string, number, number, number, number][][] = [
     ["smallChest", -2.14, 1.84, 1.17, 0.67],
   ],
 ];
+export type Cell = {
+  x: number;
+  z: number;
+  id: number;
+  left: number;
+  right: number;
+};
+export function north(c: Cell, x: number) {
+  return -3 - c.left - ((c.right - c.left) * (x + 3)) / 6;
+}
+export function contains(c: Cell, x: number, z: number, pad = 0) {
+  return (
+    Math.abs(x) <= 3 - pad &&
+    z <= 3 - pad &&
+    z >= north(c, x) + pad * Math.hypot(1, (c.right - c.left) / 6)
+  );
+}
 export function flat(plan: number) {
+  const face =
+    profiles[Math.floor(plan / 720) - (shapes.length - profiles.length)];
   const seq = order(plan % 720),
-    cells: { x: number; z: number; id: number }[] = [];
+    cells: Cell[] = [];
   shapes[Math.floor(plan / 720)].split("/").forEach((row, z) =>
     [...row].forEach((c, x) => {
-      if (c === "1") cells.push({ x: x * 6, z: z * 6, id: seq[cells.length] });
+      if (c === "1")
+        cells.push({
+          left: z ? 0 : (face?.[x] ?? 0),
+          right: z ? 0 : (face?.[x + 1] ?? 0),
+          x: x * 6,
+          z: z * 6,
+          id: seq[cells.length],
+        });
     }),
   );
   return cells;
@@ -105,19 +141,14 @@ function grid(plan: number, decor?: Decor) {
   if (cached) return cached;
   const cells = flat(plan),
     open = new Set<number>();
-  for (const { x, z, id } of cells) {
-    const boxes = decor?.[id]?.items.map(footprint) ?? objects[id];
+  for (const cell of cells) {
+    const { x, z, id } = cell;
+    const boxes = (decor?.[id] ?? original(id)).items.map(rect);
     for (let i = -5; i <= 5; i++)
-      for (let j = -5; j <= 5; j++) {
+      for (let j = Math.ceil(2 * (north(cell, i / 2) + 0.4)); j <= 5; j++) {
         const a = i / 2,
           b = j / 2;
-
-        if (
-          boxes.some(
-            ([, u, v, w, h]) =>
-              Math.abs(a - u) < w / 2 + 0.32 && Math.abs(b - v) < h / 2 + 0.32,
-          )
-        )
+        if (!contains(cell, a, b, 0.4) || boxes.some((o) => blocked(o, a, b)))
           continue;
         open.add(key(x * 2 + i, z * 2 + j));
       }
@@ -210,19 +241,59 @@ export function validFinish(f: Finish) {
         catalogue.has(i[0]) &&
         Number.isFinite(i[1]) &&
         Number.isFinite(i[2]) &&
-        [0, 1, 2, 3].includes(i[3]),
+        typeof i[3] === "number" &&
+        i[3] >= 0 &&
+        i[3] < 4 &&
+        Number.isInteger(i[3] * 4),
     )
   );
 }
-export function footprint([k, x, z, r]: Piece): [
-  string,
-  number,
-  number,
-  number,
-  number,
-] {
-  const [w, d] = catalogue.get(k)!;
-  return r % 2 ? [k, x, z, d, w] : [k, x, z, w, d];
+// Turns remain in quarter-turn units for existing saves.
+export function rect([k, x, z, r]: Piece) {
+  const [w, d] = catalogue.get(k)!,
+    angle = (r * Math.PI) / 2;
+  return { k, x, z, w, d, angle, c: Math.cos(angle), s: Math.sin(angle) };
+}
+type Rect = ReturnType<typeof rect>;
+function blocked(o: Rect, x: number, z: number) {
+  const a = x - o.x,
+    b = z - o.z;
+  return (
+    Math.abs(a * o.c + b * o.s) < o.w / 2 + 0.32 &&
+    Math.abs(b * o.c - a * o.s) < o.d / 2 + 0.32
+  );
+}
+export function distance(o: Rect, x: number, z: number) {
+  const a = x - o.x,
+    b = z - o.z;
+  return Math.hypot(
+    Math.max(0, Math.abs(a * o.c + b * o.s) - o.w / 2),
+    Math.max(0, Math.abs(b * o.c - a * o.s) - o.d / 2),
+  );
+}
+function separated(a: Rect, b: Rect) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z,
+    c = Math.abs(a.c * b.c + a.s * b.s),
+    s = Math.abs(a.c * b.s - a.s * b.c);
+  return (
+    Math.abs(dx * a.c + dz * a.s) >= (a.w + b.w * c + b.d * s) / 2 + 0.015 ||
+    Math.abs(dz * a.c - dx * a.s) >= (a.d + b.d * c + b.w * s) / 2 + 0.015
+  );
+}
+export function fits(cell: Cell, o: Rect) {
+  for (const i of [-0.5, 0.5])
+    for (const j of [-0.5, 0.5])
+      if (
+        !contains(
+          cell,
+          o.x + i * o.w * o.c - j * o.d * o.s,
+          o.z + i * o.w * o.s + j * o.d * o.c,
+          0.08,
+        )
+      )
+        return false;
+  return true;
 }
 export function problem(
   plan: number,
@@ -232,20 +303,14 @@ export function problem(
   decor?: Decor,
 ) {
   if (!validFinish(finish)) return "limit";
-  const boxes = finish.items.map(footprint);
-  for (const [i, [, x, z, w, d]] of boxes.entries()) {
-    if (Math.abs(x) + w / 2 > 2.92 || Math.abs(z) + d / 2 > 2.92) return "edge";
-    if (
-      [...boxes.slice(i + 1)].some(
-        ([, a, b, s, t]) =>
-          Math.abs(x - a) < (w + s) / 2 + 0.015 &&
-          Math.abs(z - b) < (d + t) / 2 + 0.015,
-      )
-    )
+  const center = flat(plan).find((c) => c.id === room)!;
+  const boxes = finish.items.map(rect);
+  for (const [i, o] of boxes.entries()) {
+    if (!fits(center, o)) return "edge";
+    if (boxes.slice(i + 1).some((b) => !separated(o, b) && !separated(b, o)))
       return "overlap";
   }
   const custom = { ...decor, [room]: finish };
-  const center = flat(plan).find((c) => c.id === room)!;
   const open = grid(plan, custom);
   // Reserve access on all sides even if this room changes position later.
   const origin = key(center.x * 2, center.z * 2);

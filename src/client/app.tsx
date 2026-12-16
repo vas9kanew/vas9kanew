@@ -55,6 +55,12 @@ function App() {
   const [failed, fail] = useState(false);
   const [shirt, wear] = useState(0);
   const [top, mode] = useState(true);
+  const [phase, phaseSet] = useState(1);
+  const label = (
+    lang === "ru"
+      ? ["Утро", "День", "Вечер", "Ночь"]
+      : ["Morning", "Day", "Evening", "Night"]
+  )[phase];
   const t = locales[lang];
   const [ready, arrived] = useState(false);
   const available = ready
@@ -111,9 +117,18 @@ function App() {
     <main>
       <canvas ref={canvas} aria-label={t.place} />
       <header>
-        <div className="mark">
-          <Icon name="sun" />
-        </div>
+        <button
+          className="mark"
+          title={lang === "ru" ? "Сменить время суток" : "Change time of day"}
+          onClick={() => {
+            const i = (phase + 1) % 4;
+            phaseSet(i);
+            scene.current?.time(i);
+          }}
+        >
+          <span>{["◒", "☀", "◓", "☾"][phase]}</span>
+          {label}
+        </button>
         <div>
           <small>
             {t.place} №{plan + 1} · 0.0.4

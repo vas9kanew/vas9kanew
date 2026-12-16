@@ -1,80 +1,86 @@
 import * as T from "three";
-// Rooftops stay below the apartment floor so the skyline never hides a room.
+// One instanced batch per silhouette, shared by all plots.
 export function city(root: T.Group, x: number, z: number) {
-  const blocks = new T.InstancedMesh(
-    new T.BoxGeometry(),
-    new T.MeshBasicMaterial(),
-    6000,
-  );
-  const m = new T.Matrix4(),
-    mist = new T.Color(0xd2d8d2);
-  let seed = 19,
-    n = 0;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  function put(
-    a: number,
-    y: number,
-    b: number,
-    w: number,
-    h: number,
-    d: number,
-    color: T.Color,
+  const material = new T.MeshLambertMaterial();
+  const windows = new T.MeshBasicMaterial();
+  const mist = new T.Color(0xc3d2c7);
+  let seed = 23;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const matrix = new T.Matrix4();
+  function batch(
+    geometry: T.BufferGeometry,
+    max: number,
+    mat: T.Material = material,
   ) {
-    m.makeScale(w, h, d).setPosition(a, y, b);
-    blocks.setMatrixAt(n, m);
-    blocks.setColorAt(n++, color);
+    const mesh = new T.InstancedMesh(geometry, mat, max);
+    mesh.count = 0;
+    root.add(mesh);
+    return (
+      a: number,
+      y: number,
+      b: number,
+      w: number,
+      h: number,
+      d: number,
+      color: number,
+      haze = 0.45,
+    ) => {
+      matrix.makeScale(w, h, d).setPosition(x + a, y, z + b);
+      mesh.setMatrixAt(mesh.count, matrix);
+      mesh.setColorAt(mesh.count++, new T.Color(color).lerp(mist, haze));
+    };
   }
-  for (let i = -11; i <= 11; i++)
-    for (let j = -11; j <= 11; j++) {
-      const r = Math.hypot(i, j);
-      if (r < 3.1 || r > 11) continue;
-      const a = x + i * 5 + random(),
-        b = z + j * 5 + random(),
-        w = 2 + random() * 2,
-        d = 2 + random() * 2;
-      const top = -2 - random() * 10;
-      const col = new T.Color(
-        [0x597080, 0x778b90, 0x918e86][Math.floor(random() * 3)],
-      ).lerp(mist, 0.38 + r * 0.045);
-      put(a, top - 14, b, w, 28, d, col);
-      put(
+  const box = batch(new T.BoxGeometry(), 2400);
+  const roof = batch(
+    new T.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+    400,
+  );
+  const tree = batch(new T.IcosahedronGeometry(1, 0), 1000);
+  const glow = batch(new T.BoxGeometry(), 1200, windows);
+  box(0, -7.3, 0, 155, 0.6, 155, 0x779962);
+  for (let i = -9; i <= 9; i++) {
+    box(i * 7 - 3.5, -6.98, 0, 1.45, 0.02, 140, 0xbbaa84);
+    box(0, -6.96, i * 7 - 3.5, 140, 0.02, 1.45, 0xbbaa84);
+    for (let j = -9; j <= 9; j++) {
+      const a = i * 7 + rnd() - 0.5,
+        b = j * 7 + rnd() - 0.5,
+        r = Math.hypot(a, b);
+      if (r < 12) continue;
+      const haze = Math.min(0.92, 0.32 + r * 0.008);
+      const h = rnd() < 0.33 ? 3.45 : 2.22,
+        w = 3 + rnd(),
+        d = 2.4 + rnd();
+      box(a, -7 + h / 2, b, w, h, d, 0xe9c995, haze);
+      roof(
         a,
-        top + 0.31,
+        -7 + h + 0.73,
         b,
-        w * 0.58,
-        0.65,
-        d * 0.56,
-        col.clone().multiplyScalar(0.93),
+        w + 0.48,
+        1.5,
+        d + 0.48,
+        [0x994635, 0x445f69, 0x875548][Math.floor(rnd() * 3)],
+        haze,
       );
-      for (let l = 1; l < 7; l++) {
-        const stripe = col.clone().multiplyScalar(random() > 0.8 ? 1.17 : 0.89);
-        put(a, top - l * 1.22, b, w + 0.03, 0.28, d + 0.03, stripe);
+      box(a + 0.89, h - 6, b, 0.4, 1.2, 0.42, 0x945f4c, haze);
+      for (const k of [-1, 1])
+        glow(a + k * 0.94, h - 7.94, b, 0.72, 0.8, d + 0.04, 0xffde97, haze);
+      glow(a, h - 7.94, b, w + 0.04, 0.8, 0.79, 0xffde97, haze);
+      box(a, -6.26, b + d / 2, 0.69, 1.48, 0.06, 0x644731, haze);
+      for (const k of [-1, 1]) {
+        const t = 1 + rnd() * 0.72;
+        tree(
+          a + 2.57 * k,
+          -7 + t,
+          b + 2.25,
+          0.92,
+          t,
+          0.95,
+          k > 0 ? 0x336749 : 0x7c942f,
+          haze,
+        );
       }
     }
-  blocks.count = n;
-  root.add(blocks);
-  const districts: { g: T.InstancedMesh; dx: number; dz: number }[] = [];
-  for (let sector = 0; sector < 12; sector++) {
-    const a = (sector * Math.PI) / 6;
-    const g = new T.InstancedMesh(blocks.geometry, blocks.material, 24);
-    for (let j = 0; j < 12; j++) {
-      const angle = a + ((j - 6) * Math.PI) / 72,
-        h = random() * 10 + 2;
-      const dx = x + Math.sin(angle) * 34,
-        dz = z + Math.cos(angle) * 34;
-      m.makeScale(1.3 + random(), h + 16, 2).setPosition(dx, h / 2 - 8, dz);
-      g.setMatrixAt(j * 2, m);
-      m.makeScale(1, 0.9, 1).setPosition(dx, h + 0.4, dz);
-      g.setMatrixAt(j * 2 + 1, m);
-      const col = new T.Color(0x8fa5ae).lerp(mist, 0.36 + random() * 0.44);
-      g.setColorAt(j * 2, col);
-      g.setColorAt(j * 2 + 1, col);
-    }
-    root.add(g);
-    districts.push({ g, dx: Math.sin(a), dz: Math.cos(a) });
   }
-  return (camera: T.Camera) => {
-    const v = camera.getWorldDirection(new T.Vector3());
-    for (const o of districts) o.g.visible = v.x * o.dx + v.z * o.dz > 0.23;
-  };
+  return (phase: number) =>
+    windows.color.setHex([0x8f9391, 0x687f92, 0xffd896, 0xffb55e][phase]);
 }

@@ -1,4 +1,12 @@
-import { flat, footprint, original, route } from "./flat.js";
+import {
+  flat,
+  rect,
+  contains,
+  distance as gap,
+  north,
+  original,
+  route,
+} from "./flat.js";
 import type { Player } from "./layout.js";
 export const actions: Record<string, [number, string, string, string, string]> =
   {
@@ -77,19 +85,15 @@ export const actions: Record<string, [number, string, string, string, string]> =
 export function things(p: Player) {
   return flat(p.plan ?? 0).flatMap((c) =>
     (p.decor?.[c.id] ?? original(c.id)).items.map((item, i) => {
-      const [kind, a, b, w, d] = footprint(item);
-      const x = c.x + a,
-        z = c.z + b,
+      const box = rect(item),
+        { k: kind, w, d, angle } = box,
+        x = c.x + box.x,
+        z = c.z + box.z,
         key = c.id + ":" + i;
-      const distance = Math.hypot(
-        Math.max(0, Math.abs(p.x - x) - w / 2),
-        Math.max(0, Math.abs(p.z - z) - d / 2),
-      );
+      const distance = gap(box, p.x - c.x, p.z - c.z);
       const near =
-        Math.abs(p.x - c.x) < 3 &&
-        Math.abs(p.z - c.z) < 3 &&
-        distance <= actions[kind][0];
-      return { key, kind, x, z, w, d, near, distance, c };
+        contains(c, p.x - c.x, p.z - c.z, 0.01) && distance <= actions[kind][0];
+      return { box, angle, key, kind, x, z, w, d, near, distance, c };
     }),
   );
 }
@@ -98,13 +102,11 @@ export function approach(p: Player, key: string) {
   if (!o || o.near) return;
   const candidates = [];
   for (let i = -5; i <= 5; i++)
-    for (let j = -5; j <= 5; j++) {
+    for (let j = Math.ceil(north(o.c, i / 2) * 2 + 0.8); j <= 5; j++) {
       const x = o.c.x + i / 2,
         z = o.c.z + j / 2;
-      const edge = Math.hypot(
-        Math.max(0, Math.abs(x - o.x) - o.w / 2),
-        Math.max(0, Math.abs(z - o.z) - o.d / 2),
-      );
+      if (!contains(o.c, i / 2, j / 2, 0.4)) continue;
+      const edge = gap(o.box, i / 2, j / 2);
       if (edge >= 0.32 && edge <= actions[o.kind][0])
         candidates.push({
           x,

@@ -29,6 +29,7 @@ export const spawn = { x: -0.55, z: 0.72, shirt: 0, until: 0 };
 export type Player = typeof spawn & {
   plan?: number;
   used?: Record<string, boolean>;
+  storage?: Record<string, import("./flat.js").Finish>;
   decor?: import("./flat.js").Decor;
   path?: { x: number; z: number }[];
 };

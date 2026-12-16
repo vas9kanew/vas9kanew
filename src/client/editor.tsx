@@ -7,6 +7,7 @@ import {
   encode,
   order,
   shapes,
+  profiles,
 } from "../shared/flat.js";
 export function Editor({
   lang,
@@ -24,6 +25,26 @@ export function Editor({
   const ru = lang === "ru",
     cells = flat(plan),
     shape = Math.floor(plan / 720);
+  const offset = shapes.length - profiles.length;
+  const face = profiles[shape - offset];
+  const peak = face ? Math.max(...face) : 0;
+  const titles = ru
+    ? [
+        "Прямоугольники",
+        "Эркер · 60°",
+        "Крылья · 45°",
+        "Фасад · 22,5°",
+        "Склон",
+        "Уступ",
+      ]
+    : [
+        "Rectangles",
+        "Bay · 60°",
+        "Wings · 45°",
+        "Facade · 22.5°",
+        "Slope",
+        "Step",
+      ];
   return (
     <div className="veil">
       <section className="editor" role="dialog" aria-modal="true">
@@ -41,17 +62,37 @@ export function Editor({
               aria-pressed={i === shape}
               onClick={() => set(i * 720 + (plan % 720))}
             >
-              {s.split("/").map((r, j) => (
-                <div key={j}>
-                  {[...r].map((c, k) => (
-                    <i key={k} style={{ opacity: +c }} />
-                  ))}
-                </div>
-              ))}
+              {i >= offset ? (
+                <svg
+                  viewBox="0 0 18 18"
+                  width="28"
+                  height="28"
+                  style={{ fill: "#406259", stroke: "none" }}
+                >
+                  <polygon
+                    points={
+                      "0,18 18,18 " +
+                      [...profiles[i - offset]]
+                        .reverse()
+                        .map((v, k) => 18 - 6 * k + "," + (6 - v))
+                        .join(" ")
+                    }
+                  />
+                </svg>
+              ) : (
+                s.split("/").map((r, j) => (
+                  <div key={j}>
+                    {[...r].map((c, k) => (
+                      <i key={k} style={{ opacity: +c }} />
+                    ))}
+                  </div>
+                ))
+              )}
             </button>
           ))}
         </div>
         <p>
+          {face && <strong>{titles[shape - offset]} · </strong>}
           {ru
             ? "Выберите комнату для героя. Меняйте её назначение списком ниже."
             : "Choose a starting room. Change its use below."}
@@ -65,12 +106,24 @@ export function Editor({
               ",1fr)",
           }}
         >
-          {cells.map(({ x, z, id }, i) => (
+          {cells.map(({ x, z, id, left, right }, i) => (
             <button
               key={i}
               onClick={() => select(i)}
               style={{
                 gridColumn: x / 6 + 1,
+                ...(peak && z === 0
+                  ? {
+                      height: (44 * (6 + peak)) / 6,
+                      paddingTop: (44 * peak) / 6,
+                      clipPath:
+                        "polygon(0 " +
+                        (100 * (peak - left)) / (6 + peak) +
+                        "%,100% " +
+                        (100 * (peak - right)) / (6 + peak) +
+                        "%,100% 100%,0 100%)",
+                    }
+                  : {}),
                 gridRow: z / 6 + 1,
                 backgroundColor: colors[id],
               }}

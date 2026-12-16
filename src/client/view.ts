@@ -35,7 +35,30 @@ export function view(
   });
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = 0.026;
-  scene.add(sun, sun.target, new T.HemisphereLight(0xfff6eb, 0xffd1ca, 1.85));
+  const sky = new T.HemisphereLight();
+  scene.add(sun, sun.target, sky);
+  const times = [
+    [0xffdab0, 0xffc593, 1.85, 0xffedda, 0xc5b2bc, 1.56, -18, 10, 5],
+    [0xcbd6d6, 0xffe5bd, 2.05, 0xfff6eb, 0xffd1ca, 1.85, -9, 22, 8],
+    [0xe9a58d, 0xff984a, 2.75, 0xffccb6, 0xaa819e, 1.32, 18, 8, 6],
+    [0x25385b, 0xb7d6ff, 0.67, 0x96baff, 0x8e83aa, 0.71, 5, 17, -10],
+  ];
+  let phase = 1;
+  function time(i: number) {
+    phase = i;
+    const [fog, key, power, up, down, ambient, a, b, c] = times[i];
+    scene.background = new T.Color(fog);
+    scene.fog = new T.Fog(fog, 36, 84);
+    sun.color.setHex(key);
+    sun.intensity = power;
+    sun.position.copy(sun.target.position).add(new T.Vector3(a, b, c));
+    sky.color.setHex(up);
+    sky.groundColor.setHex(down);
+    sky.intensity = ambient;
+    model?.skyline(i);
+    renderer.shadowMap.needsUpdate = true;
+    draw();
+  }
   renderer.shadowMap.autoUpdate = false;
   let trial: { eye: T.Vector3; target: T.Vector3 } | undefined;
   scene.background = new T.Color(0xcbd6d6);
@@ -69,6 +92,10 @@ export function view(
                   .multiplyScalar(1.05),
               ),
           ]);
+          if (scene.fog instanceof T.Fog) {
+            scene.fog.near = camera.position.distanceTo(controls.target) + 12;
+            scene.fog.far = scene.fog.near + 50;
+          }
           renderer.render(scene, camera);
         }
       });
@@ -94,12 +121,12 @@ export function view(
   function reset() {
     if (!model) return;
     const xs = model.cells.map((c) => c.x),
-      zs = model.cells.map((c) => c.z);
+      zs = model.cells.flatMap((c) => [c.z, c.z - Math.max(c.left, c.right)]);
     const mid = (a: number[]) => (Math.min(...a) + Math.max(...a)) / 2;
     const span = (a: number[]) => Math.max(...a) - Math.min(...a) + 6;
     const center = new T.Vector3(mid(xs), 0, mid(zs));
     sun.target.position.copy(center);
-    sun.position.copy(center).add(new T.Vector3(-9, 22, 8));
+    time(phase);
     if (overview) {
       const dist = Math.max(span(xs) / camera.aspect, span(zs)) * 1.65 + 2;
       controls.maxDistance = Math.max(66, dist * 1.2);
@@ -156,14 +183,22 @@ export function view(
           tub: 0.6,
           wc: 0.68,
         };
-        const pt = ray.ray.intersectBox(
+        const local = ray.ray.clone();
+        const q = new T.Quaternion().setFromAxisAngle(
+          new T.Vector3(0, 1, 0),
+          item.angle,
+        );
+        const center = new T.Vector3(x, 0, z);
+        local.origin.sub(center).applyQuaternion(q).add(center);
+        local.direction.applyQuaternion(q);
+        const pt = local.intersectBox(
           new T.Box3(
             new T.Vector3(x - w / 2, 0, z - d / 2),
             new T.Vector3(x + w / 2, h[kind] ?? 1.06, z + d / 2),
           ),
           new T.Vector3(),
         );
-        return { item, dist: pt ? pt.distanceTo(camera.position) : Infinity };
+        return { item, dist: pt ? pt.distanceTo(local.origin) : Infinity };
       })
       .sort((a, b) => a.dist - b.dist);
     if (hits[0]?.dist < Infinity) {
@@ -182,6 +217,7 @@ export function view(
   resize();
   return {
     reset,
+    time,
     preview(room?: number) {
       if (room === undefined) {
         if (trial) {
@@ -195,8 +231,9 @@ export function view(
           target: controls.target.clone(),
         };
         const c = model.cells.find((c) => c.id === room)!;
-        controls.target.set(c.x, 0.5, c.z);
-        camera.position.set(c.x, 7.2, c.z + 5.5);
+        const ext = Math.max(c.left, c.right);
+        controls.target.set(c.x, 0.5, c.z - ext / 2);
+        camera.position.set(c.x, 7.2 + ext, c.z + 5.5);
       }
       controls.update();
       draw();
@@ -225,6 +262,7 @@ export function view(
         model?.dispose();
         model = apartment(next, p?.decor);
         scene.add(model.root);
+        model.skyline(phase);
         id = next;
 
         renderer.shadowMap.needsUpdate = true;

@@ -316,3 +316,16 @@ main {
   white-space: nowrap;
   flex: none;
 }
+
+header button.mark {
+  pointer-events: auto;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1;
+  font-size: 11px;
+  padding: 0 6px;
+  min-width: 54px;
+}
+.mark span {
+  font-size: 23px;
+}

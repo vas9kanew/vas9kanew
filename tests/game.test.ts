@@ -284,3 +284,64 @@ test("independent lamp switches, distance, movement and room checks", () => {
       ).toBeDefined();
   }
 });
+
+import { rect, fits, contains, profiles } from "../src/shared/flat.js";
+test("facade, walking, rotation and moving between profiles", () => {
+  const plan = (shapes.length - profiles.length + 1) * 720;
+  const c = flat(plan)[0];
+  expect(contains(c, 2, -5)).toBe(true);
+  expect(contains(c, -2, -5)).toBe(false);
+  expect(route(plan, entry(plan, 0), { x: 1, z: -4 })).not.toHaveLength(0);
+  expect(route(plan, entry(plan, 0), { x: -2, z: -5 })).toHaveLength(0);
+  for (let i = 0; i < 16; i++)
+    expect(validFinish({ paint: 0, items: [["desk", 1, -4, i / 4]] })).toBe(
+      true,
+    );
+  expect(validFinish({ paint: 0, items: [["desk", 1, -4, 0.15]] })).toBe(false);
+  expect(fits(c, rect(["desk", -1, -4, 0.5]))).toBe(false);
+  const finish = {
+    paint: 0,
+    items: [["lamp", 1, -4, 0.25] as import("../src/shared/flat.js").Piece],
+  };
+  expect(problem(plan, 0, finish, entry(plan, 0))).toBeUndefined();
+  const player = {
+    ...entry(plan, 0),
+    until: 0,
+    shirt: 0,
+    plan,
+    decor: { 0: finish },
+  };
+  const move = decide(
+    { revision: 0, light: true, player },
+    { type: "plan", index: 0, plan: 0, revision: 0 },
+    5,
+  );
+  if (move?.type !== "playerChanged") throw Error();
+  expect(move.player.decor?.[0]).toBeUndefined();
+  const back = decide(
+    { revision: 1, light: true, player: move.player },
+    { type: "plan", index: 0, plan, revision: 1 },
+    9,
+  );
+  if (back?.type !== "playerChanged") throw Error();
+  expect(back.player.decor?.[0]).toEqual(finish);
+});
+
+import { apartment } from "../src/client/flat.js";
+test("door swings around a fixed side hinge and clears the opening", () => {
+  const model = apartment(0);
+  try {
+    const hinge = model.root.getObjectByName("door-hinge")!;
+    const pos = hinge.position.clone();
+    const frame = hinge.parent!.position;
+    model.slide(0, 0);
+    expect(hinge.rotation.y).toBe(0);
+    model.slide(frame.x, frame.z);
+    expect(hinge.rotation.y).toBeCloseTo(Math.PI);
+    expect(hinge.position.equals(pos)).toBe(true);
+    model.slide(0, 0);
+    expect(hinge.rotation.y).toBe(0);
+  } finally {
+    model.dispose();
+  }
+});

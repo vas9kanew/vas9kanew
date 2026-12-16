@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   flat,
+  north,
   floors,
   defaultFloor,
   catalogue,
@@ -126,6 +127,46 @@ export function apartment(plan: number, decor?: Decor) {
             0.738,
             palette[2 + ((i + j) % 2)] as number,
           );
+    // Clip every extra plank or tile to the same facade line used for navigation.
+    if (cell.left || cell.right) {
+      function strip(
+        lo: number,
+        hi: number,
+        front: number,
+        back: number,
+        y: number,
+        h: number,
+        color: number,
+      ) {
+        const slope = (cell.left - cell.right) / 6;
+        if (slope > 0) hi = Math.min(hi, (front - north(cell, 0)) / slope);
+        if (slope < 0) lo = Math.max(lo, (front - north(cell, 0)) / slope);
+        if (hi <= lo + 0.001) return;
+        const mesh = shape(0, y, 0, 1, h, 1, color);
+        const v = mesh.geometry.attributes.position;
+        for (let i = 0; i < v.count; i++) {
+          const a = v.getX(i) < 0 ? lo : hi;
+          v.setX(i, a);
+          v.setZ(i, v.getZ(i) > 0 ? front : Math.max(back, north(cell, a)));
+        }
+        mesh.geometry.computeVertexNormals();
+      }
+      strip(-3, 3, -3, -10, -0.21, 0.36, dark);
+      const step = floor < 4 ? 0.5 : 0.75,
+        depth = floor < 4 ? 2 : 0.75;
+      for (let i = 0; i < 6 / step; i++)
+        for (let j = 0; j * depth < Math.max(cell.left, cell.right); j++) {
+          strip(
+            -3 + i * step + 0.004,
+            -3 + (i + 1) * step - 0.004,
+            -3 - j * depth - 0.004,
+            -3 - (j + 1) * depth + 0.004,
+            -0.04,
+            0.08,
+            palette[2 + ((i + j) % (palette.length - 2))] as number,
+          );
+        }
+    }
     const finish = decor?.[id] ?? original(id);
     const paint = Number.parseInt(paints[finish.paint].slice(1), 16);
     for (const [index, [kind, u, v, turn]] of finish.items.entries()) {
@@ -384,13 +425,58 @@ export function apartment(plan: number, decor?: Decor) {
       if (shared && nx + nz < 0) continue;
       X = Z = 0;
       group = new T.Group();
-      group.position.set(x + nx * 3, 0, z + nz * 3);
-      group.rotation.y = Math.atan2(-nx, -nz);
+      const extra = nx < 0 ? cell.left : nx > 0 ? cell.right : 0;
+      const delta = nz === -1 ? cell.left - cell.right : 0;
+      group.position.set(
+        x + nx * 3,
+        0,
+        z + nz * 3 - (nz === -1 ? (cell.left + cell.right) / 2 : 0),
+      );
+      group.rotation.y = Math.atan2(-nx, -nz) - Math.atan2(delta, 6);
       root.add(group);
+      if (extra) {
+        const extension = new T.Group();
+        group.add(extension);
+        extension.position.x = -nx * (3 + extra / 2);
+        const main = group;
+        group = extension;
+        shape(0, 0.54, 0, extra, 1.08, 0.14, paint);
+        shape(0, 0.4, 0, extra, 0.8, 0.17, finish.paint ? paint : accent);
+        for (const y of [0.07, 0.81]) shape(0, y, 0, extra, 0.083, 0.22, wood);
+        batch(group);
+        group = new T.Group();
+        extension.add(group);
+        shape(0, 1.96, 0, extra, 1.76, 0.14, paint);
+        shape(0, 2.84, 0, extra + 0.04, 0.083, 0.22, wood);
+        if (shared) {
+          const other = cells.find((c) => c.x === x + 6 * nx && c.z === z)!;
+          shape(
+            0,
+            1.42,
+            -0.09,
+            extra,
+            2.84,
+            0.01,
+            parseInt(paints[decor?.[other.id]?.paint ?? 0].slice(1), 16),
+          );
+        }
+        batch(group);
+        main.userData.extra = group;
+        group = main;
+      }
+      const wing = Math.hypot(6, delta) / 2 - 0.82;
       const wall = shared ? 1.08 : 2.84;
       for (const s of [-1, 1]) {
-        shape(s * 1.91, wall / 2, 0, 2.18, wall, 0.14, paint);
-        shape(s * 1.91, 0.4, 0, 2.18, 0.8, 0.17, finish.paint ? paint : accent);
+        shape(s * (0.82 + wing / 2), wall / 2, 0, wing, wall, 0.14, paint);
+        shape(
+          s * (0.82 + wing / 2),
+          0.4,
+          0,
+          wing,
+          0.8,
+          0.17,
+          finish.paint ? paint : accent,
+        );
         if (shared) {
           const other = cells.find(
             (c) => c.x === x + 6 * nx && c.z === z + 6 * nz,
@@ -399,14 +485,22 @@ export function apartment(plan: number, decor?: Decor) {
           const back = tone
             ? parseInt(paints[tone].slice(1), 16)
             : [green, red, blue, gold, 0x65acb8, 0x966445][other.id];
-          shape(s * 1.91, wall / 2, -0.089, 2.18, wall, 0.009, back);
+          shape(
+            s * (0.82 + wing / 2),
+            wall / 2,
+            -0.089,
+            wing,
+            wall,
+            0.009,
+            back,
+          );
         }
         for (const y of [0.07, 0.81, wall])
-          shape(s * 1.91, y, 0, 2.19, 0.083, 0.22, wood);
+          shape(s * (0.82 + wing / 2), y, 0, wing + 0.02, 0.083, 0.22, wood);
         shape(s * 0.82, wall / 2, 0, 0.13, wall + 0.11, 0.23, honey);
       }
       if (!shared) {
-        outside.push({ g: group, x: nx, z: nz });
+        outside.push({ g: group, x: delta / 6 || nx, z: nz });
         shape(0, 0.49, 0, 1.62, 0.98, 0.14, finish.paint ? paint : accent);
         shape(0, 2.65, 0, 1.62, 0.38, 0.16, paint);
         const pane = new T.Mesh(
@@ -466,6 +560,12 @@ export function apartment(plan: number, decor?: Decor) {
 
         group = new T.Group();
         frame.add(group);
+        const hinge = group;
+        hinge.name = "door-hinge";
+        hinge.position.set(0.77, 0, 0.105);
+        group = new T.Group();
+        hinge.add(group);
+        group.position.set(-0.77, 0, -0.105);
         shape(0, 0.51, 0, 1.54, 0.96, 0.084, honey);
         shape(0, 0.49, 0, 1.31, 0.69, 0.093, wood);
         shape(-0.49, 0.64, 0, 0.11, 0.11, 0.19, gold, -1);
@@ -477,7 +577,7 @@ export function apartment(plan: number, decor?: Decor) {
         shape(0, 1.65, 0, 1.31, 1.04, 0.093, wood);
         upper.userData.panel = panel;
         group = door;
-        doors.push({ g: group, x: frame.position.x, z: frame.position.z });
+        doors.push({ g: hinge, x: frame.position.x, z: frame.position.z });
       }
     }
   }
@@ -486,14 +586,14 @@ export function apartment(plan: number, decor?: Decor) {
     root,
 
     cells,
+    skyline,
     slide(x: number, z: number) {
       for (const d of doors)
-        d.g.position.x =
-          1.59 *
-          T.MathUtils.clamp((2.22 - Math.hypot(d.x - x, d.z - z)) / 1.25, 0, 1);
+        d.g.rotation.y =
+          Math.PI *
+          T.MathUtils.clamp((2.95 - Math.hypot(d.x - x, d.z - z)) / 1.28, 0, 1);
     },
     cut(camera: T.Camera, targets: T.Vector3[]) {
-      skyline(camera);
       for (const upper of inside) {
         const frame = upper.parent!;
         const inverse = frame.quaternion.clone().invert();
@@ -510,11 +610,13 @@ export function apartment(plan: number, decor?: Decor) {
           return (
             t > 0 &&
             t <= 1 &&
-            Math.abs(eye.x + (goal.x - eye.x) * t) < 3.2 &&
+            Math.abs(eye.x + (goal.x - eye.x) * t) <
+              3.2 + (frame.userData.extra ? 6 : 0) &&
             eye.y + (goal.y - eye.y) * t < 2.97
           );
         });
         upper.visible = upper.userData.panel.visible = !blocks;
+        if (frame.userData.extra) frame.userData.extra.visible = !blocks;
       }
 
       for (const o of outside)
