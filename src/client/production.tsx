@@ -124,7 +124,8 @@ export function Production({
             </b>
           </div>
           <div>
-            {t("В лавке", "Shop")} · {prices[spec.food]} 🪙<b>× {x.stock}</b>
+            {t("В лавке", "Shop")} · {x.price ?? prices[spec.food]} 🪙
+            <b>× {x.stock}</b>
           </div>
         </div>
         <p>

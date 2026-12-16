@@ -43,6 +43,7 @@ export type Player = typeof spawn & {
   haul?: import("./delivery.js").Run;
   deliveryReceipt?: import("./delivery.js").Run;
   depot?: import("./freight.js").Depot;
+  retail?: import("./demand.js").Retail;
   citizens?: import("./residents.js").Register[];
   member?: import("./team.js").Member;
   teamError?: import("./team.js").TeamError;

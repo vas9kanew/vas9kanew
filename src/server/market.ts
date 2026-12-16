@@ -1,3 +1,4 @@
+import { checkout, pricing } from "./retail.js";
 import { replenish } from "./stock.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
@@ -54,25 +55,36 @@ export async function trade(
       day,
       stock,
     ]);
-  const quote: Quote = { road, day, stock, revision, result: "open" };
+  const rates = await pricing(db, road, now, stock);
+  const quote: Quote = {
+    rates: rates.rates,
+    road,
+    day,
+    stock,
+    revision,
+    result: "open",
+  };
   const player = { ...p, quote, path: undefined, until: 0 };
   const event = { type: "playerChanged" as const, revision, player };
   if (c.type === "browse") return event;
   const g = gear(p),
-    total = cost(c.items),
+    total = cost(c.items, rates.rates),
     balance = wallet(p),
     next = { ...stock };
   if (c.day !== day) quote.result = "expired";
   else if (g.cooler.length + c.items.length > coolerLimit)
     quote.result = "full";
+  else if (
+    p.quote?.rates &&
+    p.quote.road === road &&
+    c.items.some((id) => p.quote!.rates![id] !== rates.rates[id]) &&
+    !c.items.some((id) => stock[id] === 0)
+  )
+    quote.result = "price";
   else if (total > balance) quote.result = "funds";
   else if (c.items.some((id) => --next[id] < 0)) quote.result = "stock";
   else {
-    await db.query("UPDATE markets SET stock=$2,till=till+$3 WHERE road=$1", [
-      road,
-      next,
-      total,
-    ]);
+    await checkout(db, road, stock, rates, "players", c.items);
     const receipt = await db.query(
       "INSERT INTO sales(buyer,revision,road,items,total,balance,paid_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
       [

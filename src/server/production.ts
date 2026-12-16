@@ -7,6 +7,8 @@ import { homeRoad } from "../shared/travel.js";
 import { today } from "../shared/street.js";
 import { wallet } from "../shared/market.js";
 import { initialFund } from "../shared/work.js";
+import { currentDay, rates } from "../shared/demand.js";
+import { supply } from "../shared/market.js";
 import { shelves } from "./stock.js";
 
 export async function plants(db: PoolClient, hub: number): Promise<Plant[]> {
@@ -19,7 +21,7 @@ export async function plants(db: PoolClient, hub: number): Promise<Plant[]> {
     [roads, types],
   );
   const rows = await db.query(
-    `SELECT s.road,s.goods,s.qty raw,s.request,m.stock,(m.payroll+m.till)::float8 fund,
+    `SELECT s.road,s.goods,s.qty raw,s.request,m.stock,m.retail,(m.payroll+m.till)::float8 fund,
  b.ends::float8 AS end,
  (SELECT count(*)::int FROM delivery_orders o WHERE o.road=s.road AND o.received IS NULL) inbound,
  (SELECT count(*)::int FROM freight_loads f WHERE f.hub=$1 AND f.goods=s.goods AND f.sold IS NULL) pending
@@ -29,7 +31,16 @@ export async function plants(db: PoolClient, hub: number): Promise<Plant[]> {
     [hub],
   );
   return rows.rows.map((r) => ({
-    ...r,
+    goods: r.goods,
+    road: r.road,
+    raw: r.raw,
+    request: r.request,
+    end: r.end,
+    inbound: r.inbound,
+    pending: r.pending,
+    price: rates(r.stock ?? supply, currentDay(r.retail, today(Date.now())))[
+      recipes[r.goods as Goods].food
+    ],
     stock: r.stock?.[recipes[r.goods as Goods].food] ?? 0,
     fund: r.fund ?? initialFund,
   }));
@@ -54,7 +65,7 @@ export async function startBatch(
   const hub = Math.ceil(homeRoad(p) / 3) * 3;
   const stock = (
     await db.query(
-      `SELECT road,goods FROM plant_stock s WHERE road BETWEEN $1-2 AND $1 AND qty>0 AND ($2::text IS NULL OR goods=$2)
+      `SELECT road,goods,qty,raw_cost FROM plant_stock s WHERE road BETWEEN $1-2 AND $1 AND qty>0 AND ($2::text IS NULL OR goods=$2)
  AND NOT EXISTS(SELECT FROM markets m WHERE m.road=s.road AND m.payroll+m.till<($3::jsonb->>s.goods)::int)
  AND NOT EXISTS(SELECT FROM plant_batches WHERE road=s.road AND finished IS NULL)
  ORDER BY qty DESC,road LIMIT 1 FOR UPDATE SKIP LOCKED`,
@@ -82,14 +93,15 @@ export async function startBatch(
     [road, spec.wage],
   );
   if (!reserved.rowCount) return;
+  const rawCost = Math.round(Number(stock.raw_cost) / stock.qty);
   const result = await db.query(
-    "UPDATE plant_stock SET qty=qty-1,request=CASE WHEN qty=1 THEN nextval('restock_ticket') END WHERE road=$1 AND goods=$2 AND qty>0",
-    [road, kind],
+    "UPDATE plant_stock SET qty=qty-1,raw_cost=raw_cost-$3,request=CASE WHEN qty=1 THEN nextval('restock_ticket') END WHERE road=$1 AND goods=$2 AND qty>0",
+    [road, kind, rawCost],
   );
   if (!result.rowCount) throw Error("Missing plant input");
   const id = (
     await db.query(
-      "INSERT INTO plant_batches(road,goods,worker,food,qty,wage,started,ends) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+      "INSERT INTO plant_batches(road,goods,worker,food,qty,wage,started,ends,raw_cost) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
       [
         road,
         kind,
@@ -99,6 +111,7 @@ export async function startBatch(
         spec.wage,
         now,
         end,
+        rawCost,
       ],
     )
   ).rows[0].id;
@@ -138,16 +151,17 @@ export async function finishBatch(
   const run = p.production!;
   const row = (
     await db.query(
-      "UPDATE plant_batches SET finished=$3 WHERE id=$1 AND worker=$2 AND ends<=$3 AND finished IS NULL RETURNING road,food,qty,wage",
+      "UPDATE plant_batches SET finished=$3 WHERE id=$1 AND worker=$2 AND ends<=$3 AND finished IS NULL RETURNING road,food,qty,wage,raw_cost",
       [run.id, run.clone ? -p.unit! : p.unit, now],
     )
   ).rows[0];
   if (!row) throw Error("Plant payroll mismatch");
   const stock = await shelves(db, row.road, now);
   stock[run.food] += row.qty;
-  await db.query("UPDATE markets SET stock=$2 WHERE road=$1", [
+  await db.query("UPDATE markets SET stock=$2,basis=basis+$3 WHERE road=$1", [
     row.road,
     stock,
+    Number(row.raw_cost) + row.wage * 100,
   ]);
   const player = {
     ...p,

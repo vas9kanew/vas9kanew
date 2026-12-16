@@ -10,7 +10,8 @@ import {
 } from "../shared/residents.js";
 import { districtName } from "../shared/travel.js";
 import { roadNumber } from "../shared/street.js";
-import { foods } from "../shared/food.js";
+import { Demand } from "./demand.js";
+import { foods, vitaminNames } from "../shared/food.js";
 import type { Player } from "../shared/layout.js";
 import "./citylife.css";
 
@@ -34,6 +35,7 @@ export function CityLife({
   busy: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [shop, showShop] = useState(false);
   const [index, select] = useState(0);
   useEffect(() => {
     ref.current?.showModal();
@@ -91,110 +93,180 @@ export function CityLife({
           ×
         </button>
       </div>
-      <div className="cityscroll">
-        <div className="flow">
-          <b>
-            {t("На улице", "Outside")} · {street.length}
-          </b>
-          <span>
-            {t("В пути", "Walking")} ·{" "}
-            {street.filter((x) => x.activity === "walk").length}
-          </span>
-          <div className="spark">
-            {samples.map((v, i) => (
-              <i key={i} style={{ height: 3 + v * 4 }} data-now={hour === i} />
-            ))}
-          </div>
-          <div className="hours">
-            <span>00</span>
-            <span>06</span>
-            <span>12</span>
-            <span>18</span>
-            <span>24</span>
-          </div>
-        </div>
-        <div className="cityinner">
-          <b>{t("Городское общежитие", "City dormitory")}</b>
-          <div className="city-roster">
-            {all.map((r, i) => (
-              <button
-                key={r.id}
-                aria-pressed={index === i}
-                onClick={() => select(i)}
-              >
-                {r.name[l]}
-              </button>
-            ))}
-          </div>
-          <article>
-            <div className="citizen">
-              <div>
-                <small>
-                  {t("Комната", "Room")} №{101 + index}
-                </small>
-                <h2>{n.name[l]}</h2>
+      <div className="retail-tabs">
+        <button aria-pressed={!shop} onClick={() => showShop(false)}>
+          {t("Жители", "Residents")}
+        </button>
+        <button
+          aria-pressed={shop}
+          onClick={() => {
+            showShop(true);
+            refresh();
+          }}
+          disabled={busy}
+        >
+          {t("Покупатели", "Buyers")}
+        </button>
+      </div>
+      <div className="cityscroll" key={String(shop)}>
+        {shop ? (
+          p.retail && p.retail.road === road ? (
+            <Demand data={p.retail} ru={ru} now={now} />
+          ) : (
+            <p>{t("Обновить отчёт ↻", "Refresh report ↻")}</p>
+          )
+        ) : (
+          <>
+            <div className="flow">
+              <b>
+                {t("На улице", "Outside")} · {street.length}
+              </b>
+              <span>
+                {t("В пути", "Walking")} ·{" "}
+                {street.filter((x) => x.activity === "walk").length}
+              </span>
+              <div className="spark">
+                {samples.map((v, i) => (
+                  <i
+                    key={i}
+                    style={{ height: 3 + v * 4 }}
+                    data-now={hour === i}
+                  />
+                ))}
               </div>
-              <strong>{activities[n.activity][l]}</strong>
-            </div>
-            <div className="meters">
-              {t("Сытость", "Food")} {n.food}%　{t("Энергия", "Energy")}{" "}
-              {n.energy}%
-            </div>
-            <div className="timeline">
-              <div>
-                <b>{time(start)}</b>
-                {n.work !== road
-                  ? t("Автобус №1", "Bus 1")
-                  : t("Пешком", "Walk")}{" "}
-                → {districtName(n.work, ru)} · {n.work}
-              </div>
-              <div>
-                <b>{time(start + route.start)}</b>
-                {job[n.job]}
-              </div>
-              <div>
-                <b>{time(start + route.purchase)}</b>
-                {t("Покупки и прогулка", "Shopping and a walk")}
+              <div className="hours">
+                <span>00</span>
+                <span>06</span>
+                <span>12</span>
+                <span>18</span>
+                <span>24</span>
               </div>
             </div>
-            {stats && (
-              <>
-                <div className="outputs">
+            <div className="cityinner">
+              <b>{t("Городское общежитие", "City dormitory")}</b>
+              <div className="city-roster">
+                {all.map((r, i) => (
+                  <button
+                    key={r.id}
+                    aria-pressed={index === i}
+                    onClick={() => select(i)}
+                  >
+                    {r.name[l]}
+                  </button>
+                ))}
+              </div>
+              <article>
+                <div className="citizen">
                   <div>
-                    {t("Смен", "Shifts")}
-                    <b>{stats.shifts}</b>
+                    <small>
+                      {t("Комната", "Room")} №{101 + index}
+                    </small>
+                    <h2>{n.name[l]}</h2>
+                  </div>
+                  <strong>{activities[n.activity][l]}</strong>
+                </div>
+                <div className="meters">
+                  {t("Сытость", "Food")} {n.food}%　{t("Энергия", "Energy")}{" "}
+                  {n.energy}%
+                </div>
+                <div className="timeline">
+                  <div>
+                    <b>{time(start)}</b>
+                    {n.work !== road
+                      ? t("Автобус №1", "Bus 1")
+                      : t("Пешком", "Walk")}{" "}
+                    → {districtName(n.work, ru)} · {n.work}
                   </div>
                   <div>
-                    {t("На полку", "Stocked")}
-                    <b>+{stats.units}</b>
+                    <b>{time(start + route.start)}</b>
+                    {job[n.job]}
                   </div>
                   <div>
-                    {t("Покупок", "Purchases")}
-                    <b>{stats.purchases}</b>
+                    <b>{time(start + route.purchase)}</b>
+                    {t("Покупки и прогулка", "Shopping and a walk")}
                   </div>
                 </div>
-                <p>
-                  {t("Кошелёк", "Wallet")} · {stats.cash} 🪙
-                  <br />
-                  {t("Поставка", "Delivery")} ·{" "}
-                  {foods[output[n.job]][ru ? "ru" : "en"]} × 2
-                </p>
-                <p>
-                  {stats.unpaid
-                    ? t("Не хватило бюджета на смену.", "Shift unfunded.")
-                    : stats.meal
-                      ? t("Куплено", "Bought") +
-                        " · " +
-                        foods[stats.meal][ru ? "ru" : "en"]
-                      : t(
-                          "После смены нажмите ↻ для обновления.",
-                          "Refresh after work and shopping.",
+                {stats && (
+                  <>
+                    <div className="outputs">
+                      <div>
+                        {t("Смен", "Shifts")}
+                        <b>{stats.shifts}</b>
+                      </div>
+                      <div>
+                        {t("На полку", "Stocked")}
+                        <b>+{stats.units}</b>
+                      </div>
+                      <div>
+                        {t("Покупок", "Purchases")}
+                        <b>{stats.purchases}</b>
+                      </div>
+                    </div>
+                    <p>
+                      {t("Кошелёк", "Wallet")} · {stats.cash} 🪙
+                      <br />
+                      {t("Поставка", "Delivery")} ·{" "}
+                      {foods[stats.supplied ?? output[n.job]][ru ? "ru" : "en"]}{" "}
+                      × 2
+                    </p>
+                    {stats.decision && (
+                      <p className="diet21">
+                        {t("Бюджет на последний обед", "Last meal budget")} ·{" "}
+                        {stats.decision.budget} 🪙
+                        <br />
+                        {stats.decision.needs.length > 0 && (
+                          <>
+                            {t("Не хватало витаминов", "Needed vitamins")}{" "}
+                            {stats.decision.needs
+                              .map((v) => (ru ? vitaminNames[v] : v))
+                              .join(", ")}
+                            <br />
+                          </>
                         )}
-                </p>
-              </>
-            )}
-          </article>
-        </div>
+                        {stats.decision.wanted &&
+                          stats.decision.wanted !== stats.meal && (
+                            <>
+                              {t("Нет в лавке", "Sold out")} ·{" "}
+                              {foods[stats.decision.wanted][ru ? "ru" : "en"]}
+                              <br />
+                            </>
+                          )}
+                        {stats.meal ? (
+                          <>
+                            {foods[stats.meal][ru ? "ru" : "en"]} · −
+                            {stats.decision.price} 🪙 ·{" "}
+                            {stats.decision.calories} {t("ккал", "kcal")}
+                          </>
+                        ) : stats.decision.wanted ? (
+                          t("Не нашёл замену", "No substitute")
+                        ) : (
+                          t(
+                            "Не хватает денег после оплаты жилья",
+                            "Too little left after rent",
+                          )
+                        )}
+                      </p>
+                    )}
+                    {(!stats.decision || stats.unpaid) && (
+                      <p>
+                        {stats.unpaid
+                          ? t("Не хватило бюджета на смену.", "Shift unfunded.")
+                          : stats.meal
+                            ? t("Куплено", "Bought") +
+                              " · " +
+                              foods[stats.meal][ru ? "ru" : "en"]
+                            : t(
+                                "После смены нажмите ↻ для обновления.",
+                                "Refresh after work and shopping.",
+                              )}
+                      </p>
+                    )}
+                  </>
+                )}
+              </article>
+            </div>
+          </>
+        )}
       </div>
     </dialog>
   );

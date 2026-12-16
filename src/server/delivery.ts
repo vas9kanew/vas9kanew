@@ -85,14 +85,14 @@ export async function arrive(
 ): Promise<Player> {
   const r = p.haul!;
   const settled = await db.query(
-    `UPDATE delivery_orders o SET received=$3 FROM freight_loads l WHERE o.load=l.id AND o.load=$1 AND o.worker=$2 AND o.ends<=$3 AND o.received IS NULL RETURNING o.road,o.fee,l.goods,l.qty`,
+    `UPDATE delivery_orders o SET received=$3 FROM freight_loads l WHERE o.load=l.id AND o.load=$1 AND o.worker=$2 AND o.ends<=$3 AND o.received IS NULL RETURNING o.road,o.fee,l.goods,l.qty,l.bid`,
     [r.id, r.clone ? -p.unit! : p.unit, now],
   );
   if (settled.rowCount !== 1) throw Error("Delivery receipt mismatch");
   const { road, fee, goods, qty } = settled.rows[0];
   await db.query(
-    "INSERT INTO plant_stock(road,goods,qty) VALUES($1,$2,$3) ON CONFLICT(road,goods) DO UPDATE SET qty=plant_stock.qty+excluded.qty,request=NULL",
-    [road, goods, qty],
+    "INSERT INTO plant_stock(road,goods,qty,raw_cost) VALUES($1,$2,$3,$4) ON CONFLICT(road,goods) DO UPDATE SET qty=plant_stock.qty+excluded.qty,request=NULL,raw_cost=plant_stock.raw_cost+excluded.raw_cost",
+    [road, goods, qty, 100 * (fee + settled.rows[0].bid)],
   );
   const player = {
     ...p,

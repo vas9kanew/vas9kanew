@@ -120,6 +120,13 @@ test.skipIf(!url)(
         revision: (await read(0)).revision,
       });
       expect(buy.state.player?.gear?.cooler).toContain("soup");
+      const sale = (
+        await pool.query("SELECT basis,retail FROM markets WHERE road=$1", [
+          road,
+        ])
+      ).rows[0];
+      expect(Number(sale.basis)).toBe(2800);
+      expect(sale.retail.items.soup.cost).toBe(700);
       expect((await view())[0].stock).toBe(4);
       await pool.query(
         "UPDATE plant_stock SET qty=2,request=NULL WHERE road=$1",

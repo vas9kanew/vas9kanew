@@ -43,4 +43,5 @@ export type Plant = {
   pending: number;
   end?: number;
   fund: number;
+  price: number;
 };

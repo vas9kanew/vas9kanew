@@ -40,8 +40,8 @@ export const pantry = (p: Player): Stock => ({
   ...(p.pantry ?? starter),
 });
 export const wallet = (p: Player) => p.coins ?? 100;
-export const cost = (items: Food[]) =>
-  items.reduce((sum, id) => sum + prices[id], 0);
+export const cost = (items: Food[], rate = prices) =>
+  items.reduce((sum, id) => sum + rate[id], 0);
 export type Receipt = {
   number: number;
   road: number;
@@ -50,11 +50,12 @@ export type Receipt = {
   at: number;
 };
 export type Quote = {
+  rates?: Stock;
   road: number;
   day: number;
   stock: Stock;
   revision: number;
-  result: "open" | "sold" | "funds" | "full" | "stock" | "expired";
+  result: "open" | "sold" | "funds" | "full" | "stock" | "expired" | "price";
 };
 export type Trade =
   | { type: "browse" }

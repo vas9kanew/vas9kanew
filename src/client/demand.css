@@ -1,0 +1,136 @@
+.citylife .retail-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  background: #184d46;
+}
+.citylife .retail-tabs button,
+.citylife .retail-filters button {
+  flex: 1;
+  font: bold 13px system-ui;
+  height: 38px;
+}
+.citylife .retail-tabs button[aria-pressed="true"] {
+  color: #264840;
+  background: #ffe5a4;
+}
+.demand {
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.demand small {
+  display: block;
+  letter-spacing: normal;
+  text-transform: none;
+  font: 12px/1.45 system-ui;
+}
+.demand p {
+  margin: 0;
+  color: #735237;
+  line-height: 1.4;
+  font-size: 12px;
+}
+.retail-head {
+  background: #164d46;
+  color: #fff0c7;
+  border-radius: 15px;
+  padding: 12px;
+}
+.retail-head > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.retail-head b {
+  font-size: 24px;
+}
+.retail-head p {
+  color: #ffecbe;
+  margin-top: 6px;
+}
+.retail-head .retail-bars {
+  height: 7px;
+  border-radius: 7px;
+  background: #fff2;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.retail-bars i {
+  background: #8ed8b6;
+  height: 100%;
+}
+.retail-bars i:nth-child(2) {
+  background: #ffd178;
+}
+.retail-bars i:last-child {
+  background: #ff9875;
+}
+.retail-buyers {
+  font-size: 11px;
+  color: #9deac9;
+}
+.retail-buyers span:nth-child(2) {
+  color: #ffda84;
+}
+.retail-buyers span:last-child {
+  color: #ffb798;
+}
+.profit21,
+.retail-filters {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.profit21 {
+  background: #fae4bb;
+  border-radius: 14px;
+  padding: 10px;
+}
+.demand svg.dish {
+  width: 42px;
+  height: 39px;
+  stroke: none;
+}
+.citylife .retail-filters button {
+  background: #eee0c6;
+  color: #472d21;
+}
+.citylife .retail-filters button[aria-pressed="true"] {
+  background: #18675c;
+  color: #fff;
+}
+.citylife button.retail-row {
+  width: 100%;
+  height: auto;
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  text-align: left;
+  gap: 6px;
+  background: #fffdf6;
+  color: #412819;
+  padding: 8px;
+  border: 1px solid #efddbf;
+  font: 13px system-ui;
+}
+.retail-row small {
+  color: #396458;
+  font-size: 11px;
+}
+.retail-row small[data-level="empty"],
+.retail-row small[data-level="low"] {
+  color: #a33d21;
+}
+.retail-more {
+  grid-column: 1/-1;
+  border-top: 1px solid #efddbf;
+  padding-top: 6px;
+  font-size: 12px;
+}
+.cityinner .diet21 {
+  padding: 8px;
+  background: #ecf0df;
+  border-radius: 10px;
+  color: #17554a;
+}

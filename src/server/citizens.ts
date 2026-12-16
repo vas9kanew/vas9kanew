@@ -9,7 +9,10 @@ import {
   workplace,
 } from "../shared/residents.js";
 import { dayMinutes } from "../shared/life.js";
-import { prices, type Stock } from "../shared/market.js";
+import { today } from "../shared/street.js";
+import { chooseMeal, type Decision, condition } from "../shared/demand.js";
+import { pricing, checkout } from "./retail.js";
+import { type Stock } from "../shared/market.js";
 import type { Member } from "../shared/team.js";
 import { hostel } from "../shared/team.js";
 import { roles } from "../shared/work.js";
@@ -17,6 +20,8 @@ import type { Food } from "../shared/food.js";
 const day = dayMinutes * 1000;
 type Citizen = Member & {
   cash: number;
+  decision?: Decision;
+  supplied?: Food;
   purchases: number;
   units: number;
   meal?: Food;
@@ -91,7 +96,11 @@ export async function cityStep(db: PoolClient, now: number) {
   if (row.action === "finish") {
     const pay = roles.pack.wage,
       net = pay - hostel;
-    const product = output[people[i].job];
+    const regular = output[people[i].job];
+    const product =
+      (["oats", "vegetables", "berries"] as Food[])
+        .filter((id) => ["empty", "low"].includes(condition(id, stock[id])))
+        .sort((a, b) => stock[a] - stock[b])[0] ?? regular;
     stock[product] += 2;
     const result = await db.query(
       "UPDATE markets SET payroll=payroll-$2,stock=$3 WHERE road=$1 AND payroll+till>=$2",
@@ -104,21 +113,34 @@ export async function cityStep(db: PoolClient, now: number) {
       m.cash += net;
       m.experience++;
       m.units += 2;
+      m.supplied = product;
     }
   } else {
-    const food = (["omelette", "oats", "berries"] as Food[]).find(
-      (id) => stock[id] > 0 && prices[id] <= m.cash,
+    const offer = await pricing(db, work, now, stock);
+    const decision = chooseMeal(
+      i,
+      m.cash,
+      today(now),
+      stock,
+      offer.rates,
+      work,
+      m.decision,
     );
+    const { meal: food, wanted } = decision;
+    m.decision = decision;
     m.meal = food;
+    const paid = await checkout(
+      db,
+      work,
+      stock,
+      offer,
+      "residents",
+      food ? [food] : [],
+      food !== wanted ? wanted : undefined,
+    );
     if (food) {
-      stock[food]--;
-      await db.query("UPDATE markets SET till=till+$2,stock=$3 WHERE road=$1", [
-        work,
-        prices[food],
-        stock,
-      ]);
-      m.cash -= prices[food];
-      m.spent = (m.spent ?? 0) + prices[food];
+      m.cash -= paid;
+      m.spent = (m.spent ?? 0) + paid;
       m.purchases++;
     }
   }
@@ -133,7 +155,7 @@ export async function cityStep(db: PoolClient, now: number) {
 export async function report(db: PoolClient, road: number) {
   return (
     await db.query(
-      `SELECT home,room,work,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
+      `SELECT home,room,work,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
       [road],
     )
   ).rows;

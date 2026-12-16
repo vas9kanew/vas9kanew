@@ -21,6 +21,7 @@ import { arrive } from "./delivery.js";
 import { freight } from "./freight.js";
 import { automatic } from "./autonomy.js";
 import { cityStep, settleBlock, report } from "./citizens.js";
+import { retailReport } from "./retail.js";
 const migrations = [
   `CREATE TABLE rooms (
  owner_hash text PRIMARY KEY, light boolean NOT NULL,
@@ -79,6 +80,12 @@ const migrations = [
  UPDATE markets SET stock='{"soup":0,"chocolate":0,"latte":0}'::jsonb || stock;
  DROP INDEX room_schedule;
  CREATE INDEX room_schedule ON rooms ((LEAST((player#>>'{member,auto,next}')::bigint,(player#>>'{haul,end}')::bigint,(player#>>'{production,end}')::bigint)));`,
+  `ALTER TABLE markets ADD COLUMN retail jsonb, ADD COLUMN basis bigint NOT NULL DEFAULT 0 CHECK(basis>=0);
+ ALTER TABLE plant_stock ADD COLUMN raw_cost bigint NOT NULL DEFAULT 0 CHECK(raw_cost>=0);
+ ALTER TABLE plant_batches ADD COLUMN raw_cost bigint NOT NULL DEFAULT 0 CHECK(raw_cost>=0);
+ UPDATE plant_stock SET raw_cost=qty*100*CASE goods WHEN 'salt' THEN 21 WHEN 'cocoa' THEN 28 ELSE 36 END;
+ UPDATE plant_batches SET raw_cost=100*CASE goods WHEN 'salt' THEN 21 WHEN 'cocoa' THEN 28 ELSE 36 END WHERE finished IS NULL;
+ UPDATE markets SET basis=700*(stock->>'soup')::int+1125*(stock->>'chocolate')::int+round(5500.0*(stock->>'latte')::int/6);`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -357,6 +364,11 @@ export function storage(connectionString: string) {
                   player: {
                     ...state.player!,
                     citizens: await report(db, roadNumber(state.player!)),
+                    retail: await retailReport(
+                      db,
+                      roadNumber(state.player!),
+                      Date.now(),
+                    ),
                   },
                 }
               : c.type === "exchange" || c.type === "commute"
@@ -431,6 +443,7 @@ export function storage(connectionString: string) {
             end = roadNumber(p) * 2;
           await settleBlock(db, roadNumber(p), Date.now());
           delete p.citizens;
+          delete p.retail;
           p.street = (
             await db.query(
               "SELECT id,plan,floors,sections,ready<>0 AS building FROM sites WHERE id BETWEEN $1 AND $2 ORDER BY id",

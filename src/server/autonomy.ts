@@ -1,3 +1,4 @@
+import { pricing, checkout } from "./retail.js";
 import { shelves } from "./stock.js";
 import { startBatch } from "./production.js";
 import { dispatch } from "./delivery.js";
@@ -5,13 +6,7 @@ import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import { housing } from "../shared/housing.js";
 import { doneAt, hostel, type Member } from "../shared/team.js";
-import {
-  pantry,
-  wallet,
-  products,
-  prices,
-  type Stock,
-} from "../shared/market.js";
+import { pantry, wallet, products, type Stock } from "../shared/market.js";
 import { homeRoad } from "../shared/travel.js";
 import { dayMinutes } from "../shared/life.js";
 import { today } from "../shared/street.js";
@@ -60,10 +55,14 @@ export async function automatic(db: PoolClient, state: State, now: number) {
   let food = products.find((id) => stock[id] > 0);
   let price = 0;
   let shelf: Stock | undefined;
+  let offer: Awaited<ReturnType<typeof pricing>> | undefined;
   if (!food) {
     shelf = await shelves(db, road, now);
+    offer = await pricing(db, road, now, shelf);
+    const prices = offer.rates;
     food = (["oats", "berries", "nuts"] as const).find(
-      (id) => shelf![id] > 0 && prices[id] + fee <= wallet(p),
+      (id) =>
+        shelf![id] > 0 && prices[id] <= 6 && prices[id] + fee <= wallet(p),
     );
     if (!food) return wait(wallet(p) < fee + 4 ? "fund" : "food");
     price = prices[food];
@@ -82,13 +81,8 @@ export async function automatic(db: PoolClient, state: State, now: number) {
     const out = result?.player,
       worker = out?.member;
     if (!out || !worker?.duty) continue;
-    if (shelf) {
-      shelf[food]--;
-      await db.query("UPDATE markets SET stock=$2,till=till+$3 WHERE road=$1", [
-        road,
-        shelf,
-        price,
-      ]);
+    if (shelf && offer) {
+      await checkout(db, road, shelf, offer, "clones", [food]);
       out.coins = wallet(out) - price;
       await db.query(
         "INSERT INTO sales(buyer,revision,road,items,total,balance,paid_at) VALUES($1,$2,$3,$4,$5,$6,$7)",

@@ -33,7 +33,7 @@ export function Shop({
   const t = (a: string, b: string) => (ru ? a : b);
   const q = p.quote?.revision === previous ? undefined : p.quote;
   const cash = wallet(p),
-    total = cost(items),
+    total = cost(items, q?.rates),
     used = gear(p).cooler.length;
   const low = missingVitamins(lifeAt(p.life, now).nutrition);
   const receipt = q?.result === "sold" && p.receipt;
@@ -140,8 +140,15 @@ export function Shop({
                           ))}{" "}
                           {foods[id].calories} {t("ккал", "kcal")}
                         </div>
-                        <b>{prices[id]} 🪙</b> · {t("ост.", "left")}{" "}
-                        {q.stock[id]}
+                        <b>
+                          {q.rates?.[id] ?? prices[id]} 🪙
+                          {q.rates && q.rates[id] !== prices[id]
+                            ? q.rates[id] > prices[id]
+                              ? " ↑"
+                              : " ↓"
+                            : ""}
+                        </b>{" "}
+                        · {t("ост.", "left")} {q.stock[id]}
                       </div>
                       <button
                         aria-label={t("Убрать ", "Remove ") + name}
@@ -176,12 +183,17 @@ export function Shop({
                 </div>
                 <div role="status">
                   {warning ||
-                    (q.result !== "open"
+                    (q.result === "price"
                       ? t(
-                          "Покупка отменена. Проверь новые остатки.",
-                          "Order cancelled. Check updated stock.",
+                          "Цена изменилась. Проверьте сумму и подтвердите ещё раз.",
+                          "Price changed. Check the total and confirm again.",
                         )
-                      : "")}
+                      : q.result !== "open"
+                        ? t(
+                            "Покупка отменена. Проверь новые остатки.",
+                            "Order cancelled. Check updated stock.",
+                          )
+                        : "")}
                 </div>
                 <button
                   disabled={disabled || !!warning || !items.length}
