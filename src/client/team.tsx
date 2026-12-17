@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { Day, clock } from "./day.js";
 import { fullness } from "../shared/day.js";
 import { today } from "../shared/street.js";
+import { ReleasePanel, Result } from "./relief.js";
+import { standing, type Release } from "../shared/relief.js";
 import { Portrait } from "./inventory.js";
 import { spawn, type Player } from "../shared/layout.js";
 import { gear } from "../shared/gear.js";
@@ -35,7 +37,7 @@ export function Team({
   ru: boolean;
   busy: boolean;
   close: () => void;
-  send: (c: TeamCommand) => void;
+  send: (c: TeamCommand | Release) => void;
 }) {
   const t = (a: string, b: string) => (ru ? a : b),
     lang = ru ? "ru" : "en";
@@ -64,7 +66,8 @@ export function Team({
   const seconds = (end: number) =>
     Math.max(0, Math.ceil((end - now) / 1000)) + t(" с", " s");
   const step = d ? phase(d, now) : 0;
-  const auto = m?.auto;
+  const auto = m?.auto,
+    trust = standing(m?.retailRecord, road);
   const reason = {
     window: t("Отдых до следующего выхода", "Resting until next slot"),
     sleep: t("Отдых до следующего дня", "Resting until tomorrow"),
@@ -98,6 +101,10 @@ export function Team({
         "Shift complete",
       ];
   const errors = {
+    trust: t(
+      "Завершите две смены подряд для восстановления доверия.",
+      "Complete two consecutive shifts to regain trust.",
+    ),
     room: t("Нужна кровать для героя.", "Your hero needs a bed."),
     food: t("В холодильнике нет этой еды.", "No such meal in the fridge."),
     fund: t("В лавке нет денег на смену.", "Insufficient market funds."),
@@ -186,6 +193,24 @@ export function Team({
           </span>
         </div>
         <div className="team-body">
+          {d && (
+            <ReleasePanel
+              key={d.shift.id}
+              s={d.shift}
+              clone
+              book={m?.retailRecord}
+              now={now}
+              ru={ru}
+              busy={busy}
+              send={send}
+              failed={p.noCover}
+            />
+          )}
+          {!d &&
+            m?.retailRecord?.exit &&
+            (!m.last || m.last.shift.id < m.retailRecord.exit.id) && (
+              <Result book={m.retailRecord} ru={ru} />
+            )}
           {m && <PersonalBed p={p} now={now} busy={busy} ru={ru} send={send} />}
           {m && (
             <section className="autonomy" data-on={!!auto}>
@@ -334,12 +359,14 @@ export function Team({
               <p>
                 {t("Следующее решение", "Next decision")} · {seconds(auto.next)}
               </p>
-              {m.last && (
-                <p className="team-report">
-                  {title(m.last.job)} · +{m.last.shift.wage} 🪙 ·{" "}
-                  {foods[m.last.food][lang]}
-                </p>
-              )}
+              {m.last &&
+                (!m.retailRecord?.exit ||
+                  m.last.shift.id > m.retailRecord.exit.id) && (
+                  <p className="team-report">
+                    {title(m.last.job)} · +{m.last.shift.wage} 🪙 ·{" "}
+                    {foods[m.last.food][lang]}
+                  </p>
+                )}
             </>
           ) : !m.trainedAt || now < m.trainedAt ? (
             <>
@@ -425,15 +452,25 @@ export function Team({
             </>
           ) : (
             <>
-              {m.last && (
-                <p className="team-report">
-                  {t("Последняя смена", "Last shift")} · {title(m.last.job)}
-                  <br />
-                  {t("Зарплата", "Wage")} +{m.last.shift.wage} ·{" "}
-                  {t("Жильё", "Lodging")} −{m.last.fee} ·{" "}
-                  {foods[m.last.food][lang]}
-                </p>
-              )}
+              {m.last &&
+                (!m.retailRecord?.exit ||
+                  m.last.shift.id > m.retailRecord.exit.id) && (
+                  <p className="team-report">
+                    {t("Последняя смена", "Last shift")} · {title(m.last.job)}
+                    <br />
+                    {t("Зарплата", "Wage")} +{m.last.shift.wage} ·{" "}
+                    {t("Жильё", "Lodging")} −{m.last.fee} ·{" "}
+                    {foods[m.last.food][lang]}
+                  </p>
+                )}
+              <p>
+                {t("Доверие лавки", "Market trust")} · {trust.trust}{" "}
+                {trust.recovery > 0 &&
+                  t(
+                    " · До кассы полных смен: ",
+                    " · Full shifts to unlock cashier: ",
+                  ) + trust.recovery}
+              </p>
               <h3>{t("Расписание", "Schedule")}</h3>
               <label>
                 {t("Работа", "Job")}
@@ -445,7 +482,9 @@ export function Team({
                     <option
                       key={j}
                       value={j}
-                      disabled={j === "till" && m.experience < 2}
+                      disabled={
+                        j === "till" && (m.experience < 2 || trust.recovery > 0)
+                      }
                     >
                       {j === "pack" || j === "till"
                         ? t("Лавка", "Market")
@@ -514,7 +553,13 @@ export function Team({
                 {t(" с", " s")}
               </p>
               <button
-                disabled={busy || !beds || !meal || wallet(p) < fee}
+                disabled={
+                  busy ||
+                  !beds ||
+                  !meal ||
+                  wallet(p) < fee ||
+                  (job === "till" && trust.recovery > 0)
+                }
                 onClick={() =>
                   meal &&
                   send({

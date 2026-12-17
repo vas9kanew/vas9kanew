@@ -14,6 +14,7 @@ import { work } from "./work.js";
 import { initialFund } from "../shared/work.js";
 import { blockPlan } from "../shared/houses.js";
 import { exchange } from "./exchange.js";
+import { release } from "./relief.js";
 import { team } from "./team.js";
 import { kitchen } from "./kitchen.js";
 import { finishBatch } from "./production.js";
@@ -95,6 +96,14 @@ const migrations = [
  DROP INDEX city_due;`,
   serviceSchema,
   reserveSchema,
+  `ALTER TABLE shifts ADD COLUMN released_at bigint, ADD COLUMN payout integer CHECK(payout>=0 AND payout<=wage), ADD COLUMN relief integer REFERENCES city_clones(resident),
+  ADD CONSTRAINT single_settlement CHECK ((released_at IS NULL AND payout IS NULL AND relief IS NULL) OR (released_at IS NOT NULL AND payout IS NOT NULL AND paid_at IS NULL));
+  DROP INDEX outstanding_shift;
+  CREATE UNIQUE INDEX outstanding_shift ON shifts(worker) WHERE paid_at IS NULL AND released_at IS NULL;
+  -- Move queued 0.0.25 endings back to their original start times (milliseconds by resident profile).
+  UPDATE city_clones SET action='start',due=due-(ARRAY[405078,412992,417748,413819,406713,407127,415060,418876])[room]
+   - CASE WHEN home%3=0 AND room IN (2,4,7) THEN 1 ELSE 0 END
+  WHERE action='finish' AND room BETWEEN 1 AND 8;`,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -371,7 +380,11 @@ export function storage(connectionString: string) {
           c.type !== "services"
         )
           return { state, event: null };
-        if (state.player?.shift && c.type !== "finishShift")
+        if (
+          state.player?.shift &&
+          c.type !== "finishShift" &&
+          c.type !== "release"
+        )
           return { state, event: null };
         if (
           (c.type === "census" || c.type === "recommend") &&
@@ -410,56 +423,58 @@ export function storage(connectionString: string) {
         }
         const first = c.type === "exit" && !state.player?.unit;
         const event =
-          c.type === "services" || c.type === "repair"
-            ? await services(db, state, c)
-            : c.type === "freight"
-              ? await freight(db, state, c)
-              : census
-                ? {
-                    type: "playerChanged" as const,
-                    revision: state.revision + 1,
-                    player: {
-                      ...state.player!,
-                      recommendation: recommendation?.outcome,
-                      vacantStudios: await vacancies(
-                        db,
-                        roadNumber(state.player!),
-                      ),
-                      citizens: await report(db, roadNumber(state.player!)),
-                      retail:
-                        recommendation?.retail ??
-                        (await retailReport(
+          c.type === "release"
+            ? await release(db, state, c, Date.now())
+            : c.type === "services" || c.type === "repair"
+              ? await services(db, state, c)
+              : c.type === "freight"
+                ? await freight(db, state, c)
+                : census
+                  ? {
+                      type: "playerChanged" as const,
+                      revision: state.revision + 1,
+                      player: {
+                        ...state.player!,
+                        recommendation: recommendation?.outcome,
+                        vacantStudios: await vacancies(
                           db,
                           roadNumber(state.player!),
-                          Date.now(),
-                        )),
-                    },
-                  }
-                : c.type === "exchange" || c.type === "commute"
-                  ? await exchange(db, state, c)
-                  : c.type === "team"
-                    ? await team(db, state, c)
-                    : c.type === "kitchen"
-                      ? await kitchen(db, state, c)
-                      : c.type === "vacancies" ||
-                          c.type === "startShift" ||
-                          c.type === "finishShift"
-                        ? await work(db, state, c)
-                        : c.type === "buy" || c.type === "browse"
-                          ? await trade(db, state, c)
-                          : c.type === "plan"
-                            ? null
-                            : c.type === "estate"
-                              ? await manage(db, state, c)
-                              : decide(
-                                  first && state.player
-                                    ? {
-                                        ...state,
-                                        player: { ...state.player, unit: 1 },
-                                      }
-                                    : state,
-                                  c,
-                                );
+                        ),
+                        citizens: await report(db, roadNumber(state.player!)),
+                        retail:
+                          recommendation?.retail ??
+                          (await retailReport(
+                            db,
+                            roadNumber(state.player!),
+                            Date.now(),
+                          )),
+                      },
+                    }
+                  : c.type === "exchange" || c.type === "commute"
+                    ? await exchange(db, state, c)
+                    : c.type === "team"
+                      ? await team(db, state, c)
+                      : c.type === "kitchen"
+                        ? await kitchen(db, state, c)
+                        : c.type === "vacancies" ||
+                            c.type === "startShift" ||
+                            c.type === "finishShift"
+                          ? await work(db, state, c)
+                          : c.type === "buy" || c.type === "browse"
+                            ? await trade(db, state, c)
+                            : c.type === "plan"
+                              ? null
+                              : c.type === "estate"
+                                ? await manage(db, state, c)
+                                : decide(
+                                    first && state.player
+                                      ? {
+                                          ...state,
+                                          player: { ...state.player, unit: 1 },
+                                        }
+                                      : state,
+                                    c,
+                                  );
         if (
           event?.type === "playerChanged" &&
           (first || (!event.player.unit && atDoor(event.player)))

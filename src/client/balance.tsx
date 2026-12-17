@@ -353,7 +353,7 @@ export function Planner({
             {[
               [t("Сейчас работают", "Working now"), busy],
               [t("Отдыхают или гуляют", "Resting or out"), rest],
-              [t("Последняя смена без оплаты", "Last shift unpaid"), b.unpaid],
+              [t("Без бюджета на смену", "Unfunded shifts"), b.unpaid],
               [t("Смены в лавках", "Funded shop slots"), b.openings],
               [t("Ремонт без мастера", "Unclaimed repairs"), b.repairs],
               [t("Нужен курьер", "Unclaimed deliveries"), b.deliveries],
@@ -378,7 +378,7 @@ export function Planner({
                 <b>{a.money} 🪙</b>
                 {b.unpaidByRoad[a.road] || a.money < roles.pack.wage ? (
                   <small className="plan-warn">
-                    {t("Без оплаты последней смены", "Last shift unpaid")} ·{" "}
+                    {t("Без бюджета на смену", "Unfunded shifts")} ·{" "}
                     {b.unpaidByRoad[a.road] ?? 0}
                     {a.money < roles.pack.wage
                       ? t(

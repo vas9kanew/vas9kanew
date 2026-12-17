@@ -55,6 +55,8 @@ export type Player = typeof spawn & {
   teamError?: import("./team.js").TeamError;
   counter?: import("./kitchen.js").Counter;
   board?: import("./work.js").Board;
+  retailRecord?: import("./relief.js").RecordBook;
+  noCover?: number;
   shift?: import("./work.js").Shift;
   career?: import("./work.js").Career;
   receipt?: import("./market.js").Receipt;
@@ -97,6 +99,7 @@ export type Intent =
   | import("./kitchen.js").Kitchen
   | import("./travel.js").Travel
   | import("./growth.js").Train
+  | import("./relief.js").Release
   | import("./work.js").Work
   | import("./market.js").Trade
   | import("./street.js").Outdoor

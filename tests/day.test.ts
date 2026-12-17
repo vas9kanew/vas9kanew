@@ -95,6 +95,13 @@ test.skipIf(!url)(
         await c.query("SELECT member FROM city_clones")
       ).rows.map((r) => r.member);
       expect(residents).toHaveLength(24);
+      // Evening shifts cross midnight. Drain their actual paydays before counting completed contracts.
+      expect(residents.filter((m) => m.reserved === 12)).toHaveLength(6);
+      await drain(7 * dayLength + 300000);
+      const closed = await c.query(
+        "SELECT sum((member->>'experience')::int)::int AS total FROM city_clones",
+      );
+      expect(closed.rows[0].total).toBe(168);
       for (const m of residents) {
         expect(m.cash).toBeGreaterThanOrEqual(0);
         expect(m.cash).toBe(18 + m.earned - (m.spent ?? 0));
@@ -104,7 +111,7 @@ test.skipIf(!url)(
       expect(
         residents.every((m) => fullness(m.diary, 7 * dayLength) >= 45),
       ).toBe(true);
-      expect(residents.reduce((v, m) => v + m.experience, 0)).toBe(168);
+      expect(residents.reduce((v, m) => v + m.experience, 0)).toBe(162);
       console.log("7 days", {
         shifts: residents.reduce((v, m) => v + m.experience, 0),
         purchases: residents.reduce((v, m) => v + m.purchases, 0),

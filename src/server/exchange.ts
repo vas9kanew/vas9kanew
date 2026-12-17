@@ -24,7 +24,7 @@ async function directory(
     `
  SELECT r.road,coalesce(m.payroll+m.till,$3)::int AS fund,
  coalesce((SELECT json_agg(json_build_object('role',s.role,'start',s.started_at,'end',s.ends_at))
- FROM shifts s WHERE s.road=r.road AND s.ends_at>$2 AND NOT EXISTS(SELECT 1 FROM batches b WHERE b.shift=s.id)),'[]') AS bookings,
+ FROM shifts s WHERE s.road=r.road AND (s.released_at IS NULL OR s.relief IS NOT NULL) AND s.ends_at>$2 AND NOT EXISTS(SELECT 1 FROM batches b WHERE b.shift=s.id)),'[]') AS bookings,
  coalesce((SELECT json_agg(j) FROM (
  SELECT k.ticket,k.offer AS meal FROM kitchens k WHERE k.road=r.road AND k.owner<>$4 AND k.offer IS NOT NULL
  AND m.payroll+m.till >= CASE k.offer WHEN 'fish' THEN $5::integer ELSE $6::integer END

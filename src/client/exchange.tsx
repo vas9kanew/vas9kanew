@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { Intent, Player } from "../shared/layout.js";
+import { standing } from "../shared/relief.js";
 import { roleIds, roles, type Role } from "../shared/work.js";
 import { market, onStreet, roadNumber, by } from "../shared/street.js";
 import {
@@ -116,15 +117,17 @@ export function Exchange({
             role,
             source: t("Лавка", "Market"),
             reason:
-              xp < role.required
-                ? t("Нужно смен", "Shifts needed") +
-                  " · " +
-                  (role.required - xp)
-                : area.fund < role.wage
-                  ? t("Нет бюджета", "No funds")
-                  : !n
-                    ? t("Места заняты", "Full")
-                    : "",
+              id === "till" && standing(p.retailRecord, road).recovery
+                ? t("Восстановите доверие лавки", "Regain market trust")
+                : xp < role.required
+                  ? t("Нужно смен", "Shifts needed") +
+                    " · " +
+                    (role.required - xp)
+                  : area.fund < role.wage
+                    ? t("Нет бюджета", "No funds")
+                    : !n
+                      ? t("Места заняты", "Full")
+                      : "",
             n,
           };
         }),
@@ -141,6 +144,7 @@ export function Exchange({
   const chosen = options.find((o) => o.id === job),
     outside = onStreet(p);
   const errors = {
+    trust: t("Восстановите доверие лавки", "Regain market trust"),
     fund: t("У лавки закончились средства", "Market budget depleted"),
     skill: t("Недостаточно опыта", "Not enough experience"),
     busy: t("Место уже занято", "Position taken"),

@@ -78,6 +78,11 @@ export function CityLife({
   const all = residents(road, now),
     n = all[index],
     stats = report.citizens?.find((c) => c.room === n.room && c.home === road);
+  const roster = report.citizens?.filter((c) => c.home === road) ?? [];
+  const locked = roster.reduce(
+    (sum, r) => sum + (r.reserved ?? 0) + (r.relief?.wage ?? 0),
+    0,
+  );
   const street = crowd(road, now).filter(outsideResident);
   const hour = Math.floor(now / 60000) % 24;
   const samples = React.useMemo(
@@ -219,6 +224,25 @@ export function CityLife({
               </div>
             </div>
             <div className="cityinner">
+              {roster.length > 0 && (
+                <div className="payroll26">
+                  <div>
+                    {t("На смене", "On shift")}
+                    <b>
+                      {roster.filter((r) => r.reserved || r.relief).length} /{" "}
+                      {roster.length}
+                    </b>
+                  </div>
+                  <div>
+                    {t("Отложено", "Reserved")}
+                    <b>{locked} ●</b>
+                  </div>
+                  <div>
+                    {t("Подмены", "Covers")}
+                    <b>{roster.reduce((v, r) => v + (r.covers ?? 0), 0)}</b>
+                  </div>
+                </div>
+              )}
               <b>{t("Жители квартала", "Local residents")}</b>
               <div className="city-roster">
                 {all.map((r, i) => (
@@ -237,11 +261,52 @@ export function CityLife({
                     <small>{address(stats?.rental, index + 1, ru)}</small>
                     <h2>{n.name[l]}</h2>
                   </div>
-                  <strong>{activities[n.activity][l]}</strong>
+                  <strong>
+                    {stats?.relief
+                      ? t("На подмене", "Covering")
+                      : stats?.unpaid &&
+                          ["sell", "craft", "patrol"].includes(n.activity)
+                        ? t("Нет смены", "No shift")
+                        : activities[n.activity][l]}
+                  </strong>
                 </div>
                 <div className="meters">
                   {t("Энергия", "Energy")} {n.energy}%
                 </div>
+                {stats && (
+                  <div
+                    className="contract26"
+                    data-idle={!!stats.unpaid && !stats.relief}
+                  >
+                    {stats.relief
+                      ? t("Подмена до ", "Cover until ") +
+                        clock(stats.relief.end) +
+                        " · +" +
+                        stats.relief.wage +
+                        " ●"
+                      : stats.reserved
+                        ? t("На зарплату отложено ", "Pay reserved · ") +
+                          stats.reserved +
+                          " ●"
+                        : stats.unpaid
+                          ? t(
+                              "Смену не открыли · не хватает денег",
+                              "Shift not funded",
+                            )
+                          : stats.action === "start"
+                            ? t("Проверка бюджета в ", "Budget check at ") +
+                              clock(stats.due!)
+                            : stats.action === "finish"
+                              ? t("Смена по прежним условиям", "Existing shift")
+                              : t("Смена закрыта", "Off duty")}
+                    {!!stats.covers && (
+                      <div>
+                        {t("Завершено подмен", "Covers completed")} ·{" "}
+                        {stats.covers}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="timeline">
                   <div>
                     <b>{time(start)}</b>
@@ -282,8 +347,8 @@ export function CityLife({
                               )
                             : stats.unpaid
                               ? t(
-                                  "Смена без оплаты · берегу деньги на жильё",
-                                  "Unpaid shift · protecting rent money",
+                                  "Нет смены · берегу деньги на жильё",
+                                  "Shift unavailable · protecting rent money",
                                 )
                               : stats.rental
                                 ? t(
@@ -308,11 +373,15 @@ export function CityLife({
                             ? t("Обновите отчёт ↻", "Refresh report ↻")
                             : clock(stats.due) +
                               " · " +
-                              (stats.action === "finish"
-                                ? t("Расчёт за смену", "Shift settlement")
-                                : stats.action === "supper"
-                                  ? t("Лавка у дома", "Home market")
-                                  : t("Покупка еды", "Buy groceries"))
+                              (stats.action === "cover"
+                                ? t("Оплата подмены", "Cover pay")
+                                : stats.action === "start"
+                                  ? t("Начало смены", "Shift starts")
+                                  : stats.action === "finish"
+                                    ? t("Расчёт за смену", "Shift settlement")
+                                    : stats.action === "supper"
+                                      ? t("Лавка у дома", "Home market")
+                                      : t("Покупка еды", "Buy groceries"))
                           : "↻"
                       }
                     />

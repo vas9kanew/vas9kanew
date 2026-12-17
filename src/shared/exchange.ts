@@ -23,7 +23,7 @@ export type DistrictJobs = {
 export type Exchange = {
   districts: DistrictJobs[];
   at: number;
-  error?: "busy" | "skill" | "fund" | "changed" | "route";
+  error?: "trust" | "busy" | "skill" | "fund" | "changed" | "route";
 };
 export function openings(bookings: Booking[], role: Role, at: number) {
   const active = bookings.filter(

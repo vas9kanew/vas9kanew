@@ -22,6 +22,9 @@ import { roles } from "../shared/work.js";
 import type { Food } from "../shared/food.js";
 const day = dayMinutes * 1000;
 type Citizen = Member & {
+  reserved?: number;
+  relief?: import("../shared/relief.js").Relief;
+  covers?: number;
   rental?: Rental;
   cash: number;
   decision?: Decision;
@@ -31,11 +34,11 @@ type Citizen = Member & {
   meal?: Food;
   unpaid?: boolean;
 };
-type Event = "finish" | "purchase";
+type Event = "start" | "purchase";
 // Recurring jobs at the municipal depot. Each room has one resident.
 // Index is local to the building, never used as a player id.
 export function nextEvent(home: number, i: number, after: number) {
-  const choices = (["finish", "purchase"] as Event[]).map((action) => {
+  const choices = (["start", "purchase"] as Event[]).map((action) => {
     const offset = Math.round(
       (firstMinute(home, i) + routine(home, i)[action]) * 1000,
     );
@@ -98,11 +101,63 @@ export async function cityStep(db: PoolClient, now: number) {
     await renew(db, row, now);
     return true;
   }
-  if (now - Number(row.due) >= day) {
+  const due = Number(row.due);
+  if (row.action === "cover") {
+    const job = m.relief;
+    if (!job || job.end !== due) throw Error("Missing relief contract");
+    m.cash += job.wage;
+    m.earned += job.wage;
+    m.covers = (m.covers ?? 0) + 1;
+    m.diary = record(m.diary, {
+      kind: "covered",
+      delta: job.wage,
+      at: now,
+      road: home,
+    });
+    delete m.relief;
+    await db.query(
+      "UPDATE city_clones SET member=$3,action=$4,due=$5 WHERE home=$1 AND room=$2",
+      [home, room, m, job.action, job.resume],
+    );
+    return true;
+  }
+  if (!m.reserved && now - due >= day) {
     const next = nextEvent(home, i, now - day + 1);
     await db.query(
       "UPDATE city_clones SET action=$3,due=$4 WHERE home=$1 AND room=$2",
       [home, room, next.action, next.due],
+    );
+    return true;
+  }
+  if (row.action === "start") {
+    const route = routine(home, i);
+    const finish =
+      due + Math.round(route.finish * 1000) - Math.round(route.start * 1000);
+    const purchase =
+      due + Math.round(route.purchase * 1000) - Math.round(route.start * 1000);
+    const pay = roles.pack.wage;
+    await marketRow(db, work, now);
+    const funded = await db.query(
+      "UPDATE markets SET payroll=payroll-$2 WHERE road=$1 AND payroll+till>=$2",
+      [work, pay],
+    );
+    m.unpaid = !funded.rowCount;
+    if (funded.rowCount) m.reserved = pay;
+    m.diary = record(m.diary, {
+      at: now,
+      kind: funded.rowCount ? "reserved" : "refused",
+      delta: 0,
+      road: work,
+    });
+    await db.query(
+      "UPDATE city_clones SET member=$3,action=$4,due=$5 WHERE home=$1 AND room=$2",
+      [
+        home,
+        room,
+        m,
+        m.reserved ? "finish" : "purchase",
+        m.reserved ? finish : purchase,
+      ],
     );
     return true;
   }
@@ -113,11 +168,11 @@ export async function cityStep(db: PoolClient, now: number) {
   if (row.action === "finish") {
     const before = m.cash,
       movedFromDorm = !m.rental;
-    const pay = roles.pack.wage,
+    const pay = m.reserved ?? roles.pack.wage,
       fare = commuteCost(home, work);
     // Keep the old dorm subsidy: 3 coins go back to the municipal fund.
     // Apartment rent goes to the landlord instead.
-    if (market.fund >= pay && !m.rental) {
+    if ((m.reserved || market.fund >= pay) && !m.rental) {
       m.cash += pay - fare;
       await rentStudio(db, row, now);
       m.cash -= pay - fare;
@@ -132,8 +187,12 @@ export async function cityStep(db: PoolClient, now: number) {
     stock[product] += 2;
     const result = await db.query(
       "UPDATE markets SET payroll=payroll-$2,stock=$3 WHERE road=$1 AND payroll+till>=$2",
-      [work, net, stock],
+      // Older saves may contain one pre-0.0.26 finish without a reservation.
+      [work, net - (m.reserved ?? 0), stock],
     );
+    if (m.reserved && !result.rowCount)
+      throw Error("Missing market during settlement");
+    delete m.reserved;
     m.unpaid = !result.rowCount;
     if (result.rowCount) {
       m.earned += pay;
@@ -199,7 +258,6 @@ export async function cityStep(db: PoolClient, now: number) {
     }
   }
   // Skip missed cycles across downtime rather than replaying days of sales on fresh stock.
-  const due = Number(row.due);
   const retry =
     due +
     Math.round(routine(home, i).supper * 1000) -
@@ -217,7 +275,7 @@ export async function cityStep(db: PoolClient, now: number) {
 export async function report(db: PoolClient, road: number) {
   return (
     await db.query(
-      `SELECT home,room,work,action,due::float8 AS due,member->'diary' AS diary,member->'rental' AS rental,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
+      `SELECT home,room,work,action,due::float8 AS due,member->'reserved' AS reserved,member->'covers' AS covers,member->'relief' AS relief,member->'diary' AS diary,member->'rental' AS rental,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
       [road],
     )
   ).rows;

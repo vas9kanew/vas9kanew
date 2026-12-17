@@ -28,9 +28,10 @@ export type Work =
 export type Board = {
   fund: number;
   free: Record<Role, number>;
-  error?: "busy" | "fund" | "skill";
+  error?: "trust" | "busy" | "fund" | "skill";
 };
 export type Shift = {
+  retail?: boolean;
   journey?: { from: number; mode: import("./travel.js").Mode; fare: number };
   id: number;
   role: Role;

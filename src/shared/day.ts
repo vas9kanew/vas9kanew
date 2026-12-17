@@ -8,6 +8,13 @@ export type Note = {
   at: number;
   kind:
     | "wage"
+    | "covered"
+    | "cover"
+    | "cancel"
+    | "leave"
+    | "handoff"
+    | "reserved"
+    | "refused"
     | "unpaid"
     | "meal"
     | "empty"
@@ -29,11 +36,23 @@ export type Note = {
   food?: Food;
   road?: number;
 };
-export type Diary = { at: number; satiety: number; notes: Note[] };
+export type Diary = {
+  at: number;
+  satiety: number;
+  notes: Note[];
+  lunch?: { at: number; calories: number };
+};
 export function fullness(d: Diary | undefined, now: number) {
-  return d
-    ? Math.max(0, d.satiety - (40 * Math.max(0, now - d.at)) / dayLength)
-    : 70;
+  if (!d) return 70;
+  const drain = (amount: number, elapsed: number) =>
+    Math.max(0, amount - (40 * Math.max(0, elapsed)) / dayLength);
+  const lunch = d.lunch;
+  if (!lunch || now < lunch.at) return drain(d.satiety, now - d.at);
+  const fed = Math.min(
+    100,
+    drain(d.satiety, lunch.at - d.at) + lunch.calories / 10,
+  );
+  return drain(fed, now - lunch.at);
 }
 // A single test ration covers approximately one city cycle. No simulated meal on a missed purchase.
 export function record(

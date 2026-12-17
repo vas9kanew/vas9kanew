@@ -136,6 +136,7 @@ export function chooseMeal(
     return (
       needs.filter((v) => (f.vitamins as Vitamin[]).includes(v)).length * 6 +
       (favorite[i] === id ? 4 : 0) -
+      (hungry ? Math.max(0, 400 - f.calories) / 35 : 0) -
       Math.abs((hungry ? 650 : calories) - f.calories) / 130 -
       rate[id] * 0.38 -
       (nutrition.recent.includes(id) ? 5 : 0)

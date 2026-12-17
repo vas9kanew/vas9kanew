@@ -62,6 +62,7 @@ export type Duty = {
   gate: number;
 };
 export type Member = {
+  retailRecord?: import("./relief.js").RecordBook;
   diary?: import("./day.js").Diary;
   rhythm?: boolean;
   lastStart?: number;
@@ -90,7 +91,7 @@ export type Member = {
   last?: Duty;
 };
 export type TeamError =
-  "room" | "food" | "fund" | "busy" | "kitchen" | "skill" | "rent";
+  "trust" | "room" | "food" | "fund" | "busy" | "kitchen" | "skill" | "rent";
 export const doneAt = (d: Duty) =>
   d.shift.ends + commute + (d.walk ?? 0) + rest;
 export function stages(d: Duty) {

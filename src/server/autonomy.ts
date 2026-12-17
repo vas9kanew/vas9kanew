@@ -17,7 +17,7 @@ import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import { housing } from "../shared/housing.js";
 import { quarters } from "../shared/lodging.js";
-import { doneAt, type Member } from "../shared/team.js";
+import { stages, doneAt, type Member } from "../shared/team.js";
 import { pantry, wallet, products, type Stock } from "../shared/market.js";
 import { homeRoad } from "../shared/travel.js";
 import { dayMinutes } from "../shared/life.js";
@@ -184,7 +184,16 @@ export function remember(before: Player, after: Player, now: number) {
     if (kind && kind !== "window" && kind !== "training" && kind !== "rest")
       note = { at: now, kind, delta: 0 };
   }
-  if (note) m.diary = record(old.diary, note);
+  if (note) {
+    const lunch =
+      m.duty && note.kind === "shift" ? stages(m.duty)[0] : undefined;
+    if (lunch && lunch > now && note.food) {
+      m.diary = {
+        ...record(old.diary, note, 0),
+        lunch: { at: lunch, calories: foods[note.food].calories },
+      };
+    } else m.diary = record(old.diary, note);
+  }
   // Scheduled workers can eat from the home fridge after a non-shop job or while looking for work.
   if (
     m.rhythm &&

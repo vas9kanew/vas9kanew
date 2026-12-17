@@ -1,3 +1,4 @@
+import { reviewShift } from "../shared/relief.js";
 import { homeRoad, quoteTrip } from "../shared/travel.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
@@ -117,7 +118,7 @@ export async function team(
     const d = member.duty;
     if (!d || now < doneAt(d)) return null;
     const paid = await db.query(
-      "UPDATE shifts SET paid_at=$3 WHERE worker=$1 AND id=$2 AND paid_at IS NULL AND ends_at<=$3 RETURNING wage",
+      "UPDATE shifts SET paid_at=$3 WHERE worker=$1 AND id=$2 AND paid_at IS NULL AND released_at IS NULL AND ends_at<=$3 RETURNING wage",
       [-p.unit, d.shift.id, now],
     );
     if (paid.rowCount !== 1 || paid.rows[0].wage !== d.shift.wage)
@@ -126,6 +127,9 @@ export async function team(
     player.member = {
       ...member,
       duty: undefined,
+      retailRecord: d.shift.retail
+        ? reviewShift(member.retailRecord, d.shift.road, 1)
+        : member.retailRecord,
       last: d,
       experience: member.experience + 1,
       earned: member.earned + d.shift.wage,
@@ -179,6 +183,7 @@ export async function team(
   const shift = result?.player.shift;
   if (!shift) return fail(result?.player.board?.error ?? "kitchen");
   food[c.food]--;
+  delete player.noCover;
   player.pantry = food;
   player.coins = wallet(p) - fee;
   player.member = {

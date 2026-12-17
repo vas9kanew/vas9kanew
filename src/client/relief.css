@@ -1,0 +1,100 @@
+.release26,
+.slip26,
+.contract26 {
+  background: #fff5df;
+  color: #4c3523;
+  text-align: left;
+  border-radius: 14px;
+  font: 13px/1.4 system-ui;
+  overflow-wrap: anywhere;
+}
+.release26 summary {
+  padding: 12px;
+  cursor: pointer;
+  font-weight: 750;
+  color: #15594d;
+}
+.choices26 {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+  font-size: 12px;
+}
+.reserve26 {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-weight: 650;
+}
+.line26 {
+  height: 6px;
+  background: #e7d4b7;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.line26 i {
+  display: block;
+  background: #1f826c;
+  height: 100%;
+}
+.release26 .choices26 button {
+  font: 700 13px system-ui;
+  padding: 8px;
+  min-height: 42px;
+  height: auto;
+  white-space: normal;
+  border-radius: 11px;
+}
+.release26 .choices26 .offer26 {
+  color: #fff;
+  background: #176256;
+}
+.release26 .choices26 .quit26 {
+  color: #913418;
+  background: #ffdebe;
+}
+.slip26,
+.contract26 {
+  background: #d7eddd;
+  color: #174c40;
+  padding: 10px 12px;
+  font-weight: 650;
+}
+.team .release26,
+.team .slip26 {
+  border: 1px solid #dec9a6;
+  margin-bottom: 12px;
+}
+.hall-panel.duty {
+  max-height: 72dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.contract26 {
+  margin: 10px 0;
+}
+.contract26[data-idle="true"] {
+  background: #ffe2b7;
+  color: #7b3719;
+}
+.payroll26 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  text-align: center;
+  color: #ffedc3;
+  background: #21584d;
+  border-radius: 14px;
+  margin: 0 0 14px;
+  padding: 11px 1px;
+  font: 12px system-ui;
+}
+.payroll26 b {
+  display: block;
+  color: #fff9e7;
+  font: 700 17px system-ui;
+  margin-top: 3px;
+}
+.payroll26 div + div {
+  border-left: 1px solid #ffffff32;
+}

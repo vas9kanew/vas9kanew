@@ -1,3 +1,4 @@
+import { reviewShift, standing } from "../shared/relief.js";
 import { openings } from "../shared/exchange.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
@@ -33,16 +34,17 @@ export async function work(
     const s = p.shift;
     if (!s || s.id !== c.id || s.ends > now || s.road !== road) return null;
     const result = await db.query(
-      "UPDATE shifts SET paid_at=$3 WHERE id=$1 AND worker=$2 AND paid_at IS NULL AND ends_at<=$3 RETURNING wage",
+      "UPDATE shifts SET paid_at=$3 WHERE id=$1 AND worker=$2 AND paid_at IS NULL AND released_at IS NULL AND ends_at<=$3 RETURNING wage",
       [s.id, p.unit, now],
     );
     if (result.rowCount !== 1 || result.rows[0].wage !== s.wage)
       throw Error("Payroll mismatch");
     player.coins = wallet(p) + s.wage;
+    if (s.retail) player.retailRecord = reviewShift(p.retailRecord, road, 1);
     player.career = {
       paidAt: now,
       experience: (p.career?.experience ?? 0) + 1,
-      earned: (p.career?.earned ?? 0) + s.wage,
+      earned: (p.career?.earned ?? p.retailRecord?.partial ?? 0) + s.wage,
       last: s,
     };
     delete player.shift;
@@ -66,7 +68,7 @@ export async function work(
   };
   const started = crewStart ?? arrival ?? now;
   const active = await db.query(
-    "SELECT role,started_at,ends_at FROM shifts WHERE road=$1 AND ends_at>$2 AND started_at < $2::bigint + CASE WHEN role='pack' THEN $3::int ELSE $4::int END AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
+    "SELECT role,started_at,ends_at FROM shifts WHERE road=$1 AND (released_at IS NULL OR relief IS NOT NULL) AND ends_at>$2 AND started_at < $2::bigint + CASE WHEN role='pack' THEN $3::int ELSE $4::int END AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
     [road, started, roles.pack.seconds * 1000, roles.till.seconds * 1000],
   );
   const bookings = active.rows.map((r) => ({
@@ -85,6 +87,14 @@ export async function work(
     job.required
   )
     board.error = "skill";
+  else if (
+    c.role === "till" &&
+    standing(
+      crewStart === undefined ? p.retailRecord : p.member?.retailRecord,
+      road,
+    ).recovery
+  )
+    board.error = "trust";
   else if (board.free[c.role] <= 0) board.error = "busy";
   else if (board.fund < job.wage) board.error = "fund";
   else {
@@ -106,7 +116,9 @@ export async function work(
         ],
       )
     ).rows[0];
+    delete player.noCover;
     player.shift = {
+      retail: true,
       id,
       role: c.role,
       road,

@@ -1,5 +1,8 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { ReleasePanel, Result } from "./relief.js";
+import { standing } from "../shared/relief.js";
+import { roadNumber } from "../shared/street.js";
 import { roles, roleIds } from "../shared/work.js";
 import { wallet } from "../shared/market.js";
 import type { Player, Intent } from "../shared/layout.js";
@@ -51,6 +54,16 @@ export function OnDuty({ p, now, ru, disabled, send }: Props) {
             {t("Получить зарплату", "Collect pay")}
           </button>
         )}
+        <ReleasePanel
+          key={s.id}
+          s={s}
+          book={p.retailRecord}
+          now={now}
+          ru={ru}
+          busy={disabled}
+          failed={p.noCover}
+          send={send}
+        />
       </div>
     </section>
   );
@@ -58,11 +71,15 @@ export function OnDuty({ p, now, ru, disabled, send }: Props) {
 export function Jobs({ p, now, ru, disabled, send }: Props) {
   const ref = useRef<HTMLDialogElement>(null),
     t = (a: string, b: string) => (ru ? a : b);
+  const trust = standing(p.retailRecord, roadNumber(p));
   const b = p.board,
     xp = p.career?.experience ?? 0;
   const refresh = () => send({ type: "vacancies" });
   return (
     <>
+      {p.retailRecord?.exit && now - p.retailRecord.exit.at < 15000 && (
+        <Result book={p.retailRecord} ru={ru} />
+      )}
       {p.career && now - p.career.paidAt < 12000 && (
         <div className="payslip" role="status">
           {t("Зарплата", "Pay")} +{p.career.last.wage} 🪙 ·{" "}
@@ -108,15 +125,20 @@ export function Jobs({ p, now, ru, disabled, send }: Props) {
             </strong>
             <div>
               {t("Заработано за все смены", "Lifetime earnings")} ·{" "}
-              {p.career?.earned ?? 0} 🪙
+              {p.career?.earned ?? p.retailRecord?.partial ?? 0} 🪙
             </div>
+            <p>
+              {t("Доверие лавки", "Market trust")} · {trust.trust}
+            </p>
             {b?.error && (
               <p role="alert">
-                {b.error === "busy"
-                  ? t("Место уже заняли", "Position taken")
-                  : b.error === "fund"
-                    ? t("Бюджет исчерпан", "Budget depleted")
-                    : t("Пока мало опыта", "More experience needed")}
+                {b.error === "trust"
+                  ? t("Восстановите доверие лавки", "Regain market trust")
+                  : b.error === "busy"
+                    ? t("Место уже заняли", "Position taken")
+                    : b.error === "fund"
+                      ? t("Бюджет исчерпан", "Budget depleted")
+                      : t("Пока мало опыта", "More experience needed")}
               </p>
             )}
             {b &&
@@ -124,13 +146,17 @@ export function Jobs({ p, now, ru, disabled, send }: Props) {
                 const job = roles[id],
                   name = job[ru ? "ru" : "en"],
                   locked = xp < job.required;
-                const reason = locked
-                  ? t("Нужно ", "Requires ") + job.required + " XP"
-                  : !b.free[id]
-                    ? t("Все места заняты", "Fully staffed")
-                    : b.fund < job.wage
-                      ? t("Нет бюджета", "No funding")
-                      : "";
+                const reason =
+                  id === "till" && trust.recovery
+                    ? t("До кассы полных смен: ", "Full shifts to unlock: ") +
+                      trust.recovery
+                    : locked
+                      ? t("Нужно ", "Requires ") + job.required + " XP"
+                      : !b.free[id]
+                        ? t("Все места заняты", "Fully staffed")
+                        : b.fund < job.wage
+                          ? t("Нет бюджета", "No funding")
+                          : "";
                 return (
                   <article key={id}>
                     <div>

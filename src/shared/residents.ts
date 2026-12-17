@@ -331,7 +331,10 @@ export const output = {
 export type Register = {
   diary?: import("./day.js").Diary;
   due?: number;
-  action?: "purchase" | "finish" | "supper";
+  reserved?: number;
+  relief?: import("./relief.js").Relief;
+  covers?: number;
+  action?: "start" | "cover" | "purchase" | "finish" | "supper";
   rental?: import("./lodging.js").Rental;
   decision?: Omit<import("./demand.js").Decision, "nutrition">;
   supplied?: import("./food.js").Food;

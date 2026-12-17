@@ -10,6 +10,13 @@ import { foods } from "../shared/food.js";
 import "./day.css";
 
 const labels: Record<Note["kind"], string[]> = {
+  covered: ["Подмена оплачена", "Cover paid"],
+  cover: ["Выхожу на замену", "Cover accepted"],
+  cancel: ["Отмена до начала", "Cancelled before start"],
+  leave: ["Досрочный уход", "Left early"],
+  handoff: ["Передача смены", "Handed over"],
+  reserved: ["Зарплата отложена", "Pay reserved"],
+  refused: ["Нет бюджета · смена отменена", "No funds · shift cancelled"],
   wage: ["На руки", "Take-home pay"],
   unpaid: ["В кассе нет денег на смену", "Employer short of funds"],
   meal: ["Еда", "Meal"],

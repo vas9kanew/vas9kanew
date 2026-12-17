@@ -51,6 +51,7 @@ export type Reply =
   | { type: "invalid" };
 import { validCommute } from "./exchange.js";
 import { validFreight } from "./freight.js";
+import { validRelease } from "./relief.js";
 import { validTeam } from "./team.js";
 import { validKitchen } from "./kitchen.js";
 export function parseCommand(raw: string): Command | null {
@@ -62,6 +63,7 @@ export function parseCommand(raw: string): Command | null {
   }
   if (c && Number.isSafeInteger(c.revision) && c.revision >= 0) {
     const fields = Object.keys(c).length;
+    if (c.type === "release" && validRelease(c)) return c;
     if (c.type === "freight" && validFreight(c, fields)) return c;
     if (
       fields === 4 &&
@@ -237,6 +239,7 @@ export function decide(
   if (
     c.type === "vacancies" ||
     c.type === "startShift" ||
+    c.type === "release" ||
     c.type === "finishShift" ||
     state.player?.shift ||
     c.type === "freight" ||
