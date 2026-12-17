@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Day, clock } from "./day.js";
+import { fullness } from "../shared/day.js";
+import { today } from "../shared/street.js";
 import { Portrait } from "./inventory.js";
 import { spawn, type Player } from "../shared/layout.js";
 import { gear } from "../shared/gear.js";
@@ -63,6 +66,7 @@ export function Team({
   const step = d ? phase(d, now) : 0;
   const auto = m?.auto;
   const reason = {
+    window: t("Отдых до следующего выхода", "Resting until next slot"),
     sleep: t("Отдых до следующего дня", "Resting until tomorrow"),
     room: t("Нужна кровать дома", "Bed required"),
     work: t("Поиск оплачиваемой смены", "Seeking paid work"),
@@ -197,8 +201,8 @@ export function Team({
                     (m.spent ?? 0) +
                     " 🪙"
                   : t(
-                      "До 3 рейсов или смен за сутки, даже офлайн. Сначала рейсы, затем цеха, потом лавка. Если смена недоступна, клон ищет ремонт в домашнем квартале. Расходы только в лавке. Обед из холодильника или покупка до 6 монет. Общежитие до 3 монет за смену. Доход поступает автоматически.",
-                      "Up to 3 jobs per game day, even offline. Deliveries, then plants, then shop shifts. If unavailable, look for local repairs. Shop costs only: One meal from home or up to 6 coins at the shop. Lodging up to 3 per shift. Automatic payout.",
+                      "До 3 рейсов или смен за сутки, даже офлайн. Сначала рейсы, затем цеха, потом лавка. Если смена недоступна, клон ищет ремонт дома, затем идёт пешком на смену в соседний квартал. Расходы только в лавке. Обед из холодильника или покупка до 6 монет. Общежитие до 3 монет за смену. Доход поступает автоматически.",
+                      "Up to 3 jobs per game day, even offline. Deliveries, then plants, then shop shifts. If unavailable, look for repairs then walk to another district for work. Shop costs only: One meal from home or up to 6 coins at the shop. Lodging up to 3 per shift. Automatic payout.",
                     )}
               </p>
               <button
@@ -212,6 +216,60 @@ export function Team({
                   : t("Включить авторежим", "Enable auto")}
               </button>
             </section>
+          )}
+          {m && (
+            <Day
+              diary={m.diary}
+              now={now}
+              ru={ru}
+              cash={wallet(p)}
+              rent={quarters(p, now).fee}
+              goal={
+                fullness(m.diary, now) < 45
+                  ? t("Выберу сытный обед", "Prioritising a filling meal")
+                  : m.experience < 2
+                    ? t("Цель — освоить кассу", "Goal · cashier") +
+                      " · " +
+                      m.experience +
+                      "/2"
+                    : t(
+                        "Касса доступна · ищу выгодную работу",
+                        "Cashier trained · prefer better pay",
+                      )
+              }
+              next={
+                auto
+                  ? clock(auto.next) +
+                    " · " +
+                    (auto.reason
+                      ? reason[auto.reason]
+                      : t("Следующее решение", "Next decision"))
+                  : t("Ручное управление", "Manual control")
+              }
+            >
+              <button
+                disabled={busy}
+                aria-pressed={!!m.rhythm}
+                onClick={() =>
+                  send({ type: "team", action: "rhythm", enabled: !m.rhythm })
+                }
+              >
+                {m.rhythm
+                  ? t("✓ По расписанию", "✓ Scheduled")
+                  : t("Быстрый режим", "Quick mode")}{" "}
+                · {t("Сменить", "Change")}
+              </button>
+              <div className="day25-label">
+                {t("Автозадания", "Auto jobs")} ·{" "}
+                {m.daily?.day === today(now) ? m.daily.count : 0}/3
+              </div>
+              <div className="day25-label">
+                {t(
+                  "По расписанию — выходы с 07:00, 12:00 и 17:00. С 22:00 сон. При голоде можно перекусить из холодильника. Быстрый режим — пауза 10 с.",
+                  "Scheduled starts from 07:00, 12:00 and 17:00. Sleep from 22:00. May snack from the fridge when hungry. Quick mode takes 10 s breaks.",
+                )}
+              </div>
+            </Day>
           )}
           {p.teamError && <p role="alert">{errors[p.teamError]}</p>}
           {!m ? (
@@ -311,6 +369,9 @@ export function Team({
           ) : d ? (
             <>
               <h3>
+                {d.walk
+                  ? t("Пешком · ", "Walk · ") + districtName(road, ru) + " · "
+                  : ""}
                 {title(d.job)} · +{d.shift.wage} 🪙
               </h3>
               <div className="team-route">

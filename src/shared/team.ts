@@ -17,6 +17,7 @@ export type Job = (typeof jobs)[number];
 export type TeamCommand = { type: "team" } & (
   | { action: "invite"; name: string; look: number }
   | { action: "lodge"; choice: "pass" | "dorm" | "home" }
+  | { action: "rhythm"; enabled: boolean }
   | { action: "automatic"; enabled: boolean }
   | { action: "train" | "collect" }
   | { action: "assign"; job: Job; food: Food; delay: number; rent: boolean }
@@ -33,6 +34,7 @@ export function validTeam(c: TeamCommand, fields: number) {
       );
     case "lodge":
       return fields === 4 && ["pass", "dorm", "home"].includes(c.choice);
+    case "rhythm":
     case "automatic":
       return fields === 4 && typeof c.enabled === "boolean";
     case "train":
@@ -52,6 +54,7 @@ export function validTeam(c: TeamCommand, fields: number) {
 }
 export type Duty = {
   shift: Shift;
+  walk?: number;
   job: Job;
   food: Food;
   fee: number;
@@ -59,13 +62,24 @@ export type Duty = {
   gate: number;
 };
 export type Member = {
+  diary?: import("./day.js").Diary;
+  rhythm?: boolean;
+  lastStart?: number;
   passUntil?: number;
   preferDorm?: boolean;
   name: string;
   look: number;
   auto?: {
     next: number;
-    reason?: "sleep" | "room" | "work" | "food" | "fund" | "training" | "rest";
+    reason?:
+      | "window"
+      | "sleep"
+      | "room"
+      | "work"
+      | "food"
+      | "fund"
+      | "training"
+      | "rest";
   };
   daily?: { day: number; count: number };
   spent?: number;
@@ -77,15 +91,17 @@ export type Member = {
 };
 export type TeamError =
   "room" | "food" | "fund" | "busy" | "kitchen" | "skill" | "rent";
-export const doneAt = (d: Duty) => d.shift.ends + commute + rest;
+export const doneAt = (d: Duty) =>
+  d.shift.ends + commute + (d.walk ?? 0) + rest;
 export function stages(d: Duty) {
   const { started, ends } = d.shift;
+  const travel = commute + (d.walk ?? 0);
   return [
-    started - commute - lunch,
-    started - commute,
+    started - travel - lunch,
+    started - travel,
     started,
     ends,
-    ends + commute,
+    ends + travel,
     doneAt(d),
   ];
 }

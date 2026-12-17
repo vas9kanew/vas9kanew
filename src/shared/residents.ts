@@ -1,15 +1,18 @@
+import { commuteCost } from "./lodging.js";
+import { quoteTrip } from "./travel.js";
 import type { Look } from "./gear.js";
 import { dayMinutes } from "./life.js";
 import { market, workshop } from "./street.js";
 
 type Point = { x: number; z: number };
 export const activities = {
+  hike: ["Пешком между кварталами", "Walking between districts"],
   bus: ["В автобусе", "On the bus"],
   wait: ["Ждёт автобус", "At the bus stop"],
   buy: ["Покупает продукты", "Shopping"],
   sleep: ["Спит дома", "Sleeping"],
   walk: ["В пути", "Walking"],
-  eat: ["Обедает в лавке", "Eating at the market"],
+  eat: ["Перерыв в лавке", "Market break"],
   rest: ["Отдыхает в сквере", "Resting in the park"],
   sell: ["Работает в лавке", "At the market"],
   craft: ["В мастерской", "At the workshop"],
@@ -125,7 +128,7 @@ type Step = {
 };
 const day = dayMinutes;
 // A timetable contains only decisions and route corners. One real second is a game minute.
-function timetable(profile: Profile, i: number) {
+function timetable(profile: Profile, i: number, walkMinutes = 0) {
   let away = false;
   const lane = -3.55 + i * 0.17;
   const home = { x: -18, z: -4.9 },
@@ -189,6 +192,11 @@ function timetable(profile: Profile, i: number) {
   }
   function ride() {
     go({ x: -12 + ((i % 3) - 1) * 0.6, z: -4.3 });
+    if (walkMinutes) {
+      spend("hike", walkMinutes);
+      away = !away;
+      return;
+    }
     spend("wait", 18 - ((at + profile.start) % 18) + 4);
     at = Math.round(at);
     spend("bus", 15);
@@ -225,6 +233,7 @@ function timetable(profile: Profile, i: number) {
   go(yard);
   spend("stroll", 22);
   go(shop);
+  const supper = at;
   spend("eat", 20);
   go({ x: 9 + (i % 4) * 3, z: 4.1 });
   spend("stroll", 25);
@@ -240,12 +249,21 @@ function timetable(profile: Profile, i: number) {
     energy: 100,
     away,
   });
-  return { steps, start, finish, purchase };
+  return { steps, start, finish, purchase, supper };
 }
-export const routines = people.map(timetable);
+export const routines = people.map((p, i) => timetable(p, i));
+const walks = new Map<number, ReturnType<typeof timetable>>();
+export function routine(home: number, i: number) {
+  const work = workplace(home, i);
+  if (home === work || commuteCost(home, work)) return routines[i];
+  const minutes = quoteTrip(home, work, "walk").seconds;
+  const key = minutes * people.length + i;
+  if (!walks.has(key)) walks.set(key, timetable(people[i], i, minutes));
+  return walks.get(key)!;
+}
 export function residents(road: number, now: number) {
   return locals(road).map((p, i) => {
-    const { steps } = routines[i];
+    const { steps } = routine(road, i);
     const minute = (((now / 1000 - firstMinute(road, i)) % day) + day) % day;
     let a = 0,
       b = steps.length - 1;
@@ -283,7 +301,7 @@ export function residents(road: number, now: number) {
   });
 }
 export const outsideResident = (n: { activity: Activity }) =>
-  n.activity !== "sleep" && n.activity !== "bus";
+  n.activity !== "sleep" && n.activity !== "bus" && n.activity !== "hike";
 export function crowd(road: number, now: number) {
   const prev = road % 3 === 1 ? road + 2 : road - 1;
   const own = residents(road, now).filter((n) => n.road === road);
@@ -311,6 +329,9 @@ export const output = {
   patrol: "berries",
 } as const;
 export type Register = {
+  diary?: import("./day.js").Diary;
+  due?: number;
+  action?: "purchase" | "finish" | "supper";
   rental?: import("./lodging.js").Rental;
   decision?: Omit<import("./demand.js").Decision, "nutrition">;
   supplied?: import("./food.js").Food;

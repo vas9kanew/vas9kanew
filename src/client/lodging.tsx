@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   dayPass,
-  fareFor,
+  commuteCost,
   minimumCash,
   quarters,
   studioPrice,
@@ -112,7 +112,7 @@ export function HousingBoard({
   const row = rows.find((r) => r.room === selected + 1 && r.home === road);
   if (!row) return <p>{t("Обновите список ↻", "Refresh the list ↻")}</p>;
   const r = row.rental,
-    fare = fareFor(road, row.work),
+    fare = commuteCost(road, row.work),
     count = rows.filter((n) => n.rental).length;
   const need = minimumCash(road, row.work),
     name = all[selected].name[ru ? 0 : 1];
@@ -170,7 +170,12 @@ export function HousingBoard({
         <p>
           {fare
             ? t("Проезд туда и обратно за смену", "Round trip per shift")
-            : t("Работа в своём квартале", "Works in this district")}
+            : row.work !== road
+              ? t(
+                  "Иду пешком, чтобы хватило на еду. Для переезда оставлю запас на автобус.",
+                  "Walking to afford food. Keeping a bus fare for the move.",
+                )
+              : t("Работа в своём квартале", "Works in this district")}
         </p>
         <div className="options22">
           <section data-live={!r}>

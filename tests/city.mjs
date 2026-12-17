@@ -35,18 +35,31 @@ try {
   await tap("Пригласить");
   await tap("Включить авторежим");
   await page.locator(".team-route").waitFor();
+  const day = page.locator(".team .day25");
+  await day.locator("button").tap();
+  await day.locator("button[aria-pressed=true]").waitFor();
+  await day.locator("summary").tap();
+  await day.locator(".day25-line").first().waitFor();
+  await day.scrollIntoViewIfNeeded();
+  assert.ok(await day.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await shot("auto");
   await tap("Закрыть команду");
   await page.locator(".tool-toggle").tap();
   await tap("Жизнь квартала");
   await page.locator(".outputs").waitFor();
   await page.locator(".city-roster button").nth(1).tap();
+  await page.locator(".citylife .day25").scrollIntoViewIfNeeded();
   await shot("district");
   await tap("Закрыть квартал");
   await page.reload();
   await page.locator(".vitals").waitFor();
   await open();
-  await page.locator(".team-top").filter({ hasText: /109/ }).waitFor();
+  await day.locator("button[aria-pressed=true]").waitFor();
+  await day.locator("summary").tap();
+  await day
+    .getByText("На руки", { exact: true })
+    .first()
+    .waitFor({ timeout: 120000 });
   await tap("Перейти на ручной режим");
   await page.getByRole("button", { name: "Включить авторежим" }).waitFor();
   await shot("done");

@@ -5,7 +5,7 @@ import {
   firstMinute,
   outsideResident,
   residents,
-  routines,
+  routine,
 } from "../shared/residents.js";
 import { HousingBoard, address } from "./lodging.js";
 import { districtName } from "../shared/travel.js";
@@ -14,6 +14,10 @@ import { Demand } from "./demand.js";
 import { foods, vitaminNames } from "../shared/food.js";
 import type { Player } from "../shared/layout.js";
 import "./citylife.css";
+import { Day, clock } from "./day.js";
+import { fullness } from "../shared/day.js";
+import { commuteCost, studioPrice, minimumCash } from "../shared/lodging.js";
+import { hostel } from "../shared/team.js";
 import { Planner } from "./balance.js";
 
 const time = (v: number) =>
@@ -91,7 +95,7 @@ export function CityLife({
     patrol: t("Двор · доставка", "Yard · delivery"),
   };
   const start = firstMinute(road, index),
-    route = routines[index];
+    route = routine(road, index);
   return (
     <dialog
       className="citylife"
@@ -236,13 +240,12 @@ export function CityLife({
                   <strong>{activities[n.activity][l]}</strong>
                 </div>
                 <div className="meters">
-                  {t("Сытость", "Food")} {n.food}%　{t("Энергия", "Energy")}{" "}
-                  {n.energy}%
+                  {t("Энергия", "Energy")} {n.energy}%
                 </div>
                 <div className="timeline">
                   <div>
                     <b>{time(start)}</b>
-                    {n.work !== road
+                    {commuteCost(road, n.work) > 0
                       ? t("Автобус №1", "Bus 1")
                       : t("Пешком", "Walk")}{" "}
                     → {districtName(n.work, ru)} · {n.work}
@@ -258,6 +261,61 @@ export function CityLife({
                 </div>
                 {stats && (
                   <>
+                    <Day
+                      key={n.room}
+                      diary={stats.diary}
+                      now={now}
+                      ru={ru}
+                      cash={stats.cash}
+                      rent={stats.rental ? studioPrice.total : hostel}
+                      fare={commuteCost(n.home, n.work)}
+                      goal={
+                        stats.action === "supper"
+                          ? t(
+                              "После неудачной покупки проверю лавку у дома",
+                              "Retry the shop near home",
+                            )
+                          : fullness(stats.diary, now) < 45
+                            ? t(
+                                "В приоритете сытная еда",
+                                "Prioritising a filling meal",
+                              )
+                            : stats.unpaid
+                              ? t(
+                                  "Смена без оплаты · берегу деньги на жильё",
+                                  "Unpaid shift · protecting rent money",
+                                )
+                              : stats.rental
+                                ? t(
+                                    "Коплю на продление аренды",
+                                    "Saving for lease renewal",
+                                  )
+                                : stats.cash >= minimumCash(n.home, n.work)
+                                  ? t(
+                                      "После смены проверю свободные студии",
+                                      "Check available studios after work",
+                                    )
+                                  : t("Моя цель — студия", "Goal · studio") +
+                                    " · " +
+                                    stats.cash +
+                                    " / " +
+                                    minimumCash(n.home, n.work) +
+                                    " ●"
+                      }
+                      next={
+                        stats.due
+                          ? stats.due < now
+                            ? t("Обновите отчёт ↻", "Refresh report ↻")
+                            : clock(stats.due) +
+                              " · " +
+                              (stats.action === "finish"
+                                ? t("Расчёт за смену", "Shift settlement")
+                                : stats.action === "supper"
+                                  ? t("Лавка у дома", "Home market")
+                                  : t("Покупка еды", "Buy groceries"))
+                          : "↻"
+                      }
+                    />
                     <div className="outputs">
                       <div>
                         {t("Смен", "Shifts")}

@@ -2,6 +2,8 @@ import type { Player } from "./layout.js";
 import { housing, tariff } from "./housing.js";
 import { studio } from "./houses.js";
 import { hostel } from "./team.js";
+import { roles } from "./work.js";
+import { prices } from "./market.js";
 import { quoteTrip } from "./travel.js";
 
 export const dayPass = hostel * 2;
@@ -9,6 +11,11 @@ export const studioPrice = tariff(studio, false);
 export const foodReserve = 9;
 export const fareFor = (home: number, work: number) =>
   home === work ? 0 : 2 * quoteTrip(home, work, "bus").fare;
+// Keep an emergency return fare in the move-in test even when the regular route is on foot.
+export function commuteCost(home: number, work: number) {
+  const fare = fareFor(home, work);
+  return roles.pack.wage - hostel - fare < prices.oats ? 0 : fare;
+}
 export const minimumCash = (home: number, work: number) =>
   studioPrice.total + foodReserve + fareFor(home, work);
 export type Rental = {

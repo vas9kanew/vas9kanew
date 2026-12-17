@@ -11,6 +11,7 @@ import {
 import { prices, products, supply, type Stock } from "./market.js";
 import { types } from "./freight.js";
 import { recipes } from "./production.js";
+import { budget as spending } from "./day.js";
 import { hostel } from "./team.js";
 
 export const specialty = (road: number) => recipes[types[(road - 1) % 3]].food;
@@ -98,6 +99,8 @@ export function chooseMeal(
   rate: Stock,
   road: number,
   last?: Decision,
+  reserve = hostel,
+  hungry = false,
 ): Decision {
   const nutrition: Nutrition = last
     ? { ...last.nutrition, nutrients: { ...last.nutrition.nutrients } }
@@ -112,7 +115,10 @@ export function chooseMeal(
   const needs = missingVitamins(nutrition);
   const budget = Math.max(
     0,
-    Math.min(cash - hostel, 9 + Math.floor(Math.max(0, cash - 15) / 3)),
+    Math.min(
+      spending(cash, reserve, 0).available,
+      9 + Math.floor(Math.max(0, cash - 15) / 3),
+    ),
   );
   const calories = [550, 650, 440, 330, 600, 360, 320, 180][i];
   const favorite: Food[] = [
@@ -130,7 +136,7 @@ export function chooseMeal(
     return (
       needs.filter((v) => (f.vitamins as Vitamin[]).includes(v)).length * 6 +
       (favorite[i] === id ? 4 : 0) -
-      Math.abs(calories - f.calories) / 130 -
+      Math.abs((hungry ? 650 : calories) - f.calories) / 130 -
       rate[id] * 0.38 -
       (nutrition.recent.includes(id) ? 5 : 0)
     );

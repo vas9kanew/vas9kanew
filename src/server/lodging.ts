@@ -1,3 +1,4 @@
+import { record, type Diary } from "../shared/day.js";
 import { retailReport } from "./retail.js";
 import type { PoolClient } from "pg";
 import { slot } from "../shared/estate.js";
@@ -13,7 +14,7 @@ type Tenant = {
   resident: number;
   home: number;
   work: number;
-  member: { cash: number; spent?: number; rental?: Rental };
+  member: { diary?: Diary; cash: number; spent?: number; rental?: Rental };
 };
 
 // Caller holds city_clones FOR UPDATE. Site ids are locked in ascending
@@ -84,12 +85,18 @@ export async function renew(db: PoolClient, row: Tenant, now: number) {
   ).rows[0];
   if (site?.listed && m.cash >= minimumCash(row.home, row.work)) {
     await bill(db, row, { ...r, until: now + term }, now);
+    m.diary = record(m.diary, {
+      at: now,
+      kind: "renew",
+      delta: -studioPrice.total,
+    });
   } else {
     await db.query("DELETE FROM leases WHERE tenant=$1 AND site=$2", [
       -row.resident,
       r.site,
     ]);
     delete m.rental;
+    m.diary = record(m.diary, { at: now, kind: "dorm", delta: 0 });
   }
   await save(db, row);
 }
@@ -115,7 +122,14 @@ export async function recommend(
   const retail = await retailReport(db, road, now);
   if (!row) return { retail, outcome: "full" as const };
   const outcome = await rentStudio(db, row, now);
-  if (outcome === "moved") await save(db, row);
+  if (outcome === "moved") {
+    row.member.diary = record(row.member.diary, {
+      at: now,
+      kind: "home",
+      delta: -studioPrice.total,
+    });
+    await save(db, row);
+  }
   return { retail, outcome };
 }
 

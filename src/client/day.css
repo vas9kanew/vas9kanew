@@ -1,0 +1,106 @@
+.day25 {
+  margin: 12px 0;
+  padding: 13px;
+  border-radius: 16px;
+  background: #fffaed;
+  border: 1px solid #e8d6b6;
+  color: #483727;
+  font: 13px/1.4 system-ui;
+  overflow-wrap: anywhere;
+}
+.day25-head,
+.day25-money,
+.day25-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.day25-head strong {
+  font:
+    bold 19px Georgia,
+    serif;
+  color: #184e43;
+}
+.day25-head span {
+  background: #20574c;
+  color: #fff4d3;
+  border-radius: 10px;
+  padding: 3px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.day25-priority {
+  margin: 8px 0;
+  font-weight: 650;
+}
+.day25-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #ebdcc4;
+}
+.day25-track i {
+  display: block;
+  height: 100%;
+}
+.day25-label {
+  color: #705137;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.day25-money {
+  margin-top: 10px;
+  background: #f5e8cf;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 11px;
+  padding: 8px 2px;
+}
+.day25-money div {
+  flex: 1;
+}
+.day25-money strong {
+  display: block;
+  font-size: 15px;
+}
+.day25-next {
+  margin-top: 9px;
+  background: #dfeddf;
+  padding: 8px;
+  border-radius: 9px;
+  color: #164e42;
+  font-weight: 650;
+}
+.day25 summary {
+  cursor: pointer;
+  padding: 12px 0 3px;
+  font-weight: 700;
+  color: #724123;
+}
+.day25-line {
+  border-top: 1px solid #e6d5bb;
+  padding: 7px 0;
+  font-size: 12px;
+}
+.day25-line span:nth-child(2) {
+  flex: 1;
+}
+.day25-line span:first-child {
+  max-width: 55px;
+  font-variant-numeric: tabular-nums;
+  color: #775642;
+}
+.team .day25 button {
+  margin-top: 10px;
+  font-size: 12px;
+  padding: 9px;
+  width: 100%;
+  border-radius: 11px;
+  white-space: normal;
+  background: #f2ddaf;
+  color: #4d3623;
+}
+.team .day25 button[aria-pressed="true"] {
+  background: #226155;
+  color: #fff8e6;
+}

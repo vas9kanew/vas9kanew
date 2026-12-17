@@ -19,7 +19,7 @@ import { kitchen } from "./kitchen.js";
 import { finishBatch } from "./production.js";
 import { arrive } from "./delivery.js";
 import { freight } from "./freight.js";
-import { automatic } from "./autonomy.js";
+import { automatic, remember } from "./autonomy.js";
 import { recommend, vacancies } from "./lodging.js";
 import { cityStep, settleBlock, report } from "./citizens.js";
 import { retailReport } from "./retail.js";
@@ -313,6 +313,7 @@ export function storage(connectionString: string) {
                   ? await finishBatch(db, row.player, now)
                   : await automatic(db, row, now);
           if (!player) return;
+          remember(row.player!, player, now);
           const revision = row.revision + 1;
           await db.query(
             "UPDATE rooms SET revision=$2,player=$3 WHERE owner_hash=$1",
@@ -478,6 +479,12 @@ export function storage(connectionString: string) {
           }
         }
         if (!event) return { state, event };
+        if (
+          event.type === "playerChanged" &&
+          state.player &&
+          (c.type === "team" || c.type === "freight" || c.type === "repair")
+        )
+          remember(state.player, event.player, Date.now());
         if (event.type === "playerChanged" && c.type !== "freight")
           delete event.player.depot;
         if (

@@ -1,3 +1,4 @@
+import { homeRoad, quoteTrip } from "../shared/travel.js";
 import type { PoolClient } from "pg";
 import type { State } from "../shared/world.js";
 import {
@@ -25,6 +26,7 @@ export async function team(
   c: TeamCommand & { revision: number },
   now = Date.now(),
   internal = false,
+  destination?: number,
 ) {
   const p = state.player;
   if (
@@ -78,6 +80,17 @@ export async function team(
     }
     return event;
   }
+  if (c.action === "rhythm") {
+    if (!!member.rhythm === c.enabled) return null;
+    const auto = member.auto;
+    const idle = auto && (auto.reason === "window" || auto.reason === "sleep");
+    player.member = {
+      ...member,
+      rhythm: c.enabled,
+      auto: idle ? { next: now } : auto,
+    };
+    return event;
+  }
   if (c.action === "automatic") {
     if (c.enabled === !!member.auto) return null;
     const trainedAt = member.trainedAt ?? now + tuitionTime;
@@ -127,11 +140,20 @@ export async function team(
   if (!!fee !== c.rent || wallet(p) < fee) return fail("rent");
   const food = pantry(p);
   if (food[c.food] < 1) return fail("food");
-  const started = now + c.delay * 1000 + lunch + commute;
+  const walk =
+    internal && destination !== undefined
+      ? quoteTrip(homeRoad(p), destination, "walk").seconds * 1000
+      : 0;
+  const started = now + c.delay * 1000 + lunch + commute + walk;
   // Always dispatch from home even if the owner is visiting a different street.
   const home = {
     ...state,
-    player: { ...p, visiting: undefined, shift: undefined, until: 0 },
+    player: {
+      ...p,
+      visiting: walk ? destination : undefined,
+      shift: undefined,
+      until: 0,
+    },
   };
   const result =
     c.job === "pack" || c.job === "till"
@@ -161,7 +183,15 @@ export async function team(
   player.coins = wallet(p) - fee;
   player.member = {
     ...member,
-    duty: { shift, job: c.job, food: c.food, fee, room, gate: gate(p) },
+    duty: {
+      shift,
+      job: c.job,
+      food: c.food,
+      fee,
+      room,
+      gate: walk ? 0 : gate(p),
+      walk: walk || undefined,
+    },
   };
   if (!internal) {
     delete player.counter;

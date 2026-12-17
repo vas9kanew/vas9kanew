@@ -179,8 +179,7 @@ export function Landing({
                           {100 + n.room}
                         </small>
                         <small>
-                          {t("Сытость ", "Food ")}
-                          {n.food}% · {t("Энергия ", "Energy ")}
+                          {t("Энергия ", "Energy ")}
                           {n.energy}%
                         </small>
                       </button>

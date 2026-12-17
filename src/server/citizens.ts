@@ -1,12 +1,13 @@
 import type { PoolClient } from "pg";
 import { rentStudio, renew } from "./lodging.js";
-import { fareFor, type Rental } from "../shared/lodging.js";
+import { record, fullness } from "../shared/day.js";
+import { studioPrice, commuteCost, type Rental } from "../shared/lodging.js";
 import { marketRow } from "./stock.js";
 import {
   people,
   output,
   locals,
-  routines,
+  routine,
   firstMinute,
   workplace,
 } from "../shared/residents.js";
@@ -36,7 +37,7 @@ type Event = "finish" | "purchase";
 export function nextEvent(home: number, i: number, after: number) {
   const choices = (["finish", "purchase"] as Event[]).map((action) => {
     const offset = Math.round(
-      (firstMinute(home, i) + routines[i][action]) * 1000,
+      (firstMinute(home, i) + routine(home, i)[action]) * 1000,
     );
     const due = offset + (Math.floor((after - offset) / day) + 1) * day;
     return { action, due };
@@ -105,11 +106,15 @@ export async function cityStep(db: PoolClient, now: number) {
     );
     return true;
   }
-  const market = await marketRow(db, work, now);
+  const supper = row.action === "supper";
+  const shop = supper ? home : work;
+  const market = await marketRow(db, shop, now);
   const stock: Stock = market.stock;
   if (row.action === "finish") {
+    const before = m.cash,
+      movedFromDorm = !m.rental;
     const pay = roles.pack.wage,
-      fare = fareFor(home, work);
+      fare = commuteCost(home, work);
     // Keep the old dorm subsidy: 3 coins go back to the municipal fund.
     // Apartment rent goes to the landlord instead.
     if (market.fund >= pay && !m.rental) {
@@ -138,6 +143,19 @@ export async function cityStep(db: PoolClient, now: number) {
       m.units += 2;
       m.supplied = product;
     }
+    m.diary = record(m.diary, {
+      at: now,
+      kind: m.unpaid ? "unpaid" : "wage",
+      delta:
+        m.cash - before + (movedFromDorm && m.rental ? studioPrice.total : 0),
+      road: work,
+    });
+    if (movedFromDorm && m.rental)
+      m.diary = record(m.diary, {
+        at: now,
+        kind: "home",
+        delta: -studioPrice.total,
+      });
   } else {
     const offer = pricing(market);
     const decision = chooseMeal(
@@ -146,20 +164,33 @@ export async function cityStep(db: PoolClient, now: number) {
       market.day,
       stock,
       offer.rates,
-      work,
+      shop,
       m.decision,
+      (m.rental ? studioPrice.total : hostel) + commuteCost(home, work),
+      fullness(m.diary, now) < 45,
     );
     const { meal: food, wanted } = decision;
     m.decision = decision;
     m.meal = food;
     const paid = await checkout(
       db,
-      work,
+      shop,
       stock,
       offer,
       "residents",
       food ? [food] : [],
       food !== wanted ? wanted : undefined,
+    );
+    m.diary = record(
+      m.diary,
+      {
+        at: now,
+        kind: food ? "meal" : wanted ? "empty" : "save",
+        delta: -paid,
+        food,
+        road: shop,
+      },
+      decision.calories,
     );
     if (food) {
       m.cash -= paid;
@@ -168,7 +199,15 @@ export async function cityStep(db: PoolClient, now: number) {
     }
   }
   // Skip missed cycles across downtime rather than replaying days of sales on fresh stock.
-  const next = nextEvent(home, i, Number(row.due));
+  const due = Number(row.due);
+  const retry =
+    due +
+    Math.round(routine(home, i).supper * 1000) -
+    Math.round(routine(home, i).purchase * 1000);
+  const next =
+    row.action === "purchase" && !m.meal && retry > now
+      ? { action: "supper", due: retry }
+      : nextEvent(home, i, due);
   await db.query(
     "UPDATE city_clones SET member=$3,action=$4,due=$5,rent_due=$6 WHERE home=$1 AND room=$2",
     [home, room, m, next.action, next.due, m.rental?.until ?? null],
@@ -178,7 +217,7 @@ export async function cityStep(db: PoolClient, now: number) {
 export async function report(db: PoolClient, road: number) {
   return (
     await db.query(
-      `SELECT home,room,work,member->'rental' AS rental,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
+      `SELECT home,room,work,action,due::float8 AS due,member->'diary' AS diary,member->'rental' AS rental,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
       [road],
     )
   ).rows;
