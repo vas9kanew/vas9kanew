@@ -77,6 +77,75 @@ export async function startBatch(
     )
   ).rows[0];
   if (!stock) return;
+  const production = await openMachine(
+    db,
+    stock,
+    now,
+    clone ? -p.unit : p.unit,
+    clone,
+  );
+  if (!production) return;
+  const end = production.end;
+  const player = { ...p, production };
+  if (auto && m?.auto) {
+    const day = today(now);
+    player.member = {
+      ...m,
+      auto: { next: end },
+      daily: { day, count: 1 + (m.daily?.day === day ? m.daily.count : 0) },
+    };
+    if (p.depot)
+      player.depot = {
+        ...p.depot,
+        notice: undefined,
+        plants: await plants(db, p.depot.hub),
+      };
+  }
+  return player;
+}
+export async function finishBatch(
+  db: PoolClient,
+  p: Player,
+  now: number,
+): Promise<Player> {
+  const run = p.production!;
+  const row = await closeMachine(
+    db,
+    run.id,
+    run.clone ? -p.unit! : p.unit!,
+    now,
+  );
+  const player = {
+    ...p,
+    coins: wallet(p) + row.wage,
+    production: undefined,
+    productionReceipt: run,
+  };
+  if (run.clone && p.member) {
+    const m = p.member;
+    player.member = {
+      ...m,
+      earned: m.earned + row.wage,
+      auto: m.auto ? { next: now + 10000, reason: "rest" } : undefined,
+    };
+  }
+  if (p.depot)
+    player.depot = {
+      ...p.depot,
+      notice: undefined,
+      plants: await plants(db, p.depot.hub),
+    };
+  return player;
+}
+
+export async function openMachine(
+  db: PoolClient,
+  stock: { road: number; goods: Goods; qty: number; raw_cost: string },
+  now: number,
+  worker: number,
+  clone: boolean,
+  citizen?: number,
+) {
   const road: number = stock.road,
     kind: Goods = stock.goods,
     spec = recipes[kind],
@@ -105,17 +174,18 @@ export async function startBatch(
   if (!result.rowCount) throw Error("Missing plant input");
   const id = (
     await db.query(
-      "INSERT INTO plant_batches(road,goods,worker,food,qty,wage,started,ends,raw_cost) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
+      "INSERT INTO plant_batches(road,goods,worker,food,qty,wage,started,ends,raw_cost,citizen) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
       [
         road,
         kind,
-        clone ? -p.unit : p.unit,
+        worker,
         spec.food,
         spec.qty,
         spec.wage,
         now,
         end,
         rawCost,
+        citizen,
       ],
     )
   ).rows[0].id;
@@ -130,62 +200,29 @@ export async function startBatch(
     qty: spec.qty,
     wage: spec.wage,
   };
-  const player = { ...p, production };
-  if (auto && m?.auto) {
-    const day = today(now);
-    player.member = {
-      ...m,
-      auto: { next: end },
-      daily: { day, count: 1 + (m.daily?.day === day ? m.daily.count : 0) },
-    };
-    if (p.depot)
-      player.depot = {
-        ...p.depot,
-        notice: undefined,
-        plants: await plants(db, p.depot.hub),
-      };
-  }
-  return player;
+  return production;
 }
-export async function finishBatch(
+
+export async function closeMachine(
   db: PoolClient,
-  p: Player,
+  id: number,
+  worker: number,
   now: number,
-): Promise<Player> {
-  const run = p.production!;
+  citizen?: number,
+) {
   const row = (
     await db.query(
-      "UPDATE plant_batches SET finished=$3 WHERE id=$1 AND worker=$2 AND ends<=$3 AND finished IS NULL RETURNING road,food,qty,wage,raw_cost",
-      [run.id, run.clone ? -p.unit! : p.unit, now],
+      "UPDATE plant_batches SET finished=$3 WHERE id=$1 AND worker=$2 AND ends<=$3 AND citizen IS NOT DISTINCT FROM $4::int AND finished IS NULL RETURNING road,food,qty,wage,raw_cost",
+      [id, worker, now, citizen],
     )
   ).rows[0];
   if (!row) throw Error("Plant payroll mismatch");
   const stock = await shelves(db, row.road, now);
-  stock[run.food] += row.qty;
+  stock[row.food as Production["food"]] += row.qty;
   await db.query("UPDATE markets SET stock=$2,basis=basis+$3 WHERE road=$1", [
     row.road,
     stock,
     Number(row.raw_cost) + row.wage * 100,
   ]);
-  const player = {
-    ...p,
-    coins: wallet(p) + row.wage,
-    production: undefined,
-    productionReceipt: run,
-  };
-  if (run.clone && p.member) {
-    const m = p.member;
-    player.member = {
-      ...m,
-      earned: m.earned + row.wage,
-      auto: m.auto ? { next: now + 10000, reason: "rest" } : undefined,
-    };
-  }
-  if (p.depot)
-    player.depot = {
-      ...p.depot,
-      notice: undefined,
-      plants: await plants(db, p.depot.hub),
-    };
-  return player;
+  return row;
 }

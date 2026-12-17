@@ -1024,7 +1024,7 @@ function App({
         >
           <Icon name="close" />
         </button>
-        <small>First Light · 0.0.26</small>
+        <small>First Light · 0.0.27</small>
         <h2>{t.settings}</h2>
         <label>
           {t.language}

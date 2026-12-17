@@ -10,6 +10,8 @@ import { foods } from "../shared/food.js";
 import "./day.css";
 
 const labels: Record<Note["kind"], string[]> = {
+  accepted: ["Беру подработку", "Taking a side job"],
+  extra: ["Оплата подработки", "Side job paid"],
   covered: ["Подмена оплачена", "Cover paid"],
   cover: ["Выхожу на замену", "Cover accepted"],
   cancel: ["Отмена до начала", "Cancelled before start"],
@@ -36,6 +38,9 @@ const labels: Record<Note["kind"], string[]> = {
   fund: ["Не хватает монет", "Short on cash"],
   rest: ["Перерыв", "Break"],
 };
+export function NoteLabel({ kind, ru }: { kind: Note["kind"]; ru: boolean }) {
+  return <>{labels[kind][ru ? 0 : 1]}</>;
+}
 export const clock = (at: number) =>
   [Math.floor(at / 60000) % 24, Math.floor(at / 1000) % 60]
     .map((x) => String(x).padStart(2, "0"))

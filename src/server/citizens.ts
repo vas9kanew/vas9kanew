@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { rentStudio, renew } from "./lodging.js";
+import { finishExtra } from "./sidejob.js";
 import { record, fullness } from "../shared/day.js";
 import { studioPrice, commuteCost, type Rental } from "../shared/lodging.js";
 import { marketRow } from "./stock.js";
@@ -102,6 +103,7 @@ export async function cityStep(db: PoolClient, now: number) {
     return true;
   }
   const due = Number(row.due);
+  if (row.action === "extra") return finishExtra(db, row, now);
   if (row.action === "cover") {
     const job = m.relief;
     if (!job || job.end !== due) throw Error("Missing relief contract");
@@ -275,7 +277,7 @@ export async function cityStep(db: PoolClient, now: number) {
 export async function report(db: PoolClient, road: number) {
   return (
     await db.query(
-      `SELECT home,room,work,action,due::float8 AS due,member->'reserved' AS reserved,member->'covers' AS covers,member->'relief' AS relief,member->'diary' AS diary,member->'rental' AS rental,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
+      `SELECT home,room,work,action,due::float8 AS due,member->'assignment' AS assignment,member->'reserved' AS reserved,member->'covers' AS covers,member->'relief' AS relief,member->'diary' AS diary,member->'rental' AS rental,(member->'decision')-'nutrition' AS decision,member->'supplied' AS supplied,member->'cash' AS cash,member->'experience' AS shifts,member->'units' AS units,member->'purchases' AS purchases,member->'meal' AS meal,member->'unpaid' AS unpaid FROM city_clones WHERE home=$1 ORDER BY room`,
       [road],
     )
   ).rows;

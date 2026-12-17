@@ -32,6 +32,14 @@ export type Daily = {
 };
 export type Ledger = Daily & { previous?: Daily };
 export type Retail = {
+  local?: {
+    goods: import("./freight.js").Goods;
+    raw: number;
+    repairs: number;
+    fund: number;
+    staffed: boolean;
+    running: boolean;
+  };
   road: number;
   stock: Stock;
   rates: Stock;

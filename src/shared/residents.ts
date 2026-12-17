@@ -334,7 +334,8 @@ export type Register = {
   reserved?: number;
   relief?: import("./relief.js").Relief;
   covers?: number;
-  action?: "start" | "cover" | "purchase" | "finish" | "supper";
+  assignment?: import("./sidejob.js").Assignment;
+  action?: "extra" | "start" | "cover" | "purchase" | "finish" | "supper";
   rental?: import("./lodging.js").Rental;
   decision?: Omit<import("./demand.js").Decision, "nutrition">;
   supplied?: import("./food.js").Food;

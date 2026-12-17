@@ -1,3 +1,4 @@
+import { types } from "../shared/freight.js";
 import type { PoolClient } from "pg";
 import {
   currentDay,
@@ -21,7 +22,24 @@ export async function retailReport(
 ): Promise<Retail> {
   const row = await marketRow(db, road, now, true);
   const { ledger, rates } = pricing(row);
-  return { road, stock: row.stock, ledger, rates };
+  const goods = types[(road - 1) % 3];
+  const data = (
+    await db.query(
+      `SELECT
+ coalesce((SELECT qty FROM plant_stock WHERE road=$1 AND goods=$2),0) AS raw,
+ EXISTS(SELECT FROM plant_batches WHERE road=$1 AND finished IS NULL) AS running,
+ (SELECT count(*)::int FROM housing_payments WHERE service_road=$1 AND mechanic IS NULL) AS repairs,
+ coalesce(staffed_day=$3,false) AS staffed FROM markets WHERE road=$1`,
+      [road, goods, row.day],
+    )
+  ).rows[0];
+  return {
+    road,
+    stock: row.stock,
+    ledger,
+    rates,
+    local: { ...data, goods, fund: row.fund },
+  };
 }
 // All writers hold the market row lock until the owner transaction commits.
 export async function checkout(

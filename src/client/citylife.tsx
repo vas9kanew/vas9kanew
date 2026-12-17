@@ -1,3 +1,4 @@
+import { Chronicle, titleFor, reasonFor } from "./chronicle.js";
 import React, { useEffect, useRef, useState } from "react";
 import {
   activities,
@@ -80,7 +81,11 @@ export function CityLife({
     stats = report.citizens?.find((c) => c.room === n.room && c.home === road);
   const roster = report.citizens?.filter((c) => c.home === road) ?? [];
   const locked = roster.reduce(
-    (sum, r) => sum + (r.reserved ?? 0) + (r.relief?.wage ?? 0),
+    (sum, r) =>
+      sum +
+      (r.reserved ?? 0) +
+      (r.relief?.wage ?? 0) +
+      (r.assignment?.wage ?? 0),
     0,
   );
   const street = crowd(road, now).filter(outsideResident);
@@ -229,8 +234,12 @@ export function CityLife({
                   <div>
                     {t("На смене", "On shift")}
                     <b>
-                      {roster.filter((r) => r.reserved || r.relief).length} /{" "}
-                      {roster.length}
+                      {
+                        roster.filter(
+                          (r) => r.reserved || r.relief || r.assignment,
+                        ).length
+                      }{" "}
+                      / {roster.length}
                     </b>
                   </div>
                   <div>
@@ -242,6 +251,22 @@ export function CityLife({
                     <b>{roster.reduce((v, r) => v + (r.covers ?? 0), 0)}</b>
                   </div>
                 </div>
+              )}
+              {roster.length > 0 && (
+                <Chronicle
+                  retail={report.retail}
+                  roster={roster}
+                  now={now}
+                  ru={ru}
+                  choose={(i) => {
+                    select(i);
+                    requestAnimationFrame(() =>
+                      ref.current
+                        ?.querySelector(".city-roster")
+                        ?.scrollIntoView({ block: "start" }),
+                    );
+                  }}
+                />
               )}
               <b>{t("Жители квартала", "Local residents")}</b>
               <div className="city-roster">
@@ -262,12 +287,14 @@ export function CityLife({
                     <h2>{n.name[l]}</h2>
                   </div>
                   <strong>
-                    {stats?.relief
-                      ? t("На подмене", "Covering")
-                      : stats?.unpaid &&
-                          ["sell", "craft", "patrol"].includes(n.activity)
-                        ? t("Нет смены", "No shift")
-                        : activities[n.activity][l]}
+                    {stats?.assignment
+                      ? titleFor(stats.assignment.trade, ru)
+                      : stats?.relief
+                        ? t("На подмене", "Covering")
+                        : stats?.unpaid &&
+                            ["sell", "craft", "patrol"].includes(n.activity)
+                          ? t("Нет смены", "No shift")
+                          : activities[n.activity][l]}
                   </strong>
                 </div>
                 <div className="meters">
@@ -276,29 +303,40 @@ export function CityLife({
                 {stats && (
                   <div
                     className="contract26"
-                    data-idle={!!stats.unpaid && !stats.relief}
+                    data-idle={
+                      !!stats.unpaid && !stats.relief && !stats.assignment
+                    }
                   >
-                    {stats.relief
-                      ? t("Подмена до ", "Cover until ") +
-                        clock(stats.relief.end) +
+                    {stats.assignment
+                      ? t("До ", "Until ") +
+                        clock(stats.assignment.end) +
                         " · +" +
-                        stats.relief.wage +
+                        stats.assignment.wage +
                         " ●"
-                      : stats.reserved
-                        ? t("На зарплату отложено ", "Pay reserved · ") +
-                          stats.reserved +
+                      : stats.relief
+                        ? t("Подмена до ", "Cover until ") +
+                          clock(stats.relief.end) +
+                          " · +" +
+                          stats.relief.wage +
                           " ●"
-                        : stats.unpaid
-                          ? t(
-                              "Смену не открыли · не хватает денег",
-                              "Shift not funded",
-                            )
-                          : stats.action === "start"
-                            ? t("Проверка бюджета в ", "Budget check at ") +
-                              clock(stats.due!)
-                            : stats.action === "finish"
-                              ? t("Смена по прежним условиям", "Existing shift")
-                              : t("Смена закрыта", "Off duty")}
+                        : stats.reserved
+                          ? t("На зарплату отложено ", "Pay reserved · ") +
+                            stats.reserved +
+                            " ●"
+                          : stats.unpaid
+                            ? t(
+                                "Смену не открыли · не хватает денег",
+                                "Shift not funded",
+                              )
+                            : stats.action === "start"
+                              ? t("Проверка бюджета в ", "Budget check at ") +
+                                clock(stats.due!)
+                              : stats.action === "finish"
+                                ? t(
+                                    "Смена по прежним условиям",
+                                    "Existing shift",
+                                  )
+                                : t("Смена закрыта", "Off duty")}
                     {!!stats.covers && (
                       <div>
                         {t("Завершено подмен", "Covers completed")} ·{" "}
@@ -335,37 +373,39 @@ export function CityLife({
                       rent={stats.rental ? studioPrice.total : hostel}
                       fare={commuteCost(n.home, n.work)}
                       goal={
-                        stats.action === "supper"
-                          ? t(
-                              "После неудачной покупки проверю лавку у дома",
-                              "Retry the shop near home",
-                            )
-                          : fullness(stats.diary, now) < 45
+                        stats.assignment
+                          ? reasonFor(stats.assignment.trade, ru)
+                          : stats.action === "supper"
                             ? t(
-                                "В приоритете сытная еда",
-                                "Prioritising a filling meal",
+                                "После неудачной покупки проверю лавку у дома",
+                                "Retry the shop near home",
                               )
-                            : stats.unpaid
+                            : fullness(stats.diary, now) < 45
                               ? t(
-                                  "Нет смены · берегу деньги на жильё",
-                                  "Shift unavailable · protecting rent money",
+                                  "В приоритете сытная еда",
+                                  "Prioritising a filling meal",
                                 )
-                              : stats.rental
+                              : stats.unpaid
                                 ? t(
-                                    "Коплю на продление аренды",
-                                    "Saving for lease renewal",
+                                    "Нет смены · берегу деньги на жильё",
+                                    "Shift unavailable · protecting rent money",
                                   )
-                                : stats.cash >= minimumCash(n.home, n.work)
+                                : stats.rental
                                   ? t(
-                                      "После смены проверю свободные студии",
-                                      "Check available studios after work",
+                                      "Коплю на продление аренды",
+                                      "Saving for lease renewal",
                                     )
-                                  : t("Моя цель — студия", "Goal · studio") +
-                                    " · " +
-                                    stats.cash +
-                                    " / " +
-                                    minimumCash(n.home, n.work) +
-                                    " ●"
+                                  : stats.cash >= minimumCash(n.home, n.work)
+                                    ? t(
+                                        "После смены проверю свободные студии",
+                                        "Check available studios after work",
+                                      )
+                                    : t("Моя цель — студия", "Goal · studio") +
+                                      " · " +
+                                      stats.cash +
+                                      " / " +
+                                      minimumCash(n.home, n.work) +
+                                      " ●"
                       }
                       next={
                         stats.due
@@ -373,15 +413,17 @@ export function CityLife({
                             ? t("Обновите отчёт ↻", "Refresh report ↻")
                             : clock(stats.due) +
                               " · " +
-                              (stats.action === "cover"
-                                ? t("Оплата подмены", "Cover pay")
-                                : stats.action === "start"
-                                  ? t("Начало смены", "Shift starts")
-                                  : stats.action === "finish"
-                                    ? t("Расчёт за смену", "Shift settlement")
-                                    : stats.action === "supper"
-                                      ? t("Лавка у дома", "Home market")
-                                      : t("Покупка еды", "Buy groceries"))
+                              (stats.assignment
+                                ? t("Расчёт за подработку", "Side job payment")
+                                : stats.action === "cover"
+                                  ? t("Оплата подмены", "Cover pay")
+                                  : stats.action === "start"
+                                    ? t("Начало смены", "Shift starts")
+                                    : stats.action === "finish"
+                                      ? t("Расчёт за смену", "Shift settlement")
+                                      : stats.action === "supper"
+                                        ? t("Лавка у дома", "Home market")
+                                        : t("Покупка еды", "Buy groceries"))
                           : "↻"
                       }
                     />

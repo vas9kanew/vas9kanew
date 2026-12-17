@@ -1,0 +1,91 @@
+.chronicle {
+  background: #fffcf3;
+  border: 1px solid #e5cfaa;
+  border-radius: 15px;
+  margin: -4px 0 14px;
+  padding: 0 11px;
+  color: #493426;
+  font-size: 13px;
+}
+.chronicle summary {
+  cursor: pointer;
+  line-height: 42px;
+  font-weight: 700;
+  color: #18584d;
+}
+.chronicle summary span {
+  float: right;
+  font-size: 11px;
+  font-weight: 500;
+  color: #775639;
+}
+.filter27 {
+  display: flex;
+  gap: 3px;
+  border-radius: 11px;
+  background: #f5ebd7;
+  padding: 3px;
+  margin-bottom: 5px;
+}
+.citylife .filter27 button {
+  flex: 1;
+  width: auto;
+  font: 600 11px system-ui;
+  color: #6a503a;
+  background: transparent;
+  height: 36px;
+  border-radius: 9px;
+}
+.citylife .filter27 [aria-pressed="true"] {
+  background: #216658;
+  color: #fff;
+}
+.citylife .log27 button {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: 36px 1fr auto;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  min-height: 43px;
+  border-radius: 0;
+  border-bottom: 1px solid #efe3ca;
+  font: 12px/1.45 system-ui;
+  color: inherit;
+  text-align: left;
+  padding: 11px 0;
+  white-space: normal;
+  background: transparent;
+}
+.log27 time {
+  font-size: 11px;
+  color: #865b39;
+}
+.log27 strong {
+  color: #116855;
+}
+.log27 strong[data-cost="true"] {
+  color: #a04e2d;
+}
+.chronicle .hint27 {
+  display: block;
+  font: 11px/1.4 system-ui;
+  letter-spacing: 0;
+  color: #775639;
+}
+.chronicle > .hint27 {
+  padding: 10px 0;
+}
+
+.needs27 {
+  border-radius: 12px;
+  background: #dfefe1;
+  color: #1b5047;
+  padding: 10px 12px;
+  font: 12px/1.55 system-ui;
+  margin: 8px 0;
+}
+.needs27 b {
+  display: block;
+  margin-bottom: 3px;
+}

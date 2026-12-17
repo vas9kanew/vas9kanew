@@ -67,15 +67,7 @@ export async function work(
     free: { pack: roles.pack.slots, till: roles.till.slots },
   };
   const started = crewStart ?? arrival ?? now;
-  const active = await db.query(
-    "SELECT role,started_at,ends_at FROM shifts WHERE road=$1 AND (released_at IS NULL OR relief IS NOT NULL) AND ends_at>$2 AND started_at < $2::bigint + CASE WHEN role='pack' THEN $3::int ELSE $4::int END AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
-    [road, started, roles.pack.seconds * 1000, roles.till.seconds * 1000],
-  );
-  const bookings = active.rows.map((r) => ({
-    role: r.role,
-    start: Number(r.started_at),
-    end: Number(r.ends_at),
-  }));
+  const bookings = await retailBookings(db, road, started);
   for (const role of ["pack", "till"] as const)
     board.free[role] = openings(bookings, role, started);
   player.board = board;
@@ -130,4 +122,21 @@ export async function work(
     delete player.quote;
   }
   return event;
+}
+
+export async function retailBookings(
+  db: PoolClient,
+  road: number,
+  started: number,
+) {
+  const active = await db.query(
+    "SELECT role,started_at,ends_at FROM shifts WHERE road=$1 AND (released_at IS NULL OR relief IS NOT NULL) AND ends_at>$2 AND started_at < $2::bigint + CASE WHEN role='pack' THEN $3::int ELSE $4::int END AND NOT EXISTS (SELECT 1 FROM batches WHERE shift=shifts.id)",
+    [road, started, roles.pack.seconds * 1000, roles.till.seconds * 1000],
+  );
+  const bookings = active.rows.map((r) => ({
+    role: r.role,
+    start: Number(r.started_at),
+    end: Number(r.ends_at),
+  }));
+  return bookings;
 }

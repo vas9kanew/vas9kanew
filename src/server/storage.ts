@@ -10,6 +10,7 @@ import { room, decide, type State, type Command } from "../shared/world.js";
 import { manage } from "./estate.js";
 import { roadNumber, gate } from "../shared/street.js";
 import { trade } from "./market.js";
+import { dispatchSchema, allocate } from "./sidejob.js";
 import { work } from "./work.js";
 import { initialFund } from "../shared/work.js";
 import { blockPlan } from "../shared/houses.js";
@@ -104,6 +105,7 @@ const migrations = [
   UPDATE city_clones SET action='start',due=due-(ARRAY[405078,412992,417748,413819,406713,407127,415060,418876])[room]
    - CASE WHEN home%3=0 AND room IN (2,4,7) THEN 1 ELSE 0 END
   WHERE action='finish' AND room BETWEEN 1 AND 8;`,
+  dispatchSchema,
 ];
 export function storage(connectionString: string) {
   const pool = new Pool({
@@ -300,6 +302,7 @@ export function storage(connectionString: string) {
         )
       ).rows[0];
     },
+    allocate: (now = Date.now()) => transaction((db) => allocate(db, now)),
     review: (now = Date.now()) => transaction((db) => review(db, now)),
     async advance(now = Date.now()) {
       const changed: { owner: string; state: State }[] = [];

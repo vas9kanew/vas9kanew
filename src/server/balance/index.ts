@@ -157,7 +157,7 @@ export async function balanceReport(
   ).rows[0];
   const shifts = (
     await db.query(
-      "SELECT road,role,started_at::float8 AS start,ends_at::float8 AS end FROM shifts s WHERE road BETWEEN $1 AND $2 AND ends_at>$3 AND NOT EXISTS(SELECT 1 FROM batches WHERE shift=s.id)",
+      "SELECT road,role,started_at::float8 AS start,ends_at::float8 AS end FROM shifts s WHERE road BETWEEN $1 AND $2 AND (released_at IS NULL OR relief IS NOT NULL) AND ends_at>$3 AND NOT EXISTS(SELECT 1 FROM batches WHERE shift=s.id)",
       [base, base + 2, now],
     )
   ).rows;

@@ -248,6 +248,7 @@ export async function launch(
       for (const { owner, state } of changed) publish(owner, state);
       // Bounded catch-up across cities. A delayed town is reviewed once.
       for (let i = 0; i < 4; i++) if (!(await db.review(start))) break;
+      for (let i = 0; i < 4; i++) if (!(await db.allocate(start))) break;
       delay = full ? 100 : Math.max(100, 2000 - (Date.now() - start));
     } catch (e) {
       console.error("City update", e);

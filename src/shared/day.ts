@@ -5,9 +5,12 @@ export const dayLength = dayMinutes * 1000;
 export const windows = [420, 720, 1020] as const;
 export const bedtime = 1320;
 export type Note = {
+  trade?: import("./sidejob.js").Trade;
   at: number;
   kind:
     | "wage"
+    | "extra"
+    | "accepted"
     | "covered"
     | "cover"
     | "cancel"
