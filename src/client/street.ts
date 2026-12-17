@@ -15,6 +15,7 @@ export function street(p: Player) {
     new T.BoxGeometry(),
     new T.IcosahedronGeometry(0.5, 0),
     new T.CylinderGeometry(0.5, 0.5, 1, 10),
+    new T.ConeGeometry(0.5, 1, 9),
   ];
   const props = batches.map(() => [] as { matrix: T.Matrix4; color: number }[]);
   const dummy = new T.Object3D();
@@ -42,6 +43,7 @@ export function street(p: Player) {
     z: number,
     w: number,
     bg: string,
+    tilt = 0,
   ) {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
@@ -59,6 +61,7 @@ export function street(p: Player) {
       new T.PlaneGeometry(w, w * 0.22),
       new T.MeshBasicMaterial({ map }),
     );
+    board.rotation.x = tilt;
     board.position.set(x, y, z);
     root.add(board);
   }
@@ -67,10 +70,17 @@ export function street(p: Player) {
     iron = 0x25474c;
   const road = roadNumber(p),
     style = (road - 1) % 3;
+  const pine = style === 1,
+    quay = style === 2;
+  const blue = 0x245379,
+    coral = 0xed5038,
+    spruce = 0x176055;
+  const paving = [0xdfc8a4, 0xc19372, 0xa9c4ca][style];
+  const asphalt = [0x69747c, 0x575c59, 0x4c6879][style];
   add([0x82af67, 0x669572, 0xbcc688][style], 8, -0.3, 0, 230, 0.36, 230);
-  add(0x69747c, 12, -0.08, 0, 110, 0.14, 5.4);
+  add(asphalt, 12, -0.08, 0, 110, 0.14, 5.4);
   for (const x of [-27, 51]) {
-    add(0x69747c, x, -0.085, 12, 5.6, 0.14, 30);
+    add(asphalt, x, -0.085, 12, 5.6, 0.14, 30);
     for (let i = 7; i < 26; i += 3) add(0xffdf97, x, 0, i, 0.09, 0.016, 1.4);
     for (let j = -3; j <= 3; j++)
       add(cream, x + j * 0.72, 0.024, 3.9, 0.38, 0.02, 2.1);
@@ -79,18 +89,124 @@ export function street(p: Player) {
     add(iron, stop + dir * 2, 1.5, -5.9, 0.13, 3, 0.13);
     add(cream, stop + dir * 2, 1.6, -5.87, 0.15, 0.12, 0.14);
   }
-  add(0x245c55, stop, 3, -5.6, 4.7, 0.26, 1.62);
-  add(0xf1af49, stop, 2.85, -4.79, 4.76, 0.22, 0.14);
-  add(0x709f9d, stop, 1.45, -6, 4, 0.99, 0.1);
+  if (pine) {
+    // Timber shelter with two sloping roof panels and a brass ridge.
+    for (const side of [-1, 1]) {
+      add(
+        spruce,
+        stop,
+        3.32,
+        -5.59 + side * 0.49,
+        4.95,
+        0.21,
+        1.21,
+        0,
+        side * 0.56,
+      );
+      add(oak, stop, 3, -5.59 + side, 5, 0.18, 0.14);
+      for (let j = -3; j <= 3; j++)
+        add(
+          0x328074,
+          stop + j * 0.69,
+          3.43,
+          -5.59 + side * 0.49,
+          0.07,
+          0.06,
+          1.17,
+          0,
+          side * 0.56,
+        );
+      add(oak, stop + side * 2, 1.48, -5.9, 0.3, 3, 0.3);
+    }
+    add(0xffbd55, stop, 3.69, -5.59, 5, 0.15, 0.17);
+    for (let j = -5; j <= 5; j++)
+      add(oak, stop + j * 0.35, 1.34, -6, 0.31, 1.53, 0.13);
+    for (const [x, z, h] of [
+      [-13.7, -7.5, 7],
+      [-11.9, -8, 5],
+      [-9.5, -8.4, 8],
+      [-8.6, -7.4, 4.6],
+    ])
+      tree(x, z, h);
+  } else if (quay) {
+    for (let j = -4; j <= 4; j++)
+      add(
+        j % 2 ? cream : blue,
+        stop + j * 0.52,
+        3,
+        -5.62,
+        0.52,
+        0.21,
+        1.72,
+        0,
+        0.16,
+      );
+    add(blue, stop, 1.4, -6, 4, 1.25, 0.13);
+    // Harbour beacon in the gap between the yard and the market.
+    const x = -9.5,
+      z = -8.15;
+    for (let j = 0; j < 5; j++) {
+      const width = 2.48 - j * 0.22;
+      add(j % 2 ? coral : cream, x, 0.68 + j * 1.36, z, width, 1.37, width, 2);
+    }
+    add(blue, x, 6.87, z, 2.45, 0.23, 2.45, 2);
+    add(0xffca52, x, 7.52, z, 1.38, 1.16, 1.38, 2);
+    for (let j = 0; j < 8; j++) {
+      const angle = (j * Math.PI) / 4;
+      add(
+        blue,
+        x + 0.73 * Math.cos(angle),
+        7.51,
+        z + 0.73 * Math.sin(angle),
+        0.09,
+        1.19,
+        0.09,
+      );
+    }
+    add(coral, x, 8.58, z, 2.24, 1.15, 2.24, 3);
+    add(blue, x, 9.24, z, 0.12, 0.65, 0.12, 2);
+    for (const dir of [-1, 1])
+      for (let i = 0; i < 12; i++) {
+        const angle = (i * Math.PI) / 6;
+        add(
+          Math.floor(i / 3) % 2 ? cream : coral,
+          stop + dir * 1.44 + 0.36 * Math.sin(angle),
+          1.42 + 0.36 * Math.cos(angle),
+          -5.78,
+          0.26,
+          0.26,
+          0.25,
+          1,
+        );
+      }
+  } else {
+    add(0x245c55, stop, 3, -5.6, 4.7, 0.26, 1.62);
+    add(0xf1af49, stop, 2.85, -4.79, 4.76, 0.22, 0.14);
+    add(0x709f9d, stop, 1.45, -6, 4, 0.99, 0.1);
+    tree(-9.7, -8.4, 6);
+    for (let i = 0; i < 14; i++) {
+      const x = stop - 2.1 + i * 0.32;
+      add(0x588342, x, 3.21, -5.15, 0.61, 0.44, 0.62, 1);
+      add(i % 2 ? 0xff8370 : 0xffd446, x, 3.35, -4.97, 0.28, 0.3, 0.3, 1);
+    }
+  }
   add(oak, stop, 0.55, -5.52, 3.7, 0.2, 0.54);
-  sign("01 · " + districtName(road, ru), stop, 2.39, -5.85, 3.66, "#14534e");
+  sign(
+    String(road).padStart(2, "0") + " · " + districtName(road, ru),
+    stop,
+    2.72,
+    -4.47,
+    3.84,
+    ["#14534e", "#824327", "#164779"][style],
+    -0.46,
+  );
   add(iron, parking - 2.25, 1.3, -5.85, 0.1, 2.6, 0.1);
   sign("P", parking - 2.25, 2.5, -5.77, 1.55, "#2674a4");
   add(0x828784, parking, 0.012, -5.39, 4.5, 0.03, 2);
   for (const dir of [-1, 1])
     add(cream, parking + dir * 2.12, 0.04, -5.39, 0.1, 0.025, 1.95);
   if (style === 2) {
-    add(0x549fae, 10, -0.08, 12, 72, 0.1, 11);
+    add(0x3498ab, 10, -0.08, 34, 72, 0.1, 55);
     for (let i = 0; i < 25; i++)
       add(
         0x99d6d2,
@@ -119,13 +235,46 @@ export function street(p: Player) {
     if (Math.abs(j) > 2) add(0xffdf97, j, 0.005, 0, 1.35, 0.014, 0.095);
   for (let j = -3; j <= 3; j++) add(cream, 0, 0.008, j * 0.72, 2.7, 0.02, 0.37);
   for (const s of [-1, 1]) {
-    add(0xdfc8a4, 12, -0.04, s * 4.5, 86, 0.08, 3.7);
+    add(paving, 12, -0.04, s * 4.5, 86, 0.08, 3.7);
     for (let i = -31; i < 55; i++) {
-      add(i % 2 ? 0xffe0b1 : 0xf6d4a5, i, 0.028, s * 2.72, 0.974, 0.09, 0.22);
-      add(0xceaf8d, i, 0.004, s * 4.55, 0.019, 0.01, 3.44);
+      add(
+        i % 2 ? cream : quay ? blue : pine ? 0x995838 : 0xf6d4a5,
+        i,
+        0.028,
+        s * 2.72,
+        0.974,
+        0.09,
+        0.22,
+      );
+      add(
+        [0xceaf8d, 0x95664d, 0x7899a8][style],
+        i,
+        0.004,
+        s * 4.55,
+        0.019,
+        0.01,
+        3.44,
+      );
     }
   }
   function tree(x: number, z: number, h: number) {
+    if (pine) {
+      add(oak, x, h * 0.23, z, 0.36, h * 0.48, 0.36, 2);
+      for (let i = 0; i < 3; i++) {
+        const w = h * (0.62 - i * 0.1);
+        add(
+          [0x174e42, 0x247055, 0x519664][i],
+          x,
+          h * (0.44 + i * 0.19),
+          z,
+          w,
+          h * 0.47,
+          w,
+          3,
+        );
+      }
+      return;
+    }
     add(oak, x, h * 0.27, z, 0.27, h * 0.6, 0.27, 2);
     for (let j = 0; j < 3; j++)
       add(
@@ -142,7 +291,7 @@ export function street(p: Player) {
   for (let i = 0; i < 84; i++) {
     const x = i * 2.4 - 90;
     tree(x, -29 + 4 * Math.sin(i), 6 + Math.sin(i * 5) * 2);
-    tree(x, 18 + 4 * Math.cos(i), 6 + Math.sin(i) * 2);
+    if (!quay) tree(x, 18 + 4 * Math.cos(i), 6 + Math.sin(i) * 2);
     if (i % 2 === 0) {
       add(0xe0b787, x, 3, -37, 4, 6 + (i % 5), 6);
       add(0x537877, x, 6 + (i % 5) * 0.5, -37, 5, 1, 7);
@@ -153,7 +302,19 @@ export function street(p: Player) {
       if (Math.abs(z) > 4) tree(x, z, 5 + Math.sin(z));
   for (let x = -29; x < 54; x += 6) {
     if (x < -24 || x > 48 || (style && Math.abs(x) < 5)) continue;
-    if (style === 2) continue;
+    if (quay) {
+      add(oak, x, 0.58, 6.46, 0.28, 1.26, 0.28, 2);
+      add(cream, x, 1.16, 6.46, 0.32, 0.16, 0.32, 2);
+      if (x !== -5 && x < 43) add(blue, x + 3, 0.83, 6.46, 6, 0.11, 0.12);
+      if (x % 12 === -11 || x % 12 === 1) {
+        add(blue, x, 0.29, 10, 4.6, 0.63, 1.85);
+        add(cream, x, 0.67, 10, 4.8, 0.22, 1.95);
+        add(cream, x + 0.45, 1.15, 10, 2, 1, 1.44);
+        add(blue, x + 0.45, 1.34, 10, 1.79, 0.45, 1.49);
+        add(coral, x + 0.45, 1.7, 10, 2.33, 0.17, 1.72);
+      }
+      continue;
+    }
     tree(x, 9.5, 3.6 + Math.cos(x));
     for (let j = 0; j < 6; j++) {
       add(0x72994c, x + j, 0.32, 7.5, 1.6, 1, 1.35, 1);
@@ -178,8 +339,20 @@ export function street(p: Player) {
   }
   for (const x of [market, workshop]) {
     const shop = x === market,
-      accent = shop ? 0xc64e39 : 0x236c68;
-    add(shop ? 0xf2b479 : 0x92bdab, x, 2.43, -9.3, 7.4, 5, 6.3);
+      accent = shop
+        ? [0xc64e39, spruce, blue][style]
+        : [0x236c68, 0x984835, coral][style];
+    add(
+      shop
+        ? [0xf2b479, 0xbf8150, 0xf8e9c9][style]
+        : [0x92bdab, 0xe1b180, 0x72afb9][style],
+      x,
+      2.43,
+      -9.3,
+      7.4,
+      5,
+      6.3,
+    );
     add(iron, x, 5.02, -9.3, 7.85, 0.34, 6.76);
     add(accent, x, 5.35, -9.3, 7.6, 0.35, 6.55);
     for (let j = -3; j <= 3; j++) {
@@ -200,7 +373,7 @@ export function street(p: Player) {
       4.25,
       -6.02,
       4.64,
-      shop ? "#993f2e" : "#205b56",
+      "#" + accent.toString(16).padStart(6, "0"),
     );
     for (const s of [-1, 1]) {
       const at = x + s * 2.12;
@@ -236,7 +409,7 @@ export function street(p: Player) {
   }
   function lot(l: Lot) {
     const x = plotX(l.id),
-      mesh = model(l.plan, false, l.floors, l.sections, l.building);
+      mesh = model(l.plan, false, l.floors, l.sections, l.building, style);
     const size = new T.Box3().setFromObject(mesh).getSize(new T.Vector3());
     const scale = Math.min(1, (l.id === 0 ? 19 : 21) / size.x);
     mesh.scale.set(scale, Math.min(1, scale * 1.9), Math.max(0.69, scale));
@@ -249,7 +422,7 @@ export function street(p: Player) {
     mesh.receiveShadow = true;
     root.add(mesh);
     for (const dir of [-1, 1]) {
-      tree(x + dir * 7.45, -7.9, 3.8);
+      if (x !== -18 || dir < 0) tree(x + dir * 7.45, -7.9, 3.8);
       for (let k = 0; k < 4; k++) {
         const sx = x + dir * (7 + k * 0.85);
         add(0x51764b, sx, 0.44, -6.1, 1.67, 1.08, 1.29, 1);

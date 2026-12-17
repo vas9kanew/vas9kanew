@@ -12,6 +12,7 @@ export function model(
   levels: number,
   sections: number,
   building: boolean,
+  district = 0,
 ) {
   const cells = flat(plan),
     { house, kind, improved } = project(plan),
@@ -61,8 +62,10 @@ export function model(
       h,
     );
   }
-  const roof = house.roof,
-    wood = 0x815039,
+  const wall =
+      district === 1 ? 0xc99159 : district === 2 ? 0xe2f1e9 : house.wall,
+    roof = district === 1 ? 0x215244 : district === 2 ? 0x264e77 : house.roof,
+    wood = district === 2 ? 0x33758a : 0x815039,
     cream = 0xffedcc,
     glass = 0x46757d,
     gold = 0xfab251;
@@ -102,7 +105,7 @@ export function model(
           );
         continue;
       }
-      slab(cut ? colors[c.id] : house.wall, edge, cut ? 0.18 : floors * 3);
+      slab(cut ? colors[c.id] : wall, edge, cut ? 0.18 : floors * 3);
       const sides = [
         [-6, 0],
         [0, 6],
@@ -313,8 +316,8 @@ export function model(
             tip,
             peak,
           );
-          tri(house.wall, v, tip, [x, y, z + 3]);
-          tri(house.wall, l, peak, [x, y, a]);
+          tri(wall, v, tip, [x, y, z + 3]);
+          tri(wall, l, peak, [x, y, a]);
         }
         if (!cells.some((q) => q.x === c.x && q.z === c.z + 6)) {
           box(wood, x, y, z + 3.04, 0.16, r - y, 0.13);
@@ -364,7 +367,7 @@ export function model(
         box(wood, k, f * 3 + 0.12, front + 4.97, 0.21, 3, 0.23);
     }
     box(roof, mid, floors * 3, front + 2.65, span, 0.35, 5.4);
-    box(house.wall, 0, 0, front + 3.7, 3.4, floors * 3 + 1, 4.3);
+    box(wall, 0, 0, front + 3.7, 3.4, floors * 3 + 1, 4.3);
     box(roof, 0, floors * 3 + 1, front + 3.7, 3.8, 0.35, 4.7);
     for (let j = 1; j < floors; j++)
       box(glass, 0, 3 * j + 0.6, front + 5.9, 1.89, 1.76, 0.13);
