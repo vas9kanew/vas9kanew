@@ -1,12 +1,24 @@
 # SIR SNOW SPURS
 
+## Два термостакана и восемь миниатюр
+
+[Сравнить восемь знаков на одном листе](outputs/series-d/miniatures/overview.png) · [Альбом для телефона](outputs/series-d/miniatures/SIR-SNOW-SPURS-Mini.pdf) · [Галерея для двоих и файлы](outputs/series-d/miniatures/SIR-SNOW-SPURS-Mini.zip)
+
+[![Миниатюры S2 и G2 на термостаканах](outputs/series-d/miniatures/examples/pair.png)](outputs/series-d/miniatures/)
+
+Два направления с [первой пары стаканов](outputs/series-d/examples/D-cups.png) развиты в [восемь миниатюр](outputs/series-d/miniatures/). Для вышивки предлагается начать с [профилей S1 и G1](outputs/series-d/miniatures/examples/polo.png), для стаканов — со знаков S2 и G2 с вершиной и рекой. [Лист 25, 30 и 40 мм](outputs/series-d/miniatures/scale-test.pdf) печатается на А4 при 100 %.
+
+[Ещё 12 вариантов серии D](outputs/series-d/) · [Альбом на 17 страниц](outputs/series-d/SIR-SNOW-SPURS-D.pdf) · [Страница с описанием источников](ASSET_PROVENANCE.md)
+
+## Предыдущие подборки
+
 [Альпийская серия и примеры на изделиях](outputs/alpine/SIR-SNOW-SPURS-Alpine.pdf) · [Файлы SVG и PNG](outputs/alpine/SIR-SNOW-SPURS-files.zip) · [Сравнение 12 исходных концепций](outputs/comparison/SIR-SNOW-SPURS.pdf)
 
 ## Альпийская серия по новым ориентирам
 
 [![Гравюра, контур и цветная эмблема](outputs/alpine/overview.png)](outputs/alpine/)
 
-**Рекомендация для отбора — профиль B1.** Ухо с кисточкой, изгиб шляпы и две вершины легко различимы, даже когда весь рисунок выполнен одним цветом. На маленькой кожаной бирке или на ткани лучше начать с утолщённой версии B2. На стакане можно сохранить и подробный портрет A. Для круглого аватара предлагается C1, для постов с полным названием — C2.
+**В этой подборке предлагался профиль B1.** Ухо с кисточкой, изгиб шляпы и две вершины легко различимы, даже когда весь рисунок выполнен одним цветом. На маленькой кожаной бирке или на ткани лучше начать с утолщённой версии B2. На стакане можно сохранить и подробный портрет A. Для круглого аватара предлагается C1, для постов с полным названием — C2.
 
 [Стаканы](outputs/alpine/tumblers.png) · [Вышивка](outputs/alpine/stitchwear.png) · [Кожа](outputs/alpine/hide.png) · [Дерево](outputs/alpine/burn.png) · [Аватар](outputs/alpine/alpine.png) · [Эмблема](outputs/alpine/badge.png)
 
