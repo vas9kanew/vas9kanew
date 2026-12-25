@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIR SNOW SPURS · 12 концепций логотипа</title>
+<style>
+html{-webkit-text-size-adjust:100%}
+:root{--navy:#172C40;--cream:#F0E9DB;--paper:#fcfbf8;--rule:#d7d3c9;--cognac:#795037;--muted:#525a60;--serif:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{max-width:1580px;margin:auto;padding:0 clamp(16px,4vw,72px) 48px;color:var(--navy);background:var(--paper);font:15px/1.55 Arial,Helvetica,sans-serif}
+h1,h2,p,dl,dd{margin:0}
+h1,h2{font:normal 28px/1.11 var(--serif);letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:clamp(27px,3vw,48px);letter-spacing:.077em}
+h2{font-size:clamp(22px,1.85vw,29px)}
+p{color:var(--muted)}
+button{display:inline-flex;align-items:center;justify-content:center;background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #9d7124;outline-offset:2px}
+button:disabled{cursor:default;opacity:.4}
+header,.tools,.settings,.choice,.caption,.group,.nav,.details,footer,.sizes{display:flex;align-items:center;gap:14px}
+header,.tools,.caption,.nav,footer{justify-content:space-between}
+header{padding:34px 0 28px;align-items:end}
+.kicker,.num,dt,small{color:var(--cognac);font:600 11px/1.3 Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.kicker{margin:0 0 9px}
+.pick{border-bottom:1px solid #A58A58;margin-bottom:3px;font-size:14px;gap:14px;padding:4px 0}
+.pick b{font-weight:normal;color:var(--cognac);letter-spacing:.04em}
+.tools{position:sticky;top:0;z-index:2;padding:13px 0;border-block:1px solid var(--rule);background:var(--paper);font-size:14px}
+.settings{gap:22px}
+.group{gap:0}
+.group button{min-height:36px;padding:0 12px;background:transparent;border:1px solid var(--rule)}
+.group button+button{margin-left:-1px}
+.group button[aria-pressed=true]{background:var(--navy);color:white;border-color:var(--navy)}
+.swatch{gap:5px}
+.swatch button,.swatch button[aria-pressed]{position:relative;min-height:36px;width:36px;border:none;padding:5px;border-radius:50%;background:none}
+.swatch button:before{content:"";width:26px;height:26px;border-radius:50%;background:var(--cream);box-shadow:inset 0 0 0 1px #0001}
+.swatch button:last-child:before{background:var(--navy)}
+.swatch button[aria-pressed=true]{outline:1px solid var(--navy);outline-offset:-1px}
+.swatch button:focus-visible{box-shadow:0 0 0 3px #A58A58}
+.action{font-weight:bold;min-height:36px;line-height:1.35}
+.choice{gap:12px}
+#clear{font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;min-height:36px}
+#hint{font-size:13px}
+main{padding:26px 0 44px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px clamp(16px,2vw,32px)}
+.board{display:flex;position:relative;width:100%;aspect-ratio:1600/1320;cursor:zoom-in}
+.board,.sizes,.art{background:var(--cream);color:var(--navy)}
+.dark .board,.dark .sizes,.dark .art{background:var(--navy);color:var(--cream)}
+img{display:block;object-fit:contain}
+.board img,.art img{width:100%;height:100%;position:absolute;inset:0;padding:5%}
+.num,.expand{position:absolute;top:13px;color:inherit}
+.num{left:15px;font-size:12px;letter-spacing:.07em}
+
+.expand{right:16px;top:16px;width:12px;height:12px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor}
+.expand::after{content:"";height:1.5px;width:16px;background:currentColor;position:absolute;top:-1px;right:0;transform-origin:100% 0;transform:rotate(-45deg)}
+#prev::before,#next::before{content:"";width:10px;height:10px;border-top:1.5px solid;border-right:1.5px solid;transform:translate(2px,0) rotate(-135deg)}
+#next::before{transform:translate(-2px,0) rotate(45deg)}
+.choose[aria-pressed=true]::after{content:"";display:block;width:7px;height:13px;margin:-4px auto 0;transform:rotate(43deg);border-right:2px solid;border-bottom:2px solid}
+#action{border-bottom:1px solid #A58A58}
+#review dl{border-top:1px solid var(--rule);margin-top:16px}
+#review h2{overflow-wrap:anywhere}
+#review p,#review dd,.copy p,.copy dd{overflow-wrap:anywhere}
+#swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;border-top:1px solid var(--rule);padding:24px 0;font-size:13px}
+#swatches span::before{content:"";display:block;width:100%;height:21px;background:var(--ink);margin-bottom:6px}
+#swatches span{letter-spacing:.02em}
+
+.caption{margin:14px 0 7px}
+.caption button{text-align:left;display:block}
+.choose{border:1px solid #a59b8d;border-radius:50%;width:36px;min-width:36px;height:36px;font:normal 25px/1 Arial!important;text-align:center!important}
+.choose[aria-pressed=true]{background:var(--navy);color:white;border-color:var(--navy);font-size:19px!important}
+[data-selected] .board{box-shadow:inset 0 -3px #A58A58}
+#compare h2{margin-bottom:18px}
+#review{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:16px;margin-bottom:32px}
+#review .board{max-height:52vh}
+#review h2{margin:12px 0;font-size:22px}
+#review p{font-size:15px}
+table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:12px}
+th,td{padding:9px 4px;border-bottom:1px solid var(--rule);text-align:center}
+th:first-child{text-align:left;width:42%;font-weight:normal}
+th[scope=col]{color:var(--cognac);border-top:1px solid var(--navy)}
+#compare>p,footer{font-size:14px}
+footer{padding:22px 0;border-top:1px solid var(--navy);align-items:start}
+footer p{max-width:680px}
+footer button{text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+dialog{margin:auto;padding:0;background:var(--paper);color:inherit;width:min(1220px,95vw);max-height:95vh;max-height:95dvh;border:0;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(12,20,27,.74)}
+body:has(dialog[open]){overflow:hidden}
+#dtools{position:relative;z-index:auto;padding:10px 22px;justify-content:center;border-top:0}#dtools .settings{width:auto} .nav{padding:10px 22px;background:var(--paper);position:sticky;top:0;z-index:1;border-bottom:1px solid var(--rule)}
+.nav button{width:38px;height:38px;font:23px Arial,sans-serif}
+.nav b{font-size:14px;min-width:54px;text-align:center}
+.details{align-items:start;gap:0;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr)}
+.art{position:sticky;top:59px;height:min(69vw,78vh);height:min(69vw,78dvh)}
+
+.art{overflow:auto}
+.art button{position:relative;display:block;width:100%;height:100%;cursor:zoom-in}
+.art img{padding:3%}
+.art button[aria-pressed=true]{width:200%;height:200%;cursor:zoom-out}
+.art button:focus-visible{outline-offset:-3px}
+.art button:after{content:"+";position:absolute;right:14px;top:12px;display:grid;place-items:center;font-size:22px;border:1px solid;border-radius:50%;width:28px;height:28px}
+.art button[aria-pressed=true]:after{display:none}
+
+.copy{padding:clamp(22px,3vw,46px)}
+.copy h2{font-size:clamp(28px,2.6vw,43px);margin:0 0 14px}
+dt{margin:22px 0 5px}
+dd{line-height:1.5}
+.sizes{margin-top:8px;gap:24px;align-items:end;padding:12px 18px;justify-content:center}
+#add{display:flex;justify-content:start;gap:12px;margin-top:24px}
+#add button{display:flex;font:14px Arial;gap:12px;min-height:40px;border-bottom:1px solid var(--cognac)}
+@media(hover:hover){button:not(:disabled):not(.board):not([aria-pressed=true]):hover{color:var(--cognac)}
+.board:hover .expand{transform:translate(2px,-2px)}.choose:not(:disabled):hover{border-color:currentColor}}
+@media(max-width:970px){
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.settings{gap:12px}.group button{padding:0 9px}
+#hint{max-width:165px;line-height:1.25;text-align:right}
+}
+@media(max-width:780px){
+header{padding:22px 0 16px;gap:10px;align-items:start;flex-direction:column}
+.pick{padding:3px 0;margin:0;font-size:13px}
+.details{display:block}
+.art{height:min(80vw,52vh);position:relative;top:auto}
+.nav{padding:4px 12px}
+#review h2{font-size:18px}
+.tools{flex-wrap:wrap;gap:6px;padding:9px 0 4px;font-size:13px}
+.settings,.choice{width:100%;justify-content:space-between;gap:3px}
+#hint{max-width:none;text-align:left}
+#compare{font-size:14px}
+footer{flex-wrap:wrap}
+}
+@media(max-width:590px){
+#swatches{grid-template-columns:repeat(3,1fr);font-size:12px}
+dialog{width:97vw;max-width:97vw}
+#dtools{padding:9px 3px}
+#dtools .settings{width:100%;padding:0 6px}
+
+.grid{grid-template-columns:1fr;gap:30px}
+main{padding-top:16px}
+h1{font-size:clamp(23px,7.1vw,34px)}
+h2{font-size:25px}
+.kicker{font-size:10px}
+.group button{padding:0 8px}
+.settings{font-size:12px}
+.swatch button,.swatch button[aria-pressed]{width:32px;min-height:32px;padding:5px}
+.swatch button:before{width:22px;height:22px}
+#review{gap:5px}
+#review .board{aspect-ratio:1/1.2}
+#review .board img{padding:14px 0 0}
+#review .expand{display:none}
+#review .num{top:5px;left:5px;font-size:11px}
+#review h2{font:600 13px/1.28 Arial;overflow-wrap:anywhere}
+#review p,#review dl{display:none}
+th:first-child{width:52%;overflow-wrap:anywhere}
+th,td{font-size:13px;line-height:1.3}
+#review{margin-bottom:12px}
+}
+@media(max-width:389px){
+.settings{font-size:11px;gap:2px}
+.group button{padding:0 4px}
+.swatch{gap:0}
+.swatch button,.swatch button[aria-pressed]{padding:4px;width:30px;min-width:30px;min-height:30px}
+#dtools .settings{padding:0}
+#review h2{font-size:12px}
+
+#hint{font-size:11px}
+}
+</style>
+<header>
+<div><div class="kicker">12 концепций логотипа</div><h1>SIR SNOW SPURS</h1></div>
+<button class="pick" id="recommend">Сравнить рекомендации <b>C01 · C04 · C12</b></button>
+</header>
+<div class="tools" id="tools">
+<div class="settings" id="settings">
+<div class="group" role="group" aria-label="Композиция"><button data-mode="text" data-v="1" aria-pressed="true">С названием</button><button data-mode="text" data-v="0" aria-pressed="false">Знак</button></div>
+<div class="group" role="group" aria-label="Исполнение"><button data-mode="color" data-v="1" aria-pressed="true">Цвет</button><button data-mode="color" data-v="0" aria-pressed="false">Монохром</button></div>
+<div class="group swatch" role="group" aria-label="Фон"><button data-mode="dark" data-v="0" aria-pressed="true" aria-label="Светлый фон" title="Светлый фон"></button><button data-mode="dark" data-v="1" aria-pressed="false" aria-label="Тёмный фон" title="Тёмный фон"></button></div>
+</div>
+<div class="choice"><p id="hint" aria-live="polite">Выберите до трёх знаков кнопкой «+»</p><button id="clear" hidden>Сбросить</button><button id="action" class="action" hidden></button></div>
+</div>
+<main>
+<section class="grid" id="all" aria-label="Все концепции"><article data-key="C01">
+<button class="board" aria-label="Увеличить C01. Благородный анфас" data-open="C01">
+<img data-art="C01" width="1600" height="1320" src="../concepts/C01/lockup.svg" alt="Благородный анфас">
+<span class="num">C01</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C01">Благородный анфас</button></h2>
+<button class="choose" data-add="C01" aria-pressed="false" aria-label="Добавить C01 для сравнения">+</button></div>
+<p>Чуть наклонённые поля нарушают симметрию портрета. Прямой взгляд и крупные тени под скулами сохраняют сходство с гравюрой даже издалека.</p></article>
+<article data-key="C02">
+<button class="board" aria-label="Увеличить C02. Профиль" data-open="C02">
+<img data-art="C02" width="1600" height="1320" src="../concepts/C02/lockup.svg" alt="Профиль">
+<span class="num">C02</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C02">Профиль</button></h2>
+<button class="choose" data-add="C02" aria-pressed="false" aria-label="Добавить C02 для сравнения">+</button></div>
+<p>Кот смотрит чуть вверх. Кисточка уха пересекает шляпу, а длинная волна шерсти подчёркивает линию подбородка.</p></article>
+<article data-key="C03">
+<button class="board" aria-label="Увеличить C03. Три четверти" data-open="C03">
+<img data-art="C03" width="1600" height="1320" src="../concepts/C03/lockup.svg" alt="Три четверти">
+<span class="num">C03</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C03">Три четверти</button></h2>
+<button class="choose" data-add="C03" aria-pressed="false" aria-label="Добавить C03 для сравнения">+</button></div>
+<p>Светлая шляпа, поворот головы и откинутая назад грива передают движение. Тёплый коньячный цвет подчёркивает светлую шерсть.</p></article>
+<article data-key="C04">
+<button class="board" aria-label="Увеличить C04. Портретная гравюра" data-open="C04">
+<img data-art="C04" width="1600" height="1320" src="../concepts/C04/lockup.svg" alt="Портретная гравюра">
+<span class="num">C04</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C04">Портретная гравюра</button></h2>
+<button class="choose" data-add="C04" aria-pressed="false" aria-label="Добавить C04 для сравнения">+</button></div>
+<p>Мягкая светотень на широких полях переходит в тонкую штриховку щёк. Здесь лучше всего видны характерный квадратный подбородок и пышная грива мейн-куна.</p></article>
+<article data-key="C05">
+<button class="board" aria-label="Увеличить C05. Грива на ветру" data-open="C05">
+<img data-art="C05" width="1600" height="1320" src="../concepts/C05/lockup.svg" alt="Грива на ветру">
+<span class="num">C05</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C05">Грива на ветру</button></h2>
+<button class="choose" data-add="C05" aria-pressed="false" aria-label="Добавить C05 для сравнения">+</button></div>
+<p>Приподнятая голова и длинные пряди тянут взгляд по диагонали. Силуэт узнаётся по движению шерсти даже без обрамления.</p></article>
+<article data-key="C06">
+<button class="board" aria-label="Увеличить C06. Чистый силуэт" data-open="C06">
+<img data-art="C06" width="1600" height="1320" src="../concepts/C06/lockup.svg" alt="Чистый силуэт">
+<span class="num">C06</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C06">Чистый силуэт</button></h2>
+<button class="choose" data-add="C06" aria-pressed="false" aria-label="Добавить C06 для сравнения">+</button></div>
+<p>В профиль достаточно одного глаза и нескольких линий морды. Самая крупная тёмная форма здесь — шляпа с тонким просветом вдоль полей.</p></article>
+<article data-key="C07">
+<button class="board" aria-label="Увеличить C07. Горный хребет" data-open="C07">
+<img data-art="C07" width="1600" height="1320" src="../concepts/C07/lockup.svg" alt="Горный хребет">
+<span class="num">C07</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C07">Горный хребет</button></h2>
+<button class="choose" data-add="C07" aria-pressed="false" aria-label="Добавить C07 для сравнения">+</button></div>
+<p>Снежные склоны продолжают изгиб полей. Горизонтальная линия связывает ковбойскую шляпу с альпийским пейзажем.</p></article>
+<article data-key="C08">
+<button class="board" aria-label="Увеличить C08. Ромб" data-open="C08">
+<img data-art="C08" width="1600" height="1320" src="../concepts/C08/lockup.svg" alt="Ромб">
+<span class="num">C08</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C08">Ромб</button></h2>
+<button class="choose" data-add="C08" aria-pressed="false" aria-label="Добавить C08 для сравнения">+</button></div>
+<p>Двойная рамка повторяет наклон полей. Кисточки ушей выходят за её границы, а грива сходится в нижней вершине.</p></article>
+<article data-key="C09">
+<button class="board" aria-label="Увеличить C09. Американский щит" data-open="C09">
+<img data-art="C09" width="1600" height="1320" src="../concepts/C09/lockup.svg" alt="Американский щит">
+<span class="num">C09</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C09">Американский щит</button></h2>
+<button class="choose" data-add="C09" aria-pressed="false" aria-label="Добавить C09 для сравнения">+</button></div>
+<p>Широкие поля выступают за границы щита. Тёмное поле подчёркивает белую шерсть, а остриё внизу продолжает форму гривы.</p></article>
+<article data-key="C10">
+<button class="board" aria-label="Увеличить C10. Свет и тень" data-open="C10">
+<img data-art="C10" width="1600" height="1320" src="../concepts/C10/lockup.svg" alt="Свет и тень">
+<span class="num">C10</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C10">Свет и тень</button></h2>
+<button class="choose" data-add="C10" aria-pressed="false" aria-label="Добавить C10 для сравнения">+</button></div>
+<p>Один край шляпы растворяется в тёмном круге. Лицо проявляется в светлых просветах, как на оттиске с гравировальной доски.</p></article>
+<article data-key="C11">
+<button class="board" aria-label="Увеличить C11. Овальная пряжка" data-open="C11">
+<img data-art="C11" width="1600" height="1320" src="../concepts/C11/lockup.svg" alt="Овальная пряжка">
+<span class="num">C11</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C11">Овальная пряжка</button></h2>
+<button class="choose" data-add="C11" aria-pressed="false" aria-label="Добавить C11 для сравнения">+</button></div>
+<p>Витой кант отсылает к отделке седла. Поворот головы в овале и тёплая краска напоминают портрет на старой американской пряжке.</p></article>
+<article data-key="C12">
+<button class="board" aria-label="Увеличить C12. Подкова" data-open="C12">
+<img data-art="C12" width="1600" height="1320" src="../concepts/C12/lockup.svg" alt="Подкова">
+<span class="num">C12</span><span class="expand" aria-hidden="true"></span></button>
+<div class="caption"><h2><button data-open="C12">Подкова</button></h2>
+<button class="choose" data-add="C12" aria-pressed="false" aria-label="Добавить C12 для сравнения">+</button></div>
+<p>Поля шляпы замыкают открытую подкову. Изгиб металла направляет взгляд к портрету, а четыре латунные точки поддерживают цвет ленты.</p></article></section>
+<section id="compare" hidden><h2 id="heading"></h2><div id="review"></div>
+<h2>Оценки концепций</h2><table id="scores"></table>
+<p>Оценки по шкале от 1 до 5 отражают мнение авторов эскизов. Аудитория в оценке не участвовала. Технологичность предстоит проверить на физических образцах.</p></section>
+</main>
+<aside id="swatches" aria-label="Палитра проекта"><span style="--ink:#181C20">#181C20</span><span style="--ink:#172C40">#172C40</span><span style="--ink:#795037">#795037</span><span style="--ink:#F0E9DB">#F0E9DB</span><span style="--ink:#A58A58">#A58A58</span><span style="--ink:#9AB6CB">#9AB6CB</span></aside>
+<footer><p>Образ мейн-куна собран по признакам породы. Для следующего этапа выберите от одного до трёх финалистов и укажите номер основного знака. Отметки сбрасываются при перезагрузке страницы.</p><button id="top">К началу</button></footer>
+<dialog id="detail" aria-labelledby="title">
+<div class="nav"><div class="group"><button id="prev" aria-label="Предыдущий вариант"></button><b id="number"></b><button id="next" aria-label="Следующий вариант"></button></div><button id="close" aria-label="Закрыть" autofocus>×</button></div>
+<div id="dtools" class="tools"></div>
+<div id="sheet" class="details"></div>
+</dialog>
+<script>
+'use strict';
+const entries=[{"id":"C01","name":"Благородный анфас","idea":"Чуть наклонённые поля нарушают симметрию портрета. Прямой взгляд и крупные тени под скулами сохраняют сходство с гравюрой даже издалека.","use":"На груди куртки оставить только голову. Полное название перенести на внутреннюю бирку.","risk":"Тонкие усы и короткие штрихи на переносице могут исчезнуть при вышивке.","font":"Cinzel · 570","tracking":82,"scores":[5,5,5,5,5,4,4],"pick":true},{"id":"C02","name":"Профиль","idea":"Кот смотрит чуть вверх. Кисточка уха пересекает шляпу, а длинная волна шерсти подчёркивает линию подбородка.","use":"На боковой панели рюкзака развернуть взгляд к переднему краю. На бирке повторить портрет с названием.","risk":"При уменьшении тонкая линия от носа до подбородка местами пропадает.","font":"Source Serif 4 · 580","tracking":105,"scores":[5,5,4,5,3,3,4],"pick":false},{"id":"C03","name":"Три четверти","idea":"Светлая шляпа, поворот головы и откинутая назад грива передают движение. Тёплый коньячный цвет подчёркивает светлую шерсть.","use":"На обложке каталога поставить портрет слева и оставить свободное место по направлению взгляда.","risk":"На светлой ткани край шляпы и дальний глаз требуют более плотного контура.","font":"Lora · 550","tracking":105,"scores":[5,5,4,5,3,2,4],"pick":false},{"id":"C04","name":"Портретная гравюра","idea":"Мягкая светотень на широких полях переходит в тонкую штриховку щёк. Здесь лучше всего видны характерный квадратный подбородок и пышная грива мейн-куна.","use":"На крышке подарочной коробки дать портрет крупно, с названием внизу. Для вкладыша сохранить всю детализацию гравюры.","risk":"В маленькой вышивке пропадут блики на фетре и переходы света на шерсти. Для неё потребуется отдельное упрощение.","font":"Cormorant Garamond · 650","tracking":70,"scores":[5,5,5,5,4,2,5],"pick":true},{"id":"C05","name":"Грива на ветру","idea":"Приподнятая голова и длинные пряди тянут взгляд по диагонали. Силуэт узнаётся по движению шерсти даже без обрамления.","use":"Для широкой печати на спине куртки направить пряди к боковому шву. Спереди можно оставить одно название.","risk":"Края гривы и усы легко обрезать в узком поле. На маленькой нашивке слипаются пряди.","font":"Cormorant Garamond · 620","tracking":120,"scores":[4,4,5,5,3,3,5],"pick":false},{"id":"C06","name":"Чистый силуэт","idea":"В профиль достаточно одного глаза и нескольких линий морды. Самая крупная тёмная форма здесь — шляпа с тонким просветом вдоль полей.","use":"Для тиснения на узком кожаном ярлыке использовать профиль. На картонной бирке показать полную композицию.","risk":"Порода читается слабее. Понадобится проверить, не станут ли тонкие усы почти незаметны на коже.","font":"Manrope · 600","tracking":134,"scores":[4,4,4,5,5,5,3],"pick":false},{"id":"C07","name":"Горный хребет","idea":"Снежные склоны продолжают изгиб полей. Горизонтальная линия связывает ковбойскую шляпу с альпийским пейзажем.","use":"На широкой нашивке лыжной куртки вытянуть хребет вдоль шва. Ниже оставить место для названия.","risk":"На небольшой площади горы уменьшают сам портрет. На товарах для дома сюжет сильнее привязывает марку к спорту.","font":"Source Serif 4 · 650","tracking":95,"scores":[4,4,5,5,3,3,5],"pick":false},{"id":"C08","name":"Ромб","idea":"Двойная рамка повторяет наклон полей. Кисточки ушей выходят за её границы, а грива сходится в нижней вершине.","use":"На клапане рюкзака совместить нижнюю вершину ромба с осью застёжки. На сайте использовать знак с подписью.","risk":"Узкий просвет между двумя линиями рамки может закрыться ниткой или краской.","font":"Manrope · 570","tracking":155,"scores":[4,5,4,5,4,3,4],"pick":false},{"id":"C09","name":"Американский щит","idea":"Широкие поля выступают за границы щита. Тёмное поле подчёркивает белую шерсть, а остриё внизу продолжает форму гривы.","use":"Для шеврона на рукаве взять контур щита. Название поместить отдельно, на внутренней ленте воротника.","risk":"На малой ширине двойной кант и тонкие усы требуют упрощения. Щит придаёт марке клубный характер.","font":"Cinzel · 650","tracking":70,"scores":[5,4,5,5,4,3,3],"pick":false},{"id":"C10","name":"Свет и тень","idea":"Один край шляпы растворяется в тёмном круге. Лицо проявляется в светлых просветах, как на оттиске с гравировальной доски.","use":"Для металлической таблички использовать круглый знак. Название выгравировать отдельной строкой под ним.","risk":"Если тёмная краска растечётся, пропадут светлые штрихи на полях и возле глаз.","font":"Cormorant Garamond · 620","tracking":145,"scores":[5,5,4,5,4,3,4],"pick":false},{"id":"C11","name":"Овальная пряжка","idea":"Витой кант отсылает к отделке седла. Поворот головы в овале и тёплая краска напоминают портрет на старой американской пряжке.","use":"На крышке деревянного футляра расположить овал по центру. На упаковочной ленте повторить полное название.","risk":"Частый рисунок канта может слиться с фактурой дерева и отвлечь внимание от лица.","font":"Source Serif 4 · 580","tracking":76,"scores":[5,5,4,5,3,2,4],"pick":false},{"id":"C12","name":"Подкова","idea":"Поля шляпы замыкают открытую подкову. Изгиб металла направляет взгляд к портрету, а четыре латунные точки поддерживают цвет ленты.","use":"На кожаной нашивке кепки сохранить силуэт подковы. Для подвесной бирки добавить название под портретом.","risk":"Вышивка может закрыть зазоры между подковой и прядями. Нужно сохранить открытые концы дуги.","font":"Cinzel · 610","tracking":95,"scores":[5,5,5,5,4,3,5],"pick":true}], byId=Object.fromEntries(entries.map(o=>[o.id,o]));
+const $=s=>document.getElementById(s), all=s=>document.querySelectorAll(s), dialog=$('detail');
+const picks=entries.filter(o=>o.pick).map(o=>o.id), chosen=new Set();
+const state={text:1,color:1,dark:0};
+const labels=['Благородство','Премиальность','Узнаваемость','Гендерная нейтральность','Универсальность носителей','Читаемость и технологичность','Оригинальность'];
+let current, compare=false, recommended=false, focusList, y=0;
+function html(s){const node=document.createElement('span');node.textContent=s;return node.innerHTML}
+function src(id,t=state.text){
+ const kind=t?(state.color?'lockup':'lockup-mono'):(state.color?'symbol':'mono');
+ return '../concepts/'+id+'/'+kind+(state.dark?'-dark':'')+'.svg';
+}
+function appearance(){
+ document.body.classList.toggle('dark',!!state.dark);
+ all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',state[b.dataset.mode]===+b.dataset.v));
+ all('[data-art]').forEach(im=>{const path=src(im.dataset.art,im.hasAttribute('data-small')?0:state.text);if(im.getAttribute('src')!==path)im.setAttribute('src',path)});
+}
+function update(){
+ const ids=Array.from(chosen);
+ $('clear').hidden=!ids.length||compare;
+ $('action').hidden=!ids.length&&!compare;
+ $('action').textContent=compare?'Все 12':'Сравнить ('+ids.length+')';
+ $('hint').textContent=compare?'Нажмите на знак для увеличения':ids.length?ids.join(' · '):'Выберите до трёх знаков кнопкой «+»';
+ all('[data-add]').forEach(b=>{
+  const id=b.dataset.add, on=chosen.has(id);
+  b.setAttribute('aria-pressed',on);
+  const label=on?'Убрать из сравнения':'Добавить к сравнению';
+  b.disabled=!on&&ids.length===3;
+  b.title=b.disabled?'Уже выбраны три знака':label;
+  b.setAttribute('aria-label',b.title+' · '+id);
+  if(b.closest('#add'))b.textContent=b.title;
+  else {b.textContent=on?'':'+';b.closest('article').toggleAttribute('data-selected',on)}
+ });
+}
+function info(o){return '<dl><dt>Применение</dt><dd>'+html(o.use)+'</dd><dt>Риск</dt><dd>'+html(o.risk)+'</dd><dt>Шрифт</dt><dd>'+html(o.font)+'</dd></dl>'}
+function show(id){
+ current=id;
+ const o=byId[id];
+ $('number').textContent=id;
+ $('sheet').innerHTML='<div class="art"><button id="zoom" aria-label="Увеличить вдвое" aria-pressed="false"><img draggable="false" data-art="'+id+'" alt="'+id+'"></button></div><div class="copy"><h2 id="title">'+html(o.name)+'</h2><p>'+html(o.idea)+'</p>'+info(o)+'<dl><dt>Знак при 64 и 32 пикселях</dt><dd class="sizes">'+[64,32].map(n=>'<img data-small data-art="'+id+'" width="'+n+'" height="'+n+'" alt="">').join('')+'</dd></dl>'+(compare?'':'<div id="add"><button data-add="'+id+'"></button></div>')+'</div>';
+ if(!dialog.open){
+  focusList=compare?(recommended?picks:Array.from(chosen)):entries.map(o=>o.id);
+  $('dtools').append($('settings'));
+  dialog.showModal()
+ }
+ $('prev').disabled=$('next').disabled=focusList.length===1;
+ dialog.scrollTop=0;appearance();update();
+ const zoom=$('zoom'), art=zoom.parentElement;
+ zoom.onclick=e=>{
+  const up=zoom.getAttribute('aria-pressed')==='false';
+  const r=zoom.getBoundingClientRect();
+  const x=e.detail?(e.clientX-r.left)/r.width:0.5,y=e.detail?(e.clientY-r.top)/r.height:0.5;
+  zoom.setAttribute('aria-pressed',up);
+  zoom.setAttribute('aria-label',up?'Вернуть исходный размер':'Увеличить вдвое');
+  art.scrollTo(up?zoom.offsetWidth*x-art.clientWidth/2:0,up?zoom.offsetHeight*y-art.clientHeight/2:0)
+ };
+}
+dialog.onclose=()=>{$('tools').prepend($('settings'));$('sheet').replaceChildren()};
+dialog.onclick=e=>{
+ const r=dialog.getBoundingClientRect();
+ if(e.target===dialog&&(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom))dialog.close()
+};
+$('close').onclick=()=>dialog.close();
+function step(n){show(focusList[(focusList.indexOf(current)+n+focusList.length)%focusList.length])}
+$('next').onclick=()=>step(1);
+$('prev').onclick=()=>step(-1);
+dialog.onkeydown=e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)};
+function switchView(active,rec=false){
+ if(!compare)y=window.scrollY;
+ compare=active;recommended=rec;
+ $('all').hidden=compare;$('compare').hidden=!compare;
+ $('recommend').hidden=compare;
+ $('review').replaceChildren();
+ if(active){
+  const ids=rec?picks:Array.from(chosen);
+  $('heading').textContent=rec?'Рекомендованные варианты':'Ваш выбор';
+  $('review').style.setProperty('--count',ids.length);
+  ids.forEach(id=>{
+   const o=byId[id], card=document.createElement('div');
+   card.append(document.querySelector('[data-key="'+id+'"] .board').cloneNode(true));
+   card.insertAdjacentHTML('beforeend','<h2>'+html(o.name)+'</h2><p>'+html(o.idea)+'</p>'+info(o));
+   $('review').append(card)
+  });
+  $('scores').innerHTML='<thead><tr><th scope="col">Критерий</th>'+ids.map(id=>'<th scope="col">'+id+'</th>').join('')+'</tr></thead><tbody>'+labels.map((label,i)=>'<tr><th scope="row">'+label+'</th>'+ids.map(id=>'<td>'+Number(byId[id].scores[i])+'</td>').join('')+'</tr>').join('')+'</tbody>';
+ }
+ update();window.scrollTo(0,active?0:y);
+}
+$('action').onclick=()=>switchView(!compare);
+$('recommend').onclick=()=>switchView(true,true);
+$('recommend').hidden=!picks.length;
+$('clear').onclick=()=>{chosen.clear();update()};
+$('top').onclick=()=>window.scrollTo(0,0);
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.open)show(b.dataset.open);
+ if(b.dataset.mode){
+  if(b.dataset.mode==='text'&&$('zoom')?.getAttribute('aria-pressed')==='true')$('zoom').click();
+  state[b.dataset.mode]=+b.dataset.v;appearance()
+ }
+ if(b.dataset.add){const id=b.dataset.add;if(chosen.has(id))chosen.delete(id);else if(chosen.size<3)chosen.add(id);update()}
+});
+update()
+</script>
+</html>
