@@ -1,0 +1,142 @@
+[
+  {
+    "id": "F01",
+    "name": "Капсула",
+    "base": "S01",
+    "idea": "На рукаве или ремне сумки профиль остаётся в светлом круге, а буквы принимают цвет ткани.",
+    "font": "Manrope 800",
+    "file": "logos/F01.svg",
+    "source": "../collection-e/marks/S01.svg"
+  },
+  {
+    "id": "F02",
+    "name": "Высокий перевал",
+    "base": "S2",
+    "idea": "Два угловых шеврона ведут взгляд к профилю и горе внутри ступенчатого щита.",
+    "font": "Source Serif 4 780, opsz 36",
+    "file": "logos/F02.svg",
+    "source": "../series-d/miniatures/vectors/S2-ink.svg"
+  },
+  {
+    "id": "F03",
+    "name": "Камея",
+    "base": "D07",
+    "idea": "Овал повторяет изгиб гривы, а название обрамляет профиль по верхней и нижней дугам.",
+    "font": "Cinzel 750",
+    "file": "logos/F03.svg",
+    "source": "../series-d/vectors/D07-ink.svg"
+  },
+  {
+    "id": "F04",
+    "name": "Седельная бирка",
+    "base": "G03",
+    "idea": "Надпись в две строки уравновешивает широкую гриву, а срезы на углах задают форму кожаной бирки.",
+    "font": "Lora 700",
+    "file": "logos/F04.svg",
+    "source": "../collection-e/marks/G03.svg"
+  },
+  {
+    "id": "F05",
+    "name": "На подъёме",
+    "base": "G1",
+    "idea": "Линия хребта и наклонное название продолжают движение гривы. Крупный профиль задаёт начало композиции.",
+    "font": "Manrope 800, наклон 14°",
+    "file": "logos/F05.svg",
+    "source": "../series-d/miniatures/vectors/G1-ink.svg"
+  },
+  {
+    "id": "F06",
+    "name": "Подкова",
+    "base": "D06",
+    "idea": "Широкие дуги надписи охватывают подкову с профилем кота, как на литой пряжке.",
+    "font": "Source Serif 4 780, opsz 36",
+    "file": "logos/F06.svg",
+    "source": "../series-d/vectors/D06-ink.svg"
+  },
+  {
+    "id": "F07",
+    "name": "Ночная печать",
+    "base": "G02",
+    "idea": "Название, силуэт и русло реки просвечивают сквозь сплошной круг и принимают цвет ткани.",
+    "font": "Manrope 800",
+    "file": "logos/F07.svg",
+    "source": "../collection-e/marks/G02.svg"
+  },
+  {
+    "id": "F08",
+    "name": "Крылья прерий",
+    "base": "S1",
+    "idea": "Три пера расходятся от профиля, а название вырезано на изогнутой ленте. Силуэт напоминает лётную нашивку.",
+    "font": "Cinzel 750",
+    "file": "logos/F08.svg",
+    "source": "../series-d/miniatures/vectors/S1-ink.svg"
+  },
+  {
+    "id": "F09",
+    "base": "S1",
+    "name": "Северный профиль",
+    "idea": "Крупный профиль, открытая кисточка уха и две широкие волны гривы.",
+    "font": "",
+    "file": "logos/F09.svg",
+    "source": "../series-d/miniatures/vectors/S1-ink.svg"
+  },
+  {
+    "id": "F10",
+    "base": "S2",
+    "name": "Линия хребта",
+    "idea": "Склон под подбородком продолжается в широкой пряди гривы.",
+    "font": "",
+    "file": "logos/F10.svg",
+    "source": "../series-d/miniatures/vectors/S2-ink.svg"
+  },
+  {
+    "id": "F11",
+    "base": "G1",
+    "name": "Вольный росчерк",
+    "idea": "Изогнутые поля и три пряди разной длины придают силуэту движение.",
+    "font": "",
+    "file": "logos/F11.svg",
+    "source": "../series-d/miniatures/vectors/G1-ink.svg"
+  },
+  {
+    "id": "F12",
+    "base": "G2",
+    "name": "Золотой изгиб",
+    "idea": "Крупное солнце и одна излучина реки заменили мелкие штрихи пейзажа.",
+    "font": "",
+    "file": "logos/F12.svg",
+    "source": "../series-d/miniatures/vectors/G2-ink.svg"
+  },
+  {
+    "id": "F13",
+    "name": "Серебряный перевал",
+    "base": "F02",
+    "idea": "На тёмно-синей эмали выделяются белая шляпа и снежный пик.",
+    "file": "pins/F13.png",
+    "source": "logos/F02.svg"
+  },
+  {
+    "id": "F14",
+    "name": "Изумрудная камея",
+    "base": "F03",
+    "idea": "Золотая река и бирюзовые вставки на овальном медальоне.",
+    "file": "pins/F14.png",
+    "source": "logos/F03.svg"
+  },
+  {
+    "id": "F15",
+    "name": "Янтарный закат",
+    "base": "G2",
+    "idea": "Форма значка повторяет гриву и поля шляпы. В основании изгибается золотая река.",
+    "file": "pins/F15.png",
+    "source": "../series-d/miniatures/vectors/G2-ink.svg"
+  },
+  {
+    "id": "F16",
+    "name": "Северные крылья",
+    "base": "F08",
+    "idea": "Серебристые крылья, портрет и синяя лента с названием.",
+    "file": "pins/F16.png",
+    "source": "logos/F08.svg"
+  }
+]

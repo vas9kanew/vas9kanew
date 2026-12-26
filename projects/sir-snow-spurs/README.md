@@ -1,5 +1,15 @@
 # SIR SNOW SPURS
 
+## Серия F · Примерочная и 16 новых знаков
+
+[Скачать примерочную](https://raw.githubusercontent.com/vas9kanew/vas9kanew/codex/sir-snow-spurs-concepts/projects/sir-snow-spurs/outputs/studio-f/SIR-SNOW-SPURS-Studio-F.zip) · [16 новых вариантов](outputs/studio-f/overview.jpg) · [Значки крупно](outputs/studio-f/pins.jpg) · [Сравнение с исходными рисунками](outputs/studio-f/SIR-SNOW-SPURS-F.pdf)
+
+Распакуйте архив и откройте studio.html. Можно менять 32 знака на 12 изделиях, добавить свою фотографию, сравнить новую версию с исходной и сохранить понравившиеся сочетания.
+
+[![Двенадцать примеров с размерами](outputs/studio-f/try-on.jpg)](outputs/studio-f/)
+
+[Описание и исходники серии F](outputs/studio-f/) · [Пары на четырёх листах A4](outputs/studio-f/print.pdf)
+
 ## Коллекция E · Одежда, вещи для кошек, посуда и аксессуары
 
 [Посмотреть 20 примеров](outputs/collection-e/overview.jpg) · [Каталог PDF](outputs/collection-e/SIR-SNOW-SPURS-Collection.pdf) · [Восемь знаков с названием](outputs/collection-e/marks/marks.jpg)
