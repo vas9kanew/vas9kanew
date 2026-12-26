@@ -1,5 +1,15 @@
 # SIR SNOW SPURS
 
+## Коллекция E · Одежда, вещи для кошек, посуда и аксессуары
+
+[Посмотреть 20 примеров](outputs/collection-e/overview.jpg) · [Каталог PDF](outputs/collection-e/SIR-SNOW-SPURS-Collection.pdf) · [Восемь знаков с названием](outputs/collection-e/marks/marks.jpg)
+
+[![Горнолыжная одежда с уменьшенными логотипами](outputs/collection-e/3.png)](outputs/collection-e/)
+
+[Размеры и рекомендации](outputs/collection-e/) · [Примерка на А4 в масштабе 1:1](outputs/collection-e/sizes.pdf) · [Скачать примерку с ползунками, галерею и исходники SVG и PNG](outputs/collection-e/SIR-SNOW-SPURS-Studio.zip)
+
+Распакуйте архив и откройте scale.html, чтобы подобрать размер знака на одежде. Файл choose.html позволяет сравнить два набора из пяти любимых примеров. Оба работают без сети.
+
 ## Два термостакана и восемь миниатюр
 
 [Сравнить восемь знаков на одном листе](outputs/series-d/miniatures/overview.png) · [Альбом для телефона](outputs/series-d/miniatures/SIR-SNOW-SPURS-Mini.pdf) · [Галерея для двоих и файлы](outputs/series-d/miniatures/SIR-SNOW-SPURS-Mini.zip)
